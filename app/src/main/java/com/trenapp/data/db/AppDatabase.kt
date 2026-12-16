@@ -1,0 +1,165 @@
+package com.trenapp.data.db
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabase.JournalMode
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ExerciseDao {
+    @Query("SELECT * FROM exercises WHERE isArchived = 0 ORDER BY name")
+    fun observeAll(): Flow<List<ExerciseEntity>>
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    fun observe(id: String): Flow<ExerciseEntity?>
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    suspend fun get(id: String): ExerciseEntity?
+
+    @Query("SELECT * FROM exercises WHERE isArchived = 0")
+    suspend fun getAll(): List<ExerciseEntity>
+
+    @Query("SELECT COUNT(*) FROM exercises WHERE isCustom = 0")
+    suspend fun builtInCount(): Int
+
+    @Query("SELECT * FROM exercises")
+    fun observeAllIncludingArchived(): Flow<List<ExerciseEntity>>
+
+    @Query("SELECT * FROM exercises WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<ExerciseEntity>
+
+    @Upsert
+    suspend fun upsertAll(items: List<ExerciseEntity>)
+}
+
+@Database(
+    entities = [
+        ExerciseEntity::class,
+        ProgramEntity::class,
+        ProgramDayEntity::class,
+        ProgramExerciseEntity::class,
+        WorkoutSessionEntity::class,
+        WorkoutSetEntity::class,
+        BodyMetricEntity::class,
+        FoodEntity::class,
+        RecipeIngredientEntity::class,
+        MealEntryEntity::class,
+        WaterEntryEntity::class,
+    ],
+    version = AppDatabase.VERSION,
+    exportSchema = true,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun exerciseDao(): ExerciseDao
+    abstract fun programDao(): ProgramDao
+    abstract fun workoutDao(): WorkoutDao
+    abstract fun bodyMetricDao(): BodyMetricDao
+    abstract fun foodDao(): FoodDao
+    abstract fun diaryDao(): DiaryDao
+
+    companion object {
+        const val NAME = "trenapp.db"
+        const val VERSION = 6
+
+        /** 1 → 2: вода в напитках и в записях дневника. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE foods ADD COLUMN waterPer100 REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE meal_entries ADD COLUMN waterMl REAL NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** 2 → 3: предупреждения и отметка «прыжковое» у упражнений (кардио-интервалы). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE exercises ADD COLUMN cautions TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE exercises ADD COLUMN highImpact INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * 3 → 4: пауза и разминка у тренировки; фактический отдых, скорость, наклон
+         * и уровень у подхода; штуки у записи питания. Только новые столбцы со значениями
+         * по умолчанию: старые записи не меняются.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN pausedMs INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN pausedAt INTEGER")
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN warmupDone INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN restSec INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN speedKmh REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN incline REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN level REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE meal_entries ADD COLUMN portion TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /**
+         * 4 → 5: отметка заминки у тренировки; у записей спортпита появились «какая добавка»
+         * и «когда приняли».
+         * Старые записи с тренировки хранили время приёма в конце названия
+         * («…, до тренировки»): переносим его в отдельный столбец и убираем из названия.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN cooldownDone INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE meal_entries ADD COLUMN supplement TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE meal_entries ADD COLUMN timing TEXT NOT NULL DEFAULT ''")
+                val supp = "mealType = 'SUPPLEMENTS'"
+                listOf(", до тренировки" to "BEFORE", ", после тренировки" to "AFTER").forEach { (suffix, timing) ->
+                    db.execSQL(
+                        "UPDATE meal_entries SET timing = ?, name = substr(name, 1, length(name) - ?) " +
+                            "WHERE $supp AND substr(name, -?) = ?",
+                        arrayOf<Any>(timing, suffix.length, suffix.length, suffix),
+                    )
+                }
+                com.trenapp.domain.Supplement.entries.forEach { s ->
+                    // Записи с тренировки: название начинается с имени добавки («Креатин 5 г на воде 250 мл»).
+                    db.execSQL(
+                        "UPDATE meal_entries SET supplement = ? WHERE $supp AND foodId IS NULL AND supplement = '' " +
+                            "AND (name = ? OR substr(name, 1, ?) = ?)",
+                        arrayOf<Any>(s.name, s.title, s.title.length + 1, s.title + " "),
+                    )
+                }
+                // Записи из базы продуктов: креатин, протеин на воде и так далее.
+                listOf(
+                    "PROTEIN" to listOf("whey", "whey_water", "whey_milk"),
+                    "GAINER" to listOf("gainer_water"),
+                    "CREATINE" to listOf("creatine"),
+                    "BCAA" to listOf("bcaa"),
+                    "PREWORKOUT" to listOf("preworkout"),
+                    "ISOTONIC" to listOf("isotonic"),
+                ).forEach { (kind, keys) ->
+                    db.execSQL(
+                        "UPDATE meal_entries SET supplement = ? WHERE $supp AND supplement = '' AND foodId IN " +
+                            "(SELECT id FROM foods WHERE seedKey IN (${keys.joinToString { "'$it'" }}))",
+                        arrayOf<Any>(kind),
+                    )
+                }
+            }
+        }
+
+        /** Продукт из встроенной базы, у которого поправили КБЖУ: обновление базы его не перезапишет. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE foods ADD COLUMN isEdited INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        fun create(context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                // Без WAL вся база лежит в одном файле: так её целиком забирает резервная копия Android
+                // и ручная копия в файл. Данных мало, скорость не страдает.
+                .setJournalMode(JournalMode.TRUNCATE)
+                .build()
+    }
+}

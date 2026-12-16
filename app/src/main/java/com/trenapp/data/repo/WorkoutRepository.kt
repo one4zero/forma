@@ -1,0 +1,319 @@
+package com.trenapp.data.repo
+
+import com.trenapp.data.db.ExerciseDao
+import com.trenapp.data.db.ProgramDao
+import com.trenapp.data.db.SessionSummary
+import com.trenapp.data.db.WorkoutDao
+import com.trenapp.data.db.WorkoutSessionEntity
+import com.trenapp.data.db.WorkoutSetEntity
+import com.trenapp.data.model.TrackType
+import com.trenapp.data.prefs.UserProfile
+import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
+import com.trenapp.domain.Progression
+import com.trenapp.domain.ProgramGenerator
+import com.trenapp.domain.StartingWeights
+import com.trenapp.domain.Suggestion
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** Упражнение внутри идущей тренировки. */
+data class WorkoutExercise(
+    val exercise: Exercise,
+    val order: Int,
+    val sets: List<WorkoutSetEntity>,
+    val repsMin: Int,
+    val repsMax: Int,
+    val restSec: Int,
+) {
+    /** Все подходы отмечены (или лишние убраны кнопкой «Закончить упражнение»). */
+    val isComplete: Boolean get() = sets.isNotEmpty() && sets.all { it.isDone }
+    val doneSets: Int get() = sets.count { it.isDone }
+}
+
+data class ActiveWorkout(
+    val session: WorkoutSessionEntity,
+    val exercises: List<WorkoutExercise>,
+) {
+    val doneSets: Int get() = exercises.sumOf { e -> e.sets.count { it.isDone } }
+    val totalSets: Int get() = exercises.sumOf { it.sets.size }
+    val doneExercises: Int get() = exercises.count { it.isComplete }
+    val isPaused: Boolean get() = session.pausedAt != null
+
+    /** Сколько идёт тренировка без пауз, мс. [now] — системное время. */
+    fun activeMs(now: Long): Long {
+        val pausedNow = session.pausedAt?.let { now - it } ?: 0L
+        return (now - session.startedAt - session.pausedMs - pausedNow).coerceAtLeast(0)
+    }
+}
+
+data class ExerciseResult(
+    val exercise: Exercise,
+    val sets: List<WorkoutSetEntity>,
+    val isRecord: Boolean,
+)
+
+data class WorkoutResult(
+    val session: WorkoutSessionEntity,
+    val exercises: List<ExerciseResult>,
+) {
+    /** Длительность без пауз. */
+    val durationMin: Int
+        get() = (((session.finishedAt ?: session.startedAt) - session.startedAt - session.pausedMs).coerceAtLeast(0) / 60_000).toInt()
+    val pausedMin: Int get() = (session.pausedMs / 60_000).toInt()
+
+    /** Средний записанный отдых между подходами, секунды; null — не записан. */
+    val avgRestSec: Int?
+        get() = exercises.flatMap { it.sets }.map { it.restSec }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()?.toInt()
+    val sets: Int get() = exercises.sumOf { it.sets.size }
+    val volume: Double get() = exercises.sumOf { e -> e.sets.sumOf { it.weight * it.reps } }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class WorkoutRepository(
+    private val dao: WorkoutDao,
+    private val programDao: ProgramDao,
+    private val exerciseDao: ExerciseDao,
+    private val programs: ProgramRepository,
+    private val store: com.trenapp.data.prefs.ProfileStore,
+) {
+    private val exercisesById: Flow<Map<String, Exercise>> =
+        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }
+
+    val unfinished: Flow<WorkoutSessionEntity?> = dao.observeUnfinished()
+
+    val history: Flow<List<SessionSummary>> = dao.observeHistory()
+
+    val lastFinished: Flow<SessionSummary?> = history.map { it.firstOrNull() }
+
+    fun finishedStartsSince(from: Long): Flow<List<Long>> = dao.observeFinishedStartsSince(from)
+
+    fun sessionsBetween(from: Long, to: Long): Flow<List<com.trenapp.data.db.SessionStamp>> = dao.observeSessionsBetween(from, to)
+
+    fun finishedBetween(from: Long, to: Long): Flow<List<com.trenapp.data.db.SessionStamp>> =
+        dao.observeFinishedBetween(from, to)
+
+    fun observe(sessionId: Long): Flow<ActiveWorkout?> =
+        dao.observeSession(sessionId).flatMapLatest { session ->
+            if (session == null) {
+                flowOf(null)
+            } else {
+                val planFlow: Flow<Map<String, Triple<Int, Int, Int>>> = session.programDayId?.let { dayId ->
+                    programDao.observeDayExercises(dayId).map { list ->
+                        list.associate { it.exerciseId to Triple(it.repsMin, it.repsMax, it.restSec) }
+                    }
+                } ?: flowOf(emptyMap())
+                combine(dao.observeSets(sessionId), exercisesById, planFlow) { sets, byId, plan ->
+                    val grouped = sets.groupBy { it.exerciseOrder }.toSortedMap()
+                    ActiveWorkout(
+                        session,
+                        grouped.mapNotNull { (order, list) ->
+                            val e = byId[list.first().exerciseId] ?: return@mapNotNull null
+                            val p = plan[e.id]
+                            WorkoutExercise(
+                                exercise = e,
+                                order = order,
+                                sets = list.sortedBy { it.setIndex },
+                                repsMin = p?.first ?: e.repsMin,
+                                repsMax = p?.second ?: e.repsMax,
+                                restSec = p?.third ?: if (e.trackType == TrackType.CARDIO) 0 else 90,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+    /** Начинает тренировку по дню программы. Если какая-то тренировка уже идёт, возвращает её. */
+    suspend fun startFromDay(day: ProgramDayView): Long {
+        dao.getUnfinished()?.let { return it.id }
+        val program = programDao.getActive()
+        val reentry = program != null && reentryDaysLeft(program) > 0
+        val sessionId = dao.insertSession(
+            WorkoutSessionEntity(
+                programId = day.day.programId,
+                programDayId = day.day.id,
+                title = day.day.name,
+                startedAt = System.currentTimeMillis(),
+            ),
+        )
+        val profile = store.profile.first()
+        val rows = day.exercises.flatMapIndexed { order, pe ->
+            val e = pe.exercise
+            val sets = if (reentry && e.trackType != TrackType.CARDIO) minOf(pe.item.sets, 2) else pe.item.sets
+            val suggestion = suggestionFor(e, sets, pe.item.repsMin, pe.item.repsMax, sessionId, reentry, profile)
+            buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull())
+        }
+        dao.insertSets(rows)
+        return sessionId
+    }
+
+    /** Тренировка без программы: упражнения добавляются по ходу. */
+    suspend fun startEmpty(): Long {
+        dao.getUnfinished()?.let { return it.id }
+        return dao.insertSession(
+            WorkoutSessionEntity(title = "Свободная тренировка", startedAt = System.currentTimeMillis()),
+        )
+    }
+
+    suspend fun addExercise(sessionId: Long, exerciseId: String, profile: UserProfile) {
+        val e = exerciseDao.get(exerciseId)?.toModel() ?: return
+        val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
+        val order = (dao.getSets(sessionId).maxOfOrNull { it.exerciseOrder } ?: -1) + 1
+        val suggestion = suggestionFor(e, plan.sets, plan.repsMin, plan.repsMax, sessionId, reentry = false, profile)
+        dao.insertSets(buildRows(sessionId, e, order, plan.sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull()))
+    }
+
+    /** Подсказки для каждого упражнения тренировки: что было в прошлый раз и что делать сегодня. */
+    suspend fun hints(workout: ActiveWorkout): Map<Int, String> {
+        val program = programDao.getActive()
+        val reentry = program != null && program.id == workout.session.programId && reentryDaysLeft(program) > 0
+        val profile = store.profile.first()
+        return workout.exercises.associate { we ->
+            we.order to suggestionFor(we.exercise, we.sets.size, we.repsMin, we.repsMax, workout.session.id, reentry, profile).message
+        }
+    }
+
+    private suspend fun suggestionFor(
+        e: Exercise,
+        sets: Int,
+        repsMin: Int,
+        repsMax: Int,
+        sessionId: Long,
+        reentry: Boolean,
+        profile: UserProfile,
+    ): Suggestion = Progression.suggest(
+        e, sets, repsMin, repsMax, dao.lastSetsFor(e.id, sessionId), reentry,
+        start = if (e.trackType == TrackType.WEIGHT_REPS) StartingWeights.estimate(e, profile, repsMin, repsMax) else null,
+    )
+
+    private fun buildRows(
+        sessionId: Long,
+        e: Exercise,
+        order: Int,
+        sets: Int,
+        s: Suggestion,
+        last: WorkoutSetEntity?,
+    ): List<WorkoutSetEntity> =
+        (0 until sets).map { i ->
+            val target = s.reps.getOrElse(i) { s.reps.lastOrNull() ?: e.repsMin }
+            WorkoutSetEntity(
+                sessionId = sessionId,
+                exerciseId = e.id,
+                exerciseOrder = order,
+                setIndex = i,
+                weight = s.weight ?: 0.0,
+                reps = if (e.trackType == TrackType.WEIGHT_REPS || e.trackType == TrackType.BODYWEIGHT_REPS) target else 0,
+                durationSec = when (e.trackType) {
+                    TrackType.TIME -> target
+                    TrackType.CARDIO -> target * 60
+                    else -> 0
+                },
+                // Кардио: скорость, наклон и уровень как в прошлый раз.
+                speedKmh = if (e.trackType == TrackType.CARDIO) last?.speedKmh ?: 0.0 else 0.0,
+                incline = if (e.trackType == TrackType.CARDIO) last?.incline ?: 0.0 else 0.0,
+                level = if (e.trackType == TrackType.CARDIO) last?.level ?: 0.0 else 0.0,
+            )
+        }
+
+    suspend fun updateSet(set: WorkoutSetEntity) = dao.updateSet(set)
+
+    suspend fun toggleDone(set: WorkoutSetEntity): Boolean {
+        val done = !set.isDone
+        dao.updateSet(set.copy(isDone = done, completedAt = if (done) System.currentTimeMillis() else null))
+        return done
+    }
+
+    suspend fun addSet(sessionId: Long, exercise: WorkoutExercise) {
+        val last = exercise.sets.lastOrNull()
+        dao.insertSet(
+            WorkoutSetEntity(
+                sessionId = sessionId,
+                exerciseId = exercise.exercise.id,
+                exerciseOrder = exercise.order,
+                setIndex = (last?.setIndex ?: -1) + 1,
+                weight = last?.weight ?: 0.0,
+                reps = last?.reps ?: exercise.repsMin,
+                durationSec = last?.durationSec ?: 0,
+                speedKmh = last?.speedKmh ?: 0.0,
+                incline = last?.incline ?: 0.0,
+                level = last?.level ?: 0.0,
+            ),
+        )
+    }
+
+    /** «Закончить упражнение»: неотмеченные подходы этого упражнения убираются. */
+    suspend fun finishExercise(sessionId: Long, order: Int) {
+        val sets = dao.getSets(sessionId).filter { it.exerciseOrder == order }
+        if (sets.none { it.isDone }) return
+        sets.filter { !it.isDone }.forEach { dao.deleteSet(it.id) }
+    }
+
+    suspend fun recordRest(setId: Long, seconds: Int) = dao.setRest(setId, seconds)
+
+    suspend fun pause(sessionId: Long) {
+        val s = dao.getSession(sessionId) ?: return
+        if (s.pausedAt == null) dao.updateSession(s.copy(pausedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun resume(sessionId: Long) {
+        val s = dao.getSession(sessionId) ?: return
+        val at = s.pausedAt ?: return
+        dao.updateSession(s.copy(pausedAt = null, pausedMs = s.pausedMs + (System.currentTimeMillis() - at).coerceAtLeast(0)))
+    }
+
+    suspend fun setWarmupDone(sessionId: Long, done: Boolean) {
+        val s = dao.getSession(sessionId) ?: return
+        dao.updateSession(s.copy(warmupDone = done))
+    }
+
+    suspend fun setCooldownDone(sessionId: Long, done: Boolean) {
+        val s = dao.getSession(sessionId) ?: return
+        dao.updateSession(s.copy(cooldownDone = done))
+    }
+
+    suspend fun removeSet(setId: Long) = dao.deleteSet(setId)
+
+    suspend fun removeExercise(sessionId: Long, order: Int) {
+        dao.getSets(sessionId).filter { it.exerciseOrder == order }.forEach { dao.deleteSet(it.id) }
+    }
+
+    /**
+     * Завершает тренировку: незаполненные подходы удаляются. Если не сделано ни одного
+     * подхода, тренировка не сохраняется и возвращается null.
+     */
+    suspend fun finish(sessionId: Long): Long? {
+        val session = dao.getSession(sessionId) ?: return null
+        dao.deleteUndoneSets(sessionId)
+        if (dao.getSets(sessionId).isEmpty()) {
+            dao.deleteSession(sessionId)
+            return null
+        }
+        val now = System.currentTimeMillis()
+        val paused = session.pausedMs + (session.pausedAt?.let { now - it } ?: 0L)
+        dao.updateSession(session.copy(finishedAt = now, pausedAt = null, pausedMs = paused))
+        session.programDayId?.let { programs.markDayDone(it) }
+        return sessionId
+    }
+
+    suspend fun discard(sessionId: Long) = dao.deleteSession(sessionId)
+
+    suspend fun result(sessionId: Long): WorkoutResult? {
+        val session = dao.getSession(sessionId) ?: return null
+        val sets = dao.getSets(sessionId).filter { it.isDone }
+        val ids = sets.map { it.exerciseId }.distinct()
+        val byId = exerciseDao.getByIds(ids).associate { it.id to it.toModel() }
+        val groups = sets.groupBy { it.exerciseOrder }.toSortedMap().values.mapNotNull { list ->
+            val e = byId[list.first().exerciseId] ?: return@mapNotNull null
+            val best = list.maxOf { it.weight }
+            val before = dao.bestWeightBefore(e.id, session.startedAt)
+            val record = e.trackType == TrackType.WEIGHT_REPS && before != null && best > before
+            ExerciseResult(e, list, record)
+        }
+        return WorkoutResult(session, groups)
+    }
+}

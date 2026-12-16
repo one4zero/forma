@@ -1,0 +1,253 @@
+---
+name: FORMA
+description: Calm gym diary on a warm dark ground; one bright colour means "press here".
+colors:
+  ground: "#1A1714"
+  nav-bar: "#211D19"
+  card: "#25211C"
+  card-high: "#2F2A24"
+  card-highest: "#3A342D"
+  divider: "#38322B"
+  ivory: "#F5EFE6"
+  text-secondary: "#B8B0A5"
+  text-hint: "#968E83"
+  lime: "#C5F82A"
+  on-lime: "#1A1714"
+  protein: "#8EC1F0"
+  fat: "#F0B16E"
+  carbs: "#BCA3F2"
+  water: "#7CCFC9"
+  danger: "#FF8A73"
+typography:
+  display:
+    fontFamily: "Nunito"
+    fontSize: "28sp"
+    fontWeight: 800
+    lineHeight: "34sp"
+    letterSpacing: "-0.3sp"
+  figure:
+    fontFamily: "Nunito"
+    fontSize: "40sp"
+    fontWeight: 900
+    lineHeight: "48sp"
+    letterSpacing: "-0.6sp"
+  screen-title:
+    fontFamily: "Nunito"
+    fontSize: "26sp"
+    fontWeight: 800
+    lineHeight: "32sp"
+    letterSpacing: "-0.3sp"
+  card-title:
+    fontFamily: "Nunito"
+    fontSize: "17sp"
+    fontWeight: 700
+    lineHeight: "24sp"
+  item-title:
+    fontFamily: "Nunito"
+    fontSize: "15sp"
+    fontWeight: 700
+    lineHeight: "20sp"
+  body:
+    fontFamily: "Nunito"
+    fontSize: "14sp"
+    fontWeight: 500
+    lineHeight: "20sp"
+  body-small:
+    fontFamily: "Nunito"
+    fontSize: "12sp"
+    fontWeight: 500
+    lineHeight: "16sp"
+  label:
+    fontFamily: "Nunito"
+    fontSize: "14sp"
+    fontWeight: 700
+    lineHeight: "18sp"
+  axis:
+    fontFamily: "Nunito"
+    fontSize: "10sp"
+    fontWeight: 500
+    lineHeight: "12sp"
+rounded:
+  sm: "12dp"
+  tile: "14dp"
+  md: "16dp"
+  card: "20dp"
+  frame: "28dp"
+  pill: "999dp"
+spacing:
+  xs: "4dp"
+  sm: "8dp"
+  md: "12dp"
+  lg: "16dp"
+  xl: "20dp"
+  xxl: "24dp"
+  section: "32dp"
+components:
+  button-primary:
+    backgroundColor: "{colors.lime}"
+    textColor: "{colors.on-lime}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "14dp 22dp"
+    height: "50dp"
+  button-primary-disabled:
+    backgroundColor: "{colors.card-high}"
+    textColor: "{colors.text-hint}"
+  button-tonal:
+    backgroundColor: "{colors.card-highest}"
+    textColor: "{colors.ivory}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "12dp 18dp"
+    height: "44dp"
+  card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ivory}"
+    rounded: "{rounded.card}"
+    padding: "16dp"
+  stat-tile:
+    backgroundColor: "{colors.card-high}"
+    textColor: "{colors.ivory}"
+    rounded: "{rounded.tile}"
+    padding: "10dp 12dp"
+  chip-filter:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ivory}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "8dp 16dp"
+  chip-filter-selected:
+    backgroundColor: "{colors.ivory}"
+    textColor: "{colors.ground}"
+  choice-card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ivory}"
+    rounded: "{rounded.card}"
+    padding: "16dp 20dp"
+  choice-card-selected:
+    backgroundColor: "{colors.card-high}"
+    textColor: "{colors.ivory}"
+  input-field:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ivory}"
+    typography: "{typography.item-title}"
+    rounded: "{rounded.md}"
+  nav-bar:
+    backgroundColor: "{colors.nav-bar}"
+    textColor: "{colors.text-secondary}"
+  nav-indicator-active:
+    backgroundColor: "{colors.lime}"
+    textColor: "{colors.on-lime}"
+---
+
+# Design System: FORMA
+
+## Overview
+
+FORMA is a training diary for the gym moment: a glance between sets, one hand, sweaty thumb. The visual world is a calm consumer app translated to dark. The ground is warm umber-black, not blue-black or neutral #0B0B0B. Content sits on soft tonal cards with no borders and no shadows. The type is a rounded humanist sans in sentence case. One saturated colour, acid lime, carries a single meaning: "this can be pressed".
+
+The interface is Material 3 underneath: the navigation bar, text fields and touch targets behave as Android users expect. The brand lives in the details: the warm ground, the ivory text, the 20 dp card radius, pill-shaped actions and the lime that never decorates.
+
+Key characteristics:
+- One idea per card, 16 dp padding, a single scrolling column. Small type and quiet spacing inside, air between cards.
+- Numbers are the content: the large ivory figure is the focal point of a card, with a plain-language caption beside it.
+- Plain Russian labels; no kickers, no all caps, no meta strings joined with dots.
+
+## Colors
+
+### Primary
+- **Lime** `#C5F82A`, used for the primary pill button and the active navigation indicator only. Text on lime is `#1A1714`.
+
+### Neutral
+- **Ground** `#1A1714`: page background and the window/splash colour.
+- **Nav bar** `#211D19`: bottom navigation surface.
+- **Card** `#25211C`, **Card high** `#2F2A24`, **Card highest** `#3A342D`: three tonal steps. Cards sit on Card; meter tracks, secondary buttons and the selected choice card use the higher steps.
+- **Ivory** `#F5EFE6`: primary text, large figures and every *selection* state.
+- **Text secondary** `#B8B0A5` and **Text hint** `#968E83`: warm greys tinted from ivory, never neutral grey.
+
+### Data colours
+- **Protein** `#8EC1F0`, **Fat** `#F0B16E`, **Carbs** `#BCA3F2`, **Water** `#7CCFC9`: muted, used only in meters and macro figures.
+- **Danger** `#FF8A73`: the mistake bullets on the exercise screen and field errors.
+
+### Named Rules
+- **The One Meaning Rule.** Lime means "press here". It never colours data, headings, icons in lists or selected options. If two lime things appear on one screen, one of them is wrong (the active tab excepted).
+- **The Ivory Selection Rule.** Selected segments, filter pills and choice cards turn ivory (fill or 2 dp border), so the selection never competes with the action.
+
+## Typography
+
+One family: **Nunito** variable (self-hosted at `res/font/nunito_variable.ttf`, weights 500–900, full Cyrillic). Its digits are tabular by default, so figures do not jitter when they change.
+
+### Hierarchy
+- **Figure** 40 sp Black / **Display** 28 sp ExtraBold: body weight, calories left on the nutrition screen, onboarding intro. Inside charts and rings the figure drops to 19–22 sp.
+- **Screen title** 26 sp ExtraBold: top of each tab, with supporting text *below* in body secondary.
+- **Card title** 17 sp Bold and **Item title** 15 sp Bold.
+- **Body** 14 sp Medium, line height 20; **Body small** 12 sp for list subtitles, captions and tip text.
+- **Label** 14 sp Bold for buttons, pills and segments; **Axis** 10 sp in hint colour for chart labels.
+- The scale was reduced one step on 13.12.2026 after feedback that the interface felt too large: smaller type, tighter padding inside cards, the same 12 dp air between cards.
+
+### Named Rules
+- **Sentence case only.** No uppercase labels and no tracked-out caps anywhere.
+- **Context goes under the heading.** A date or explanation follows the heading in secondary text; nothing sits above a heading as a kicker.
+
+## Layout
+
+A single column with 16 dp side margins, cards 12 dp apart, and 16 dp padding inside a card. The vertical rhythm uses an 8 dp module, and text line heights are multiples of 4. Section titles get 16 dp above and 4 dp below. Screens scroll under the status bar inset (applied once on the NavHost) and stop above the navigation bar.
+
+## Elevation & Depth
+
+Flat and tonal. Depth comes only from the three card steps over the ground. There are no shadows and no borders on cards. The one border in the system is the 2 dp ivory outline of a selected choice card.
+
+## Shapes
+
+- Cards and choice cards: 20 dp. The exercise frame: 28 dp. Fields and thumbnails: 16 dp. Stat tiles and the selected-day panel: 14 dp.
+- Buttons, chips, segments, meters and day marks are fully round (pills and circles).
+
+## Components
+
+### Buttons
+- **Primary pill**: lime fill, 50 dp tall, label in ExtraBold. One per screen. When disabled it drops to Card high with hint text, so it loses the lime.
+- **Tonal pill**: Card highest fill, ivory label, 44 dp, for secondary actions ("Изменить данные и цель").
+- **Press feedback**: a soft spring to 97 % scale (no bounce) on cards, pills and choice cards. Entrances do not animate.
+
+### Chips
+- **Filter pill**: Card fill, ivory label; when selected it turns to an ivory fill with ground-colour text.
+- **Fact pill**: Card high, small label (reps, equipment, mechanic) on the exercise screen.
+
+### Charts and numbers
+- **Stat tile**: Card high, 14 dp radius, a 17 sp Bold value over a 12 sp caption. Two or three in a row replace label-value lines.
+- **Bars**: rounded bars grow from zero; the norm is a dashed hint-coloured line with a 10 sp caption at its left end. Bars that reach the norm are full colour, the rest at 40–45 % alpha. Tapping a bar selects that day (a Card-high column behind it).
+- **Delta bars**: food per day grows up (over) or down (under) from a dashed norm line; colour follows the ±10 % rule (blue under, ivory in range, orange over). Today is left out until the day ends.
+- **Heatmap calendar**: food days are rounded 12 dp tiles tinted by the same rule, stronger for a bigger gap, with the delta in 9.5 sp under the date.
+- **Weight chart**: ivory 7-day average line over hint-coloured raw dots, an ivory 14 % → transparent fill, three kg gridlines and three date labels. Dragging shows an ivory tooltip with the nearest weigh-in.
+- **Calorie ring**: 9 dp stroke on Card high, ivory progress, danger red for anything over the norm; the remaining kcal sits in the centre.
+- Lime never appears in a chart: it stays the colour of pressable things.
+
+### Cards / Containers
+- **Soft card**: Card fill, 20 dp radius, 16 dp padding, holding one idea. When it is tappable, the whole card is the target and springs on press.
+
+### Inputs / Fields
+- Filled `TextField` on Card, 16 dp radius, no indicator line, label in secondary text, lime cursor. The last field of a form uses `ImeAction.Done`.
+
+### Navigation
+- The Material 3 `NavigationBar` on Nav bar colour with five Rounded icons. The active item gets a lime pill indicator with an icon in `#1A1714`; inactive icons and labels are secondary text.
+
+### Week strip (signature)
+- Seven circles for Monday to Sunday. Today has a 2 dp ivory ring. A finished day is "punched": an ivory fill with a ground-colour check mark.
+
+### Exercise frames (signature)
+- The start and end images are stacked at one registered scale on a 4:3 Card, so the figure never jumps. "Движение" cross-fades them on a 2.6 s loop; "Начало" and "Конец" pin a frame. With system animations off, the start frame is shown.
+
+## Do's and Don'ts
+
+### Do:
+- Keep lime for the one action a screen asks for, and the active tab.
+- Show the real number big and explain it in a plain sentence next to it.
+- Use Material Rounded icons from one family, without tiles behind them.
+- Write labels the way a coach would say them: "Сколько тренировок в неделю?"
+
+### Don't:
+- Don't put labels above headings (kickers or eyebrows), use uppercase labels, or join meta strings with middle dots.
+- Don't put icons on tinted squares as decoration, or build pages from identical icon+title+text cards. The one exception is the tip row: the tint names the topic (protein blue, calories orange, water teal, sleep violet, training ivory), and the rows sit inside one card, divided by a hairline.
+- Don't add borders or shadows to cards, or use more than one card radius.
+- Don't colour data, selection or headings lime.
+- Don't use emoji or text glyphs as icons.

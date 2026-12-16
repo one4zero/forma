@@ -1,0 +1,234 @@
+package com.trenapp.data.repo
+
+import com.trenapp.data.db.ExerciseDao
+import com.trenapp.data.db.ProgramDao
+import com.trenapp.data.db.ProgramDayEntity
+import com.trenapp.data.db.ProgramEntity
+import com.trenapp.data.db.ProgramExerciseEntity
+import com.trenapp.data.model.TrackType
+import com.trenapp.data.model.TrainingBreak
+import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.data.prefs.UserProfile
+import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
+import com.trenapp.domain.PlannedItem
+import com.trenapp.domain.ConditioningLimits
+import com.trenapp.domain.ProgramGenerator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import java.util.concurrent.TimeUnit
+
+data class PlannedExercise(val item: ProgramExerciseEntity, val exercise: Exercise)
+
+data class ProgramDayView(
+    val day: ProgramDayEntity,
+    val exercises: List<PlannedExercise>,
+) {
+    val minutes: Int
+        get() = ProgramGenerator.estimateMinutes(
+            exercises.map { PlannedItem(it.exercise.id, it.item.sets, it.item.repsMin, it.item.repsMax, it.item.restSec) },
+            exercises.filter { it.exercise.trackType == TrackType.CARDIO }.map { it.exercise.id }.toSet(),
+            exercises.filter { it.exercise.trackType == TrackType.TIME }.map { it.exercise.id }.toSet(),
+        )
+}
+
+data class ActiveProgram(val program: ProgramEntity, val days: List<ProgramDayView>) {
+    val nextDay: ProgramDayView?
+        get() = if (days.isEmpty()) null else days[program.nextDayIndex.mod(days.size)]
+
+    /** Сколько дней ещё идёт облегчённый режим после перерыва; 0 — режим закончился. */
+    val reentryDaysLeft: Int
+        get() = reentryDaysLeft(program)
+}
+
+fun reentryDaysLeft(program: ProgramEntity, now: Long = System.currentTimeMillis()): Int {
+    val start = program.startedAt ?: return 0
+    if (program.reentryWeeks <= 0) return 0
+    val end = start + TimeUnit.DAYS.toMillis(program.reentryWeeks * 7L)
+    if (now >= end) return 0
+    return ((end - now) / TimeUnit.DAYS.toMillis(1)).toInt() + 1
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProgramRepository(
+    private val dao: ProgramDao,
+    private val exerciseDao: ExerciseDao,
+    private val store: ProfileStore,
+) {
+    private val exercisesById: Flow<Map<String, Exercise>> =
+        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }
+
+    val active: Flow<ActiveProgram?> = dao.observeActive().flatMapLatest { program ->
+        if (program == null) {
+            flowOf(null)
+        } else {
+            combine(dao.observeDays(program.id), dao.observeProgramExercises(program.id), exercisesById) { days, items, byId ->
+                ActiveProgram(
+                    program,
+                    days.map { d ->
+                        ProgramDayView(
+                            d,
+                            items.filter { it.dayId == d.id }.mapNotNull { pe -> byId[pe.exerciseId]?.let { PlannedExercise(pe, it) } },
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    fun day(dayId: Long): Flow<ProgramDayView?> =
+        combine(dao.observeDay(dayId), dao.observeDayExercises(dayId), exercisesById) { day, items, byId ->
+            day?.let { d -> ProgramDayView(d, items.mapNotNull { pe -> byId[pe.exerciseId]?.let { PlannedExercise(pe, it) } }) }
+        }
+
+    /** Собирает новую программу под профиль и делает её активной. Старая удаляется, история тренировок остаётся. */
+    suspend fun generate(profile: UserProfile, daysPerWeek: Int = profile.daysPerWeek): Long {
+        val available = exerciseDao.getAll().map { it.toModel() }
+        val generated = ProgramGenerator.generate(
+            profile.goal,
+            profile.experience,
+            daysPerWeek,
+            available,
+            ConditioningLimits.of(profile),
+        )
+        val now = System.currentTimeMillis()
+        // Облегчённый режим после перерыва не должен начинаться заново при каждой пересборке.
+        // Если он ещё идёт, новая программа его продолжает. Если уже прошёл, перерыв
+        // в профиле снимается: заново режим включится, только если отметить перерыв снова.
+        val previous = dao.getActive()
+        var reentryWeeks = profile.trainingBreak.reentryWeeks
+        var startedAt = now
+        var updated = profile
+        if (previous != null && previous.reentryWeeks > 0 && reentryWeeks > 0) {
+            if (reentryDaysLeft(previous, now) > 0) {
+                startedAt = previous.startedAt ?: now
+            } else {
+                reentryWeeks = 0
+                updated = updated.copy(trainingBreak = TrainingBreak.NONE)
+            }
+        }
+        // Выбрали другое число тренировок в неделю: это и есть новые данные профиля.
+        if (daysPerWeek != profile.daysPerWeek) updated = updated.copy(daysPerWeek = daysPerWeek)
+        if (updated != profile) store.save(updated)
+        val program = ProgramEntity(
+            name = generated.name,
+            description = generated.description,
+            goal = profile.goal.name,
+            level = profile.experience.name,
+            daysPerWeek = daysPerWeek,
+            reentryWeeks = reentryWeeks,
+            createdAt = now,
+            startedAt = startedAt,
+        )
+        val days = generated.days.mapIndexed { i, d ->
+            ProgramDayEntity(programId = 0, dayIndex = i, name = d.name, focus = d.focus) to
+                d.items.mapIndexed { order, it ->
+                    ProgramExerciseEntity(
+                        dayId = 0,
+                        exerciseId = it.exerciseId,
+                        orderIndex = order,
+                        sets = it.sets,
+                        repsMin = it.repsMin,
+                        repsMax = it.repsMax,
+                        restSec = it.restSec,
+                    )
+                }
+        }
+        val id = dao.replaceActive(program, days)
+        dao.deleteInactive()
+        return id
+    }
+
+    suspend fun replaceExercise(programExerciseId: Long, newExerciseId: String, profile: UserProfile) {
+        val pe = dao.getProgramExercise(programExerciseId) ?: return
+        val e = exerciseDao.get(newExerciseId)?.toModel() ?: return
+        val old = exerciseDao.get(pe.exerciseId)?.toModel()
+        val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
+        dao.updateProgramExercise(
+            pe.copy(
+                exerciseId = e.id,
+                repsMin = plan.repsMin,
+                repsMax = plan.repsMax,
+                restSec = plan.restSec,
+                // Кардио — один подход. Число подходов, выбранное вручную, сохраняем,
+                // но если меняем кардио или интервалы на силовое (и наоборот), берём число из плана.
+                sets = when {
+                    e.trackType == TrackType.CARDIO -> 1
+                    e.isInterval || old?.isInterval == true || old?.trackType == TrackType.CARDIO -> plan.sets
+                    else -> pe.sets
+                },
+            ),
+        )
+    }
+
+    suspend fun addExercise(dayId: Long, exerciseId: String, profile: UserProfile) {
+        val e = exerciseDao.get(exerciseId)?.toModel() ?: return
+        val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
+        val order = (dao.getDayExercises(dayId).maxOfOrNull { it.orderIndex } ?: -1) + 1
+        dao.insertProgramExercise(
+            ProgramExerciseEntity(
+                dayId = dayId,
+                exerciseId = e.id,
+                orderIndex = order,
+                sets = plan.sets,
+                repsMin = plan.repsMin,
+                repsMax = plan.repsMax,
+                restSec = plan.restSec,
+            ),
+        )
+    }
+
+    suspend fun removeExercise(programExerciseId: Long) {
+        dao.getProgramExercise(programExerciseId)?.let { dao.deleteProgramExercise(it) }
+    }
+
+    suspend fun setSets(programExerciseId: Long, sets: Int) {
+        dao.getProgramExercise(programExerciseId)?.let { dao.updateProgramExercise(it.copy(sets = sets.coerceIn(1, 8))) }
+    }
+
+    /** Диапазон повторов (для кардио — минуты, для планки — секунды). Нижняя граница не выше верхней. */
+    suspend fun setReps(programExerciseId: Long, min: Int, max: Int) {
+        val pe = dao.getProgramExercise(programExerciseId) ?: return
+        val lo = min.coerceIn(1, 300)
+        val hi = max.coerceIn(lo, 300)
+        dao.updateProgramExercise(pe.copy(repsMin = lo, repsMax = hi))
+    }
+
+    suspend fun setRest(programExerciseId: Long, sec: Int) {
+        dao.getProgramExercise(programExerciseId)?.let { dao.updateProgramExercise(it.copy(restSec = sec.coerceIn(0, 600))) }
+    }
+
+    suspend fun renameDay(dayId: Long, name: String) {
+        val d = dao.getDay(dayId) ?: return
+        val clean = name.trim()
+        if (clean.isNotEmpty()) dao.updateDay(d.copy(name = clean.take(40)))
+    }
+
+    suspend fun move(programExerciseId: Long, up: Boolean) {
+        val pe = dao.getProgramExercise(programExerciseId) ?: return
+        val list = dao.getDayExercises(pe.dayId)
+        val i = list.indexOfFirst { it.id == pe.id }
+        val j = if (up) i - 1 else i + 1
+        if (i < 0 || j !in list.indices) return
+        val other = list[j]
+        dao.updateProgramExercise(pe.copy(orderIndex = other.orderIndex))
+        dao.updateProgramExercise(other.copy(orderIndex = pe.orderIndex))
+    }
+
+    /** После тренировки следующим становится день после выполненного. */
+    suspend fun markDayDone(dayId: Long) {
+        val day = dao.getDay(dayId) ?: return
+        val program = dao.getActive() ?: return
+        if (program.id != day.programId) return
+        val count = dao.getDays(program.id).size.coerceAtLeast(1)
+        dao.updateProgram(program.copy(nextDayIndex = (day.dayIndex + 1) % count))
+    }
+
+    suspend fun setNextDay(dayIndex: Int) {
+        val program = dao.getActive() ?: return
+        dao.updateProgram(program.copy(nextDayIndex = dayIndex))
+    }
+}

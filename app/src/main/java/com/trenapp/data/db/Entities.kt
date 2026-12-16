@@ -1,0 +1,237 @@
+package com.trenapp.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Упражнение. Встроенные упражнения загружаются из assets/data/exercises.json,
+ * свои упражнения пользователя помечены isCustom.
+ * Списки (мышцы, шаги техники) хранятся строками через разделитель.
+ */
+@Entity(tableName = "exercises")
+data class ExerciseEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val bodyPart: String,
+    val primaryMuscles: String,
+    val secondaryMuscles: String,
+    val equipment: String,
+    val mechanic: String,
+    val level: String,
+    val trackType: String,
+    val repsMin: Int,
+    val repsMax: Int,
+    val weightStep: Double,
+    val steps: String,
+    val tips: String,
+    val mistakes: String,
+    val isCustom: Boolean = false,
+    val isArchived: Boolean = false,
+    /** Предупреждения: кому упражнение не подходит и чем заменить. Строки через перевод строки. */
+    @ColumnInfo(defaultValue = "") val cautions: String = "",
+    /** Прыжки и удары о пол: нагрузка на колени и стопы. */
+    @ColumnInfo(defaultValue = "0") val highImpact: Boolean = false,
+)
+
+@Entity(tableName = "programs")
+data class ProgramEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String,
+    val goal: String,
+    val level: String,
+    val daysPerWeek: Int,
+    val isActive: Boolean = false,
+    val reentryWeeks: Int = 0,
+    val createdAt: Long,
+    val startedAt: Long? = null,
+    /** Индекс следующего дня программы, который нужно выполнить. */
+    val nextDayIndex: Int = 0,
+)
+
+@Entity(
+    tableName = "program_days",
+    foreignKeys = [ForeignKey(
+        entity = ProgramEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["programId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("programId")],
+)
+data class ProgramDayEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val programId: Long,
+    val dayIndex: Int,
+    val name: String,
+    val focus: String,
+)
+
+@Entity(
+    tableName = "program_exercises",
+    foreignKeys = [ForeignKey(
+        entity = ProgramDayEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["dayId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("dayId"), Index("exerciseId")],
+)
+data class ProgramExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dayId: Long,
+    val exerciseId: String,
+    val orderIndex: Int,
+    val sets: Int,
+    val repsMin: Int,
+    val repsMax: Int,
+    val restSec: Int,
+    val note: String = "",
+)
+
+@Entity(tableName = "workout_sessions", indices = [Index("startedAt")])
+data class WorkoutSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val programId: Long? = null,
+    val programDayId: Long? = null,
+    val title: String,
+    val startedAt: Long,
+    val finishedAt: Long? = null,
+    val note: String = "",
+    /** Сколько миллисекунд тренировка стояла на паузе: в длительность не входит. */
+    @ColumnInfo(defaultValue = "0") val pausedMs: Long = 0,
+    /** Когда включили паузу; null — тренировка идёт. */
+    val pausedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val warmupDone: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val cooldownDone: Boolean = false,
+)
+
+@Entity(
+    tableName = "workout_sets",
+    foreignKeys = [ForeignKey(
+        entity = WorkoutSessionEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["sessionId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("sessionId"), Index("exerciseId")],
+)
+data class WorkoutSetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val exerciseId: String,
+    val exerciseOrder: Int,
+    val setIndex: Int,
+    val weight: Double = 0.0,
+    val reps: Int = 0,
+    val durationSec: Int = 0,
+    val distanceM: Double = 0.0,
+    val rpe: Double? = null,
+    val isWarmup: Boolean = false,
+    val isDone: Boolean = false,
+    val completedAt: Long? = null,
+    /** Сколько секунд на самом деле отдыхали после этого подхода. 0 — не записано. */
+    @ColumnInfo(defaultValue = "0") val restSec: Int = 0,
+    /** Кардио: скорость, км/ч. */
+    @ColumnInfo(defaultValue = "0") val speedKmh: Double = 0.0,
+    /** Кардио: наклон дорожки, %. */
+    @ColumnInfo(defaultValue = "0") val incline: Double = 0.0,
+    /** Кардио: уровень нагрузки (сопротивление) на тренажёре. */
+    @ColumnInfo(defaultValue = "0") val level: Double = 0.0,
+)
+
+/** Вес тела и замеры, одна запись на день. */
+@Entity(tableName = "body_metrics", indices = [Index(value = ["epochDay"], unique = true)])
+data class BodyMetricEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val weight: Double? = null,
+    val bodyFat: Double? = null,
+    val waist: Double? = null,
+    val chest: Double? = null,
+    val hips: Double? = null,
+    val arm: Double? = null,
+    val thigh: Double? = null,
+    val note: String = "",
+)
+
+/** Продукт или рецепт. Пищевая ценность указана на 100 г. */
+@Entity(tableName = "foods", indices = [Index(value = ["seedKey"], unique = true), Index("barcode")])
+data class FoodEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val seedKey: String? = null,
+    val name: String,
+    val category: String = "",
+    val kcal: Double,
+    val protein: Double,
+    val fat: Double,
+    val carbs: Double,
+    val fiber: Double = 0.0,
+    val servingName: String = "",
+    val servingGrams: Double = 0.0,
+    val barcode: String? = null,
+    val isCustom: Boolean = false,
+    val isRecipe: Boolean = false,
+    val isFavorite: Boolean = false,
+    val isArchived: Boolean = false,
+    /** Сколько миллилитров воды в 100 г: у напитков засчитывается в воду за день. 0 — не напиток. */
+    @ColumnInfo(defaultValue = "0") val waterPer100: Double = 0.0,
+    /** КБЖУ поправлены вручную: обновление встроенной базы их не трогает. */
+    @ColumnInfo(defaultValue = "0") val isEdited: Boolean = false,
+)
+
+@Entity(
+    tableName = "recipe_ingredients",
+    foreignKeys = [
+        ForeignKey(entity = FoodEntity::class, parentColumns = ["id"], childColumns = ["recipeId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = FoodEntity::class, parentColumns = ["id"], childColumns = ["foodId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("recipeId"), Index("foodId")],
+)
+data class RecipeIngredientEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recipeId: Long,
+    val foodId: Long,
+    val grams: Double,
+)
+
+/**
+ * Запись в дневнике питания. Калории и БЖУ сохраняются копией, чтобы история
+ * не менялась, если потом отредактировать продукт.
+ */
+@Entity(tableName = "meal_entries", indices = [Index("epochDay")])
+data class MealEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val mealType: String,
+    val foodId: Long? = null,
+    val name: String,
+    val grams: Double,
+    val kcal: Double,
+    val protein: Double,
+    val fat: Double,
+    val carbs: Double,
+    val createdAt: Long,
+    /** Вода из этой записи (чай, молоко, протеин на воде): входит в воду за день. */
+    @ColumnInfo(defaultValue = "0") val waterMl: Double = 0.0,
+    /** Сколько штук или порций, если записывали штуками: «3 шт». Пусто — только граммы. */
+    @ColumnInfo(defaultValue = "") val portion: String = "",
+    /** Спортпит: какая это добавка (имя [com.trenapp.domain.Supplement]), для календаря приёмов. Пусто — своя или не добавка. */
+    @ColumnInfo(defaultValue = "") val supplement: String = "",
+    /**
+     * Спортпит: когда приняли относительно тренировки (имя [com.trenapp.domain.IntakeTiming]).
+     * Пусто — не выбирали, определяется по времени записи.
+     */
+    @ColumnInfo(defaultValue = "") val timing: String = "",
+)
+
+@Entity(tableName = "water_entries", indices = [Index("epochDay")])
+data class WaterEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    val ml: Int,
+    val createdAt: Long,
+)

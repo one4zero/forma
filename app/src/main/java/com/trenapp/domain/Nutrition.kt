@@ -1,0 +1,91 @@
+package com.trenapp.domain
+
+import com.trenapp.data.model.Goal
+import com.trenapp.data.model.Sex
+import com.trenapp.data.prefs.UserProfile
+import kotlin.math.roundToInt
+
+data class NutritionTargets(
+    val bmr: Int,
+    val maintenance: Int,
+    val kcal: Int,
+    val protein: Int,
+    val fat: Int,
+    val carbs: Int,
+    val waterMl: Int,
+)
+
+/**
+ * Норма калорий и БЖУ.
+ * Базовый обмен считается по формуле Миффлина — Сан Жеора. К коэффициенту бытовой
+ * активности добавляется 0,04 за каждую тренировку в неделю. Затем применяется
+ * поправка на цель.
+ */
+object NutritionCalculator {
+
+    fun bmr(sex: Sex, weightKg: Double, heightCm: Int, age: Int): Double {
+        val base = 10 * weightKg + 6.25 * heightCm - 5 * age
+        return if (sex == Sex.MALE) base + 5 else base - 161
+    }
+
+    fun targets(p: UserProfile): NutritionTargets {
+        val bmr = bmr(p.sex, p.weightKg, p.heightCm, p.age)
+        val factor = p.activity.factor + 0.04 * p.daysPerWeek
+        val maintenance = bmr * factor
+        val heightM = p.heightCm / 100.0
+        val bmi = p.weightKg / (heightM * heightM)
+        // Ниже базового обмена норму не опускаем: это уже слишком жёсткий дефицит.
+        val kcal = (maintenance * goalMultiplier(p.goal, bmi)).coerceAtLeast(bmr)
+
+        // Белок и жиры считаем от веса, но при ИМТ выше 27 — от веса, соответствующего ИМТ 27:
+        // лишний жир не требует белка. Граница плавная, без скачка нормы.
+        val refWeight = if (bmi > 27) 27 * heightM * heightM else p.weightKg
+
+        val protein = refWeight * proteinPerKg(p.goal)
+        var fat = refWeight * if (p.goal == Goal.FAT_LOSS || p.goal == Goal.RECOMP) 0.8 else 0.9
+        var carbs = (kcal - protein * 4 - fat * 9) / 4
+        if (carbs < MIN_CARBS) {
+            // Мало калорий на углеводы: сначала уменьшаем жиры, но не ниже 0,6 г на кг.
+            fat = ((kcal - protein * 4 - MIN_CARBS * 4) / 9).coerceAtLeast(refWeight * 0.6)
+            carbs = ((kcal - protein * 4 - fat * 9) / 4).coerceAtLeast(MIN_CARBS)
+        }
+
+        return NutritionTargets(
+            bmr = bmr.roundToInt(),
+            maintenance = round10(maintenance),
+            kcal = round10(kcal),
+            protein = protein.roundToInt(),
+            fat = fat.roundToInt(),
+            carbs = carbs.roundToInt(),
+            waterMl = ((p.weightKg * 33) / 50).roundToInt() * 50,
+        )
+    }
+
+    /**
+     * Поправка на цель. Для рельефа дефицит зависит от ИМТ: при лишнем весе жира есть что
+     * убирать, и дефицит больше; у худощавых он минимальный, иначе мышцам не из чего расти.
+     */
+    fun goalMultiplier(goal: Goal, bmi: Double = 24.0): Double = when (goal) {
+        Goal.MUSCLE_GAIN -> 1.10
+        Goal.RECOMP -> when {
+            bmi >= 27 -> 0.85
+            bmi < 22 -> 0.95
+            else -> 0.90
+        }
+        Goal.FAT_LOSS -> 0.80
+        Goal.STRENGTH -> 1.05
+        Goal.FITNESS -> 1.0
+    }
+
+    private fun proteinPerKg(goal: Goal): Double = when (goal) {
+        Goal.MUSCLE_GAIN -> 1.8
+        Goal.RECOMP -> 2.2
+        Goal.FAT_LOSS -> 2.2
+        Goal.STRENGTH -> 1.8
+        Goal.FITNESS -> 1.6
+    }
+
+    private const val MIN_CARBS = 50.0
+
+    private fun round10(v: Double): Int = (v / 10).roundToInt() * 10
+}

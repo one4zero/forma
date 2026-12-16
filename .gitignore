@@ -1,0 +1,24 @@
+# Gradle и Android Studio
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+
+# Ключи подписи
+/keystore/
+*.jks
+*.keystore
+
+# Готовые APK раздаются через GitHub Releases
+*.apk
+
+# Исходные картинки из ChatGPT (большие). В приложение идут обработанные WebP из app/src/main/assets/exercises
+/images/*.png
+
+# Служебные папки инструментов
+.claude/
+.impeccable/
+__pycache__/

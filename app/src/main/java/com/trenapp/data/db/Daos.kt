@@ -1,0 +1,388 @@
+package com.trenapp.data.db
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProgramDao {
+    @Query("SELECT * FROM programs WHERE isActive = 1 LIMIT 1")
+    fun observeActive(): Flow<ProgramEntity?>
+
+    @Query("SELECT * FROM programs WHERE isActive = 1 LIMIT 1")
+    suspend fun getActive(): ProgramEntity?
+
+    @Query("SELECT * FROM program_days WHERE programId = :programId ORDER BY dayIndex")
+    fun observeDays(programId: Long): Flow<List<ProgramDayEntity>>
+
+    @Query("SELECT * FROM program_days WHERE programId = :programId ORDER BY dayIndex")
+    suspend fun getDays(programId: Long): List<ProgramDayEntity>
+
+    @Query("SELECT * FROM program_days WHERE id = :dayId")
+    fun observeDay(dayId: Long): Flow<ProgramDayEntity?>
+
+    @Query("SELECT * FROM program_days WHERE id = :dayId")
+    suspend fun getDay(dayId: Long): ProgramDayEntity?
+
+    @Query(
+        "SELECT pe.* FROM program_exercises pe JOIN program_days d ON d.id = pe.dayId " +
+            "WHERE d.programId = :programId ORDER BY d.dayIndex, pe.orderIndex",
+    )
+    fun observeProgramExercises(programId: Long): Flow<List<ProgramExerciseEntity>>
+
+    @Query("SELECT * FROM program_exercises WHERE dayId = :dayId ORDER BY orderIndex")
+    fun observeDayExercises(dayId: Long): Flow<List<ProgramExerciseEntity>>
+
+    @Query("SELECT * FROM program_exercises WHERE dayId = :dayId ORDER BY orderIndex")
+    suspend fun getDayExercises(dayId: Long): List<ProgramExerciseEntity>
+
+    @Query("SELECT * FROM program_exercises WHERE id = :id")
+    suspend fun getProgramExercise(id: Long): ProgramExerciseEntity?
+
+    @Insert
+    suspend fun insertProgram(p: ProgramEntity): Long
+
+    @Insert
+    suspend fun insertDay(d: ProgramDayEntity): Long
+
+    @Insert
+    suspend fun insertProgramExercise(e: ProgramExerciseEntity): Long
+
+    @Update
+    suspend fun updateProgram(p: ProgramEntity)
+
+    @Update
+    suspend fun updateProgramExercise(e: ProgramExerciseEntity)
+
+    @Update
+    suspend fun updateDay(d: ProgramDayEntity)
+
+    @Delete
+    suspend fun deleteProgramExercise(e: ProgramExerciseEntity)
+
+    @Query("UPDATE programs SET isActive = 0")
+    suspend fun deactivateAll()
+
+    @Query("DELETE FROM programs WHERE isActive = 0")
+    suspend fun deleteInactive()
+
+    @Transaction
+    suspend fun replaceActive(
+        program: ProgramEntity,
+        days: List<Pair<ProgramDayEntity, List<ProgramExerciseEntity>>>,
+    ): Long {
+        deactivateAll()
+        val programId = insertProgram(program.copy(isActive = true))
+        days.forEach { (day, items) ->
+            val dayId = insertDay(day.copy(programId = programId))
+            items.forEach { insertProgramExercise(it.copy(dayId = dayId)) }
+        }
+        return programId
+    }
+}
+
+/** Сводка по завершённой тренировке для истории. */
+data class SessionSummary(
+    val id: Long,
+    val title: String,
+    val startedAt: Long,
+    val finishedAt: Long?,
+    val sets: Int,
+    val volume: Double,
+    val pausedMs: Long = 0,
+)
+
+@Dao
+interface WorkoutDao {
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    fun observeUnfinished(): Flow<WorkoutSessionEntity?>
+
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    suspend fun getUnfinished(): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sessions WHERE id = :id")
+    fun observeSession(id: Long): Flow<WorkoutSessionEntity?>
+
+    @Query("SELECT * FROM workout_sessions WHERE id = :id")
+    suspend fun getSession(id: Long): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sets WHERE sessionId = :sessionId ORDER BY exerciseOrder, setIndex")
+    fun observeSets(sessionId: Long): Flow<List<WorkoutSetEntity>>
+
+    @Query("SELECT * FROM workout_sets WHERE sessionId = :sessionId ORDER BY exerciseOrder, setIndex")
+    suspend fun getSets(sessionId: Long): List<WorkoutSetEntity>
+
+    /** Подходы этого упражнения из последней завершённой тренировки (кроме указанной). */
+    @Query(
+        "SELECT * FROM workout_sets WHERE exerciseId = :exerciseId AND isDone = 1 AND isWarmup = 0 AND sessionId = (" +
+            "SELECT s.id FROM workout_sessions s JOIN workout_sets ws ON ws.sessionId = s.id " +
+            "WHERE ws.exerciseId = :exerciseId AND ws.isDone = 1 AND s.finishedAt IS NOT NULL AND s.id != :excludeSession " +
+            "ORDER BY s.startedAt DESC LIMIT 1) ORDER BY setIndex",
+    )
+    suspend fun lastSetsFor(exerciseId: String, excludeSession: Long): List<WorkoutSetEntity>
+
+    /** Лучший вес в этом упражнении до указанной тренировки. */
+    @Query(
+        "SELECT MAX(ws.weight) FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.exerciseId = :exerciseId AND ws.isDone = 1 AND ws.isWarmup = 0 " +
+            "AND s.finishedAt IS NOT NULL AND s.startedAt < :before",
+    )
+    suspend fun bestWeightBefore(exerciseId: String, before: Long): Double?
+
+    @Query(
+        "SELECT s.id, s.title, s.startedAt, s.finishedAt, s.pausedMs, " +
+            "COUNT(ws.id) AS sets, COALESCE(SUM(ws.weight * ws.reps), 0) AS volume " +
+            "FROM workout_sessions s LEFT JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
+            "WHERE s.finishedAt IS NOT NULL GROUP BY s.id ORDER BY s.startedAt DESC",
+    )
+    fun observeHistory(): Flow<List<SessionSummary>>
+
+    @Query("SELECT startedAt FROM workout_sessions WHERE finishedAt IS NOT NULL AND startedAt >= :from")
+    fun observeFinishedStartsSince(from: Long): Flow<List<Long>>
+
+    /** Все тренировки, начатые в период, включая идущую: чтобы связать с ними приём добавок. */
+    @Query("SELECT id, title, startedAt, finishedAt FROM workout_sessions WHERE startedAt >= :from AND startedAt < :to ORDER BY startedAt")
+    fun observeSessionsBetween(from: Long, to: Long): Flow<List<SessionStamp>>
+
+    /** Завершённые тренировки за период: для календаря посещаемости. */
+    @Query(
+        "SELECT id, title, startedAt, finishedAt FROM workout_sessions " +
+            "WHERE finishedAt IS NOT NULL AND startedAt >= :from AND startedAt < :to ORDER BY startedAt",
+    )
+    fun observeFinishedBetween(from: Long, to: Long): Flow<List<SessionStamp>>
+
+    @Insert
+    suspend fun insertSession(s: WorkoutSessionEntity): Long
+
+    @Update
+    suspend fun updateSession(s: WorkoutSessionEntity)
+
+    @Query("DELETE FROM workout_sessions WHERE id = :id")
+    suspend fun deleteSession(id: Long)
+
+    @Insert
+    suspend fun insertSets(sets: List<WorkoutSetEntity>)
+
+    @Insert
+    suspend fun insertSet(set: WorkoutSetEntity): Long
+
+    @Update
+    suspend fun updateSet(set: WorkoutSetEntity)
+
+    @Query("DELETE FROM workout_sets WHERE id = :id")
+    suspend fun deleteSet(id: Long)
+
+    @Query("DELETE FROM workout_sets WHERE sessionId = :sessionId AND isDone = 0")
+    suspend fun deleteUndoneSets(sessionId: Long)
+
+    @Query("UPDATE workout_sets SET restSec = :seconds WHERE id = :setId")
+    suspend fun setRest(setId: Long, seconds: Int)
+
+    /** Все отмеченные подходы завершённых тренировок: для выгрузки в таблицу. */
+    @Query(
+        "SELECT s.id AS sessionId, s.title, s.startedAt, s.finishedAt, s.pausedMs, ws.exerciseId, e.name AS exerciseName, " +
+            "ws.exerciseOrder, ws.setIndex, ws.weight, ws.reps, ws.durationSec, ws.distanceM, ws.speedKmh, ws.incline, " +
+            "ws.level, ws.restSec, ws.completedAt, e.equipment FROM workout_sets ws " +
+            "JOIN workout_sessions s ON s.id = ws.sessionId LEFT JOIN exercises e ON e.id = ws.exerciseId " +
+            "WHERE ws.isDone = 1 AND s.finishedAt IS NOT NULL ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
+    )
+    suspend fun exportRows(): List<ExportRow>
+
+    /** Завершённые тренировки с [from]: для выгрузки данных. */
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL AND startedAt >= :from ORDER BY startedAt")
+    suspend fun finishedSince(from: Long): List<WorkoutSessionEntity>
+
+    /** Сделанные подходы завершённых тренировок с [from]. */
+    @Query(
+        "SELECT ws.* FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.isDone = 1 AND s.finishedAt IS NOT NULL AND s.startedAt >= :from ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
+    )
+    suspend fun doneSetsSince(from: Long): List<WorkoutSetEntity>
+}
+
+data class ExportRow(
+    val sessionId: Long,
+    val title: String,
+    val startedAt: Long,
+    val finishedAt: Long?,
+    val pausedMs: Long,
+    val exerciseId: String,
+    val exerciseName: String?,
+    val exerciseOrder: Int,
+    val setIndex: Int,
+    val weight: Double,
+    val reps: Int,
+    val durationSec: Int,
+    val distanceM: Double,
+    val speedKmh: Double,
+    val incline: Double,
+    val level: Double,
+    val restSec: Int,
+    val completedAt: Long?,
+    val equipment: String?,
+)
+
+@Dao
+interface BodyMetricDao {
+    @Query("SELECT * FROM body_metrics WHERE weight IS NOT NULL ORDER BY epochDay")
+    fun observeWeights(): Flow<List<BodyMetricEntity>>
+
+    @Query("SELECT * FROM body_metrics WHERE epochDay = :day")
+    suspend fun get(day: Long): BodyMetricEntity?
+
+    @Query("SELECT * FROM body_metrics WHERE epochDay >= :from ORDER BY epochDay")
+    suspend fun since(from: Long): List<BodyMetricEntity>
+
+    @Insert
+    suspend fun insert(m: BodyMetricEntity): Long
+
+    @Update
+    suspend fun update(m: BodyMetricEntity)
+
+    @Query("SELECT * FROM body_metrics WHERE weight IS NOT NULL ORDER BY epochDay DESC LIMIT 1")
+    suspend fun latestWeight(): BodyMetricEntity?
+
+    @Query("DELETE FROM body_metrics WHERE epochDay = :day")
+    suspend fun delete(day: Long)
+}
+
+@Dao
+interface FoodDao {
+    @Query("SELECT * FROM foods WHERE isArchived = 0 ORDER BY name")
+    fun observeAll(): Flow<List<FoodEntity>>
+
+    @Query(
+        "SELECT f.* FROM foods f JOIN (SELECT foodId, MAX(createdAt) AS lastAt FROM meal_entries " +
+            "WHERE foodId IS NOT NULL GROUP BY foodId) m ON m.foodId = f.id " +
+            "WHERE f.isArchived = 0 ORDER BY m.lastAt DESC LIMIT 12",
+    )
+    fun observeRecent(): Flow<List<FoodEntity>>
+
+    @Query("SELECT * FROM foods WHERE seedKey = :key")
+    suspend fun bySeedKey(key: String): FoodEntity?
+
+    @Query("SELECT COUNT(*) FROM foods WHERE seedKey IS NOT NULL")
+    suspend fun seededCount(): Int
+
+    @Query("SELECT * FROM foods WHERE id = :id")
+    suspend fun get(id: Long): FoodEntity?
+
+    @Insert
+    suspend fun insert(f: FoodEntity): Long
+
+    @Update
+    suspend fun update(f: FoodEntity)
+}
+
+data class FoodUse(val foodId: Long, val times: Int)
+
+data class SessionStamp(val id: Long, val title: String, val startedAt: Long, val finishedAt: Long?)
+
+data class DayWater(val epochDay: Long, val ml: Int)
+
+data class DayKcal(val epochDay: Long, val kcal: Double, val protein: Double)
+
+/** Итог за день: калории и БЖУ. */
+data class DayTotals(
+    val kcal: Double = 0.0,
+    val protein: Double = 0.0,
+    val fat: Double = 0.0,
+    val carbs: Double = 0.0,
+)
+
+@Dao
+interface DiaryDao {
+    @Query("SELECT * FROM meal_entries WHERE epochDay = :day ORDER BY createdAt")
+    fun observeMeals(day: Long): Flow<List<MealEntryEntity>>
+
+    /** Спортпит за дни периода: для календаря приёмов. */
+    @Query("SELECT * FROM meal_entries WHERE mealType = 'SUPPLEMENTS' AND epochDay BETWEEN :from AND :to ORDER BY createdAt")
+    fun observeSupplementsBetween(from: Long, to: Long): Flow<List<MealEntryEntity>>
+
+    /**
+     * Спортпит вокруг тренировки: записанный в окне времени или отмеченный в день
+     * тренировки как «до», «во время» или «после».
+     */
+    @Query(
+        "SELECT * FROM meal_entries WHERE mealType = 'SUPPLEMENTS' AND ((createdAt BETWEEN :fromMs AND :toMs) " +
+            "OR (epochDay = :day AND timing IN ('BEFORE', 'DURING', 'AFTER'))) ORDER BY createdAt",
+    )
+    fun observeSupplementsAround(fromMs: Long, toMs: Long, day: Long): Flow<List<MealEntryEntity>>
+
+    @Query("UPDATE meal_entries SET timing = :timing WHERE id = :id")
+    suspend fun setTiming(id: Long, timing: String)
+
+    @Query("SELECT COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein), 0) AS protein, COALESCE(SUM(fat), 0) AS fat, COALESCE(SUM(carbs), 0) AS carbs FROM meal_entries WHERE epochDay = :day")
+    suspend fun totals(day: Long): DayTotals
+
+    @Query(
+        "SELECT COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein), 0) AS protein, " +
+            "COALESCE(SUM(fat), 0) AS fat, COALESCE(SUM(carbs), 0) AS carbs FROM meal_entries WHERE epochDay = :day",
+    )
+    fun observeTotals(day: Long): Flow<DayTotals>
+
+    /** Калории и белок по дням периода (дни без записей не попадают). */
+    @Query(
+        "SELECT epochDay, SUM(kcal) AS kcal, SUM(protein) AS protein FROM meal_entries " +
+            "WHERE epochDay BETWEEN :from AND :to GROUP BY epochDay",
+    )
+    fun observeKcalByDay(from: Long, to: Long): Flow<List<DayKcal>>
+
+    @Query("SELECT * FROM meal_entries WHERE id = :id")
+    suspend fun getMeal(id: Long): MealEntryEntity?
+
+    @Query("SELECT * FROM meal_entries WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay, createdAt")
+    suspend fun mealsBetween(from: Long, to: Long): List<MealEntryEntity>
+
+    @Query("SELECT * FROM water_entries WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay, createdAt")
+    suspend fun waterBetween(from: Long, to: Long): List<WaterEntryEntity>
+
+    /** Какие продукты и сколько раз записывали с [fromDay]: советы начинаются с привычного. */
+    @Query(
+        "SELECT foodId, COUNT(*) AS times FROM meal_entries WHERE foodId IS NOT NULL AND epochDay >= :fromDay " +
+            "GROUP BY foodId",
+    )
+    fun observeFoodUse(fromDay: Long): Flow<List<FoodUse>>
+
+    @Query("UPDATE meal_entries SET createdAt = :at WHERE id = :id")
+    suspend fun setCreatedAt(id: Long, at: Long)
+
+    @Insert
+    suspend fun insertMeal(e: MealEntryEntity): Long
+
+    @Update
+    suspend fun updateMeal(e: MealEntryEntity)
+
+    @Query("DELETE FROM meal_entries WHERE id = :id")
+    suspend fun deleteMeal(id: Long)
+
+    /** Вода за день: отмеченная вручную плюс вода из напитков в дневнике. */
+    @Query(
+        "SELECT (SELECT COALESCE(SUM(ml), 0) FROM water_entries WHERE epochDay = :day) + " +
+            "(SELECT CAST(COALESCE(ROUND(SUM(waterMl)), 0) AS INTEGER) FROM meal_entries WHERE epochDay = :day)",
+    )
+    fun observeWater(day: Long): Flow<Int>
+
+    /** Только вода из напитков в дневнике. */
+    @Query("SELECT CAST(COALESCE(ROUND(SUM(waterMl)), 0) AS INTEGER) FROM meal_entries WHERE epochDay = :day")
+    fun observeDrinkWater(day: Long): Flow<Int>
+
+    /** Сколько воды выпито в каждый день периода (дни без записей не попадают). */
+    @Query(
+        "SELECT epochDay, CAST(ROUND(SUM(ml)) AS INTEGER) AS ml FROM (" +
+            "SELECT epochDay, ml FROM water_entries WHERE epochDay BETWEEN :from AND :to " +
+            "UNION ALL SELECT epochDay, waterMl AS ml FROM meal_entries " +
+            "WHERE epochDay BETWEEN :from AND :to AND waterMl > 0) GROUP BY epochDay",
+    )
+    fun observeWaterByDay(from: Long, to: Long): Flow<List<DayWater>>
+
+    @Insert
+    suspend fun insertWater(w: WaterEntryEntity): Long
+
+    @Query("DELETE FROM water_entries WHERE id = (SELECT id FROM water_entries WHERE epochDay = :day ORDER BY createdAt DESC LIMIT 1)")
+    suspend fun undoWater(day: Long)
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 и старше: что попадает в резервную копию аккаунта Google. -->
+<full-backup-content>
+    <include domain="database" path="trenapp.db" />
+    <include domain="file" path="datastore/settings.preferences_pb" />
+</full-backup-content>

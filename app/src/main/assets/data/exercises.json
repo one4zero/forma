@@ -1,0 +1,1405 @@
+{
+  "version": 3,
+  "exercises": [
+    {
+      "id": "barbell_bench_press", "name": "Жим штанги лёжа", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["FRONT_DELTS", "TRICEPS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [6, 10], "step": 2.5, "priority": 1,
+      "steps": [
+        "Лягте так, чтобы глаза были под грифом. Стопы плотно на полу, лопатки сведены и опущены.",
+        "Возьмите гриф хватом чуть шире плеч, снимите со стоек и выведите над плечами на прямые руки.",
+        "На вдохе опустите штангу к нижней части груди, локти под углом около 45° к корпусу.",
+        "Коснитесь груди без отбива и на выдохе выжмите штангу вверх и чуть назад, к плечам."
+      ],
+      "tips": [
+        "Держите небольшой прогиб в пояснице, таз прижат к скамье.",
+        "В нижней точке предплечья вертикальны.",
+        "С большим весом работайте со страхующим."
+      ],
+      "mistakes": [
+        "Локти разведены под 90°: нагрузка уходит в плечевой сустав.",
+        "Отбив штанги от груди.",
+        "Таз отрывается от скамьи."
+      ],
+      "img": {
+        "en": "Barbell bench press", "view": "side view, head on the left. The barbell is PERPENDICULAR to the body and points straight at the viewer, so it is seen END-ON: draw only one round weight plate (a circle) with the near hand gripping the bar at its center; the long bar is NOT drawn as a horizontal line along the body",
+        "start": "lying on a flat bench, feet flat on the floor, arms vertical and fully extended, the round plate directly above the shoulder joints",
+        "end": "the bar lowered until it TOUCHES the chest: the round plate sits right on the LOWER chest at nipple level, about halfway between the shoulders and the navel, clearly to the right of the shoulders and far from the neck. Forearm vertical directly under the bar, elbow below the level of the bench top"
+      }
+    },
+    {
+      "id": "incline_barbell_press", "name": "Жим штанги на наклонной скамье", "bodyPart": "CHEST",
+      "primary": ["CHEST", "FRONT_DELTS"], "secondary": ["TRICEPS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [6, 10], "step": 2.5, "priority": 2,
+      "steps": [
+        "Установите спинку скамьи на 30°. Лопатки сведены, стопы на полу.",
+        "Снимите штангу хватом чуть шире плеч и выведите её над верхом груди.",
+        "Опустите гриф к верхней части груди, под ключицы.",
+        "Выжмите штангу вертикально вверх, не разводя локти в стороны."
+      ],
+      "tips": [
+        "Угол 30° нагружает верх груди. При 45° и выше работают больше плечи.",
+        "Держите грудь высоко на протяжении всего подхода."
+      ],
+      "mistakes": [
+        "Слишком крутой наклон спинки: жим превращается в жим плечами.",
+        "Штанга опускается на шею или середину груди."
+      ],
+      "img": {
+        "en": "Incline barbell bench press", "view": "side view, head on the left",
+        "start": "seated on a bench inclined at 30 degrees, arms fully extended holding a barbell above the upper chest",
+        "end": "barbell lowered to the upper chest just below the collarbones, elbows bent"
+      }
+    },
+    {
+      "id": "dumbbell_bench_press", "name": "Жим гантелей лёжа", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["FRONT_DELTS", "TRICEPS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.0, "priority": 2,
+      "steps": [
+        "Сядьте на край скамьи с гантелями на бёдрах, лягте и выведите гантели над грудью.",
+        "Лопатки сведены, ладони смотрят вперёд или немного друг на друга.",
+        "Опустите гантели по сторонам груди до лёгкого растяжения.",
+        "Выжмите вверх по небольшой дуге, сближая гантели над грудью."
+      ],
+      "tips": [
+        "Гантели дают большую амплитуду, чем штанга. Опускайте их ниже уровня груди, если плечам комфортно.",
+        "Завершая подход, опустите гантели на бёдра, а не бросайте их в стороны."
+      ],
+      "mistakes": ["Гантели стучат друг о друга вверху: теряется напряжение.", "Локти уходят слишком широко."],
+      "img": {
+        "en": "Dumbbell bench press", "view": "three-quarter front view from slightly above",
+        "start": "lying on a flat bench, arms extended holding two dumbbells above the chest",
+        "end": "dumbbells lowered to the sides of the chest, elbows bent below bench level"
+      }
+    },
+    {
+      "id": "incline_dumbbell_press", "name": "Жим гантелей на наклонной скамье", "bodyPart": "CHEST",
+      "primary": ["CHEST", "FRONT_DELTS"], "secondary": ["TRICEPS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.0, "priority": 1,
+      "steps": [
+        "Спинка скамьи на 30°. Поднимите гантели к плечам, лопатки сведены.",
+        "Выжмите гантели над верхом груди.",
+        "Медленно опустите их до уровня груди, локти под углом около 45° к корпусу.",
+        "Выжмите вверх, сближая гантели в верхней точке."
+      ],
+      "tips": ["Одно из лучших упражнений для верха груди.", "Опускайте гантели за 2–3 секунды."],
+      "mistakes": ["Поясница отрывается от спинки.", "Неполная амплитуда в нижней точке."],
+      "img": {
+        "en": "Incline dumbbell press", "view": "side view, head on the left",
+        "start": "seated on a 30-degree incline bench, arms extended holding two dumbbells above the upper chest",
+        "end": "dumbbells lowered beside the upper chest, elbows bent"
+      }
+    },
+    {
+      "id": "dumbbell_fly", "name": "Разведение гантелей лёжа", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["FRONT_DELTS"],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 1.0, "priority": 3,
+      "steps": [
+        "Лягте на скамью, гантели над грудью, ладони смотрят друг на друга, локти слегка согнуты.",
+        "Разводите руки в стороны по широкой дуге до растяжения груди.",
+        "Угол в локтях не меняется на протяжении всего движения.",
+        "Сведите гантели обратно, как будто обнимаете бочку."
+      ],
+      "tips": ["Вес небольшой: главное — растяжение и контроль.", "Остановитесь, когда локти на уровне корпуса."],
+      "mistakes": [
+        "Руки сгибаются, и упражнение превращается в жим.",
+        "Слишком глубокое опускание: риск для плечевого сустава."
+      ],
+      "img": {
+        "en": "Dumbbell chest fly", "view": "elevated three-quarter view from the foot of the bench, looking down, so it is obvious the figure lies on its back",
+        "start": "lying flat on the back on a horizontal flat bench (head, shoulders and hips rest on the bench, NOT sitting), feet flat on the floor, arms extended straight up above the chest, dumbbells touching",
+        "end": "still lying flat on the back on the same bench, arms opened wide to the sides in an arc, dumbbells at bench level, elbows slightly bent"
+      }
+    },
+    {
+      "id": "cable_crossover", "name": "Сведение рук в кроссовере", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["FRONT_DELTS"],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 2,
+      "steps": [
+        "Установите блоки чуть выше плеч, возьмите рукояти и сделайте шаг вперёд.",
+        "Слегка наклоните корпус, руки разведены, локти немного согнуты.",
+        "Сведите руки перед собой на уровне нижней части груди.",
+        "Задержитесь на секунду и плавно верните руки в стороны."
+      ],
+      "tips": ["Блоки сверху нагружают низ груди, снизу — верх груди.", "Сжимайте грудь в точке сведения."],
+      "mistakes": ["Рывки корпусом.", "Сгибание рук в локтях по ходу движения."],
+      "img": {
+        "en": "Cable crossover chest fly", "view": "front view",
+        "start": "standing between two high cable pulleys in a staggered stance, torso slightly leaning forward, arms spread wide holding handles",
+        "end": "hands brought together in front of the lower chest, elbows slightly bent"
+      }
+    },
+    {
+      "id": "pec_deck", "name": "Бабочка (сведение рук в тренажёре)", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["FRONT_DELTS"],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 3,
+      "steps": [
+        "Отрегулируйте сиденье, чтобы рукояти были на уровне груди.",
+        "Спина прижата к спинке, локти немного согнуты.",
+        "Сведите рукояти перед грудью усилием грудных мышц.",
+        "Медленно разведите руки до лёгкого растяжения."
+      ],
+      "tips": ["Хороший вариант для завершения тренировки груди."],
+      "mistakes": ["Плечи поднимаются к ушам.", "Слишком быстрое возвращение рукоятей."],
+      "img": {
+        "en": "Pec deck machine fly", "view": "front view",
+        "start": "seated in a pec deck machine, back against the pad, arms open wide holding the handles at chest height",
+        "end": "handles brought together in front of the chest"
+      }
+    },
+    {
+      "id": "machine_chest_press", "name": "Жим от груди в тренажёре", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["FRONT_DELTS", "TRICEPS"],
+      "equipment": "MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.5, "priority": 3,
+      "steps": [
+        "Настройте сиденье: рукояти на уровне середины груди.",
+        "Прижмите спину, сведите лопатки, возьмитесь за рукояти.",
+        "Выжмите рукояти вперёд, не выпрямляя локти до щелчка.",
+        "Плавно верните руки до растяжения груди."
+      ],
+      "tips": ["Удобно для безопасной работы до отказа без страхующего."],
+      "mistakes": ["Плечи выходят вперёд в конце жима.", "Сиденье слишком низко или высоко."],
+      "img": {
+        "en": "Seated machine chest press", "view": "side view, figure facing right",
+        "start": "seated in a chest press machine, hands on handles beside the chest, elbows bent",
+        "end": "arms extended forward pushing the handles"
+      }
+    },
+    {
+      "id": "chest_dips", "name": "Отжимания на брусьях", "bodyPart": "CHEST",
+      "primary": ["CHEST", "TRICEPS"], "secondary": ["FRONT_DELTS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [6, 12], "step": 2.5, "priority": 2,
+      "steps": [
+        "Выйдите в упор на прямых руках на брусьях.",
+        "Наклоните корпус немного вперёд, ноги чуть впереди или скрещены.",
+        "Опуститесь, сгибая локти, до угла около 90° в локте.",
+        "Выжмите себя вверх до прямых рук."
+      ],
+      "tips": [
+        "Наклон вперёд нагружает грудь, вертикальный корпус — трицепс.",
+        "Когда 12 повторов даются легко, добавьте вес на поясе."
+      ],
+      "mistakes": ["Слишком глубокое опускание с болью в плечах.", "Раскачка ногами."],
+      "cautions": [
+        "Глубокое опускание нагружает переднюю часть плеча. При болях в плечах опускайтесь только до параллели плеча с полом или замените жимом."
+      ],
+      "img": {
+        "en": "Chest dips on parallel bars", "view": "side view, figure facing right",
+        "start": "supporting the body on parallel bars with arms straight, torso leaning slightly forward, knees bent; the bars are at hip height and stay exactly the same in both panels",
+        "end": "body lowered between the same bars until the upper arms are parallel to the floor, elbows bent to 90 degrees, torso leaning forward; the bars do not move or change height"
+      }
+    },
+    {
+      "id": "push_up", "name": "Отжимания от пола", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["TRICEPS", "FRONT_DELTS", "ABS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [10, 20], "step": 0, "priority": 3,
+      "steps": [
+        "Примите упор лёжа: руки чуть шире плеч, тело — прямая линия от головы до пяток.",
+        "Напрягите пресс и ягодицы.",
+        "Опуститесь, пока грудь почти не коснётся пола, локти под углом около 45° к корпусу.",
+        "Выжмите себя вверх, сохраняя прямую линию тела."
+      ],
+      "tips": ["Хороши для разминки и добивки груди в конце тренировки."],
+      "mistakes": ["Провисание таза.", "Неполная амплитуда."],
+      "img": {
+        "en": "Push-up", "view": "side view, head on the right",
+        "start": "high plank position, arms straight, body in a straight line",
+        "end": "body lowered with chest just above the floor, elbows bent about 45 degrees from the torso"
+      }
+    },
+    {
+      "id": "deadlift", "name": "Становая тяга", "bodyPart": "BACK",
+      "primary": ["HAMSTRINGS", "GLUTES", "LOWER_BACK"], "secondary": ["TRAPS", "LATS", "QUADS", "FOREARMS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [4, 8], "step": 2.5, "priority": 2,
+      "steps": [
+        "Встаньте так, чтобы гриф был над серединой стопы, ноги на ширине таза.",
+        "Наклонитесь и возьмите гриф хватом чуть шире ног. Голени касаются грифа.",
+        "Спина прямая, грудь вперёд, плечи над грифом. Сделайте вдох и напрягите пресс.",
+        "Поднимите штангу, разгибая ноги и таз одновременно. Гриф скользит вдоль ног.",
+        "Встаньте прямо без переразгибания и опустите штангу тем же путём."
+      ],
+      "tips": ["Начинайте каждый повтор с пола, без отбива.", "Используйте лямки, если хват подводит раньше спины."],
+      "mistakes": ["Круглая спина.", "Штанга уходит вперёд от ног.", "Рывок с пола вместо плавного усилия."],
+      "cautions": [
+        "При грыже или протрузии в пояснице — только после разрешения врача.",
+        "Начинайте с румынской тяги или тяги с подставок лёгким весом, пока спина держится прямой."
+      ],
+      "img": {
+        "en": "Conventional barbell deadlift", "view": "side view, figure facing right",
+        "start": "barbell on the floor directly over the middle of the feet and touching the shins, shins almost vertical, hips higher than the knees, shoulders slightly in front of the bar, flat back, arms straight",
+        "end": "standing fully upright, barbell resting against the top of the thighs, arms straight, hips and knees locked, torso vertical without leaning back"
+      }
+    },
+    {
+      "id": "pull_up", "name": "Подтягивания", "bodyPart": "BACK",
+      "primary": ["LATS"], "secondary": ["BICEPS", "UPPER_BACK", "REAR_DELTS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [5, 10], "step": 2.5, "priority": 2,
+      "steps": [
+        "Повисните на перекладине хватом чуть шире плеч, ладони от себя.",
+        "Опустите плечи вниз и слегка сведите лопатки.",
+        "Подтянитесь, ведя локти вниз к рёбрам, пока подбородок не окажется над перекладиной.",
+        "Опуститесь подконтрольно до прямых рук."
+      ],
+      "tips": [
+        "Если не получается 5 раз, используйте гравитрон или резину.",
+        "Думайте о том, чтобы тянуть локти вниз, а не себя вверх."
+      ],
+      "mistakes": ["Раскачка и рывки ногами.", "Неполное опускание."],
+      "img": {
+        "en": "Pull-up", "view": "back view",
+        "start": "hanging from a pull-up bar with arms fully extended, overhand grip slightly wider than shoulders",
+        "end": "body pulled up with chin above the bar, elbows pulled down to the sides"
+      }
+    },
+    {
+      "id": "lat_pulldown", "name": "Тяга верхнего блока к груди", "bodyPart": "BACK",
+      "primary": ["LATS"], "secondary": ["BICEPS", "UPPER_BACK", "REAR_DELTS"],
+      "equipment": "CABLE", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.5, "priority": 1,
+      "steps": [
+        "Сядьте, зафиксируйте бёдра под валиками, возьмите рукоять хватом шире плеч.",
+        "Слегка отклонитесь назад, грудь вперёд.",
+        "Тяните рукоять к верху груди, сводя лопатки и опуская локти вниз.",
+        "Плавно верните рукоять вверх до полного растяжения спины."
+      ],
+      "tips": ["Хват чуть шире плеч — оптимальный для широчайших."],
+      "mistakes": ["Тяга за голову.", "Сильный откид корпусом назад и рывки."],
+      "img": {
+        "en": "Lat pulldown", "view": "side view, figure facing right",
+        "start": "seated at a lat pulldown machine, thighs under pads, arms extended overhead gripping a wide bar",
+        "end": "bar pulled down to the upper chest, elbows down and back, torso slightly leaning back"
+      }
+    },
+    {
+      "id": "barbell_row", "name": "Тяга штанги в наклоне", "bodyPart": "BACK",
+      "primary": ["LATS", "UPPER_BACK"], "secondary": ["REAR_DELTS", "BICEPS", "LOWER_BACK"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [6, 10], "step": 2.5, "priority": 2,
+      "steps": [
+        "Возьмите штангу хватом на ширине плеч, колени слегка согнуты.",
+        "Наклонитесь вперёд с прямой спиной примерно до 45°.",
+        "Тяните штангу к низу живота, ведя локти назад вдоль корпуса.",
+        "Сведите лопатки в верхней точке и плавно опустите штангу."
+      ],
+      "tips": ["Держите корпус неподвижным: двигаются только руки и лопатки."],
+      "mistakes": ["Круглая спина.", "Раскачка корпусом для подъёма веса."],
+      "img": {
+        "en": "Bent-over barbell row", "view": "side view, figure facing right",
+        "start": "standing bent over at the hips about 45 degrees, flat back, knees slightly bent, arms hanging straight holding a barbell",
+        "end": "barbell pulled to the lower abdomen, elbows driven back past the torso"
+      }
+    },
+    {
+      "id": "dumbbell_row", "name": "Тяга гантели одной рукой", "bodyPart": "BACK",
+      "primary": ["LATS"], "secondary": ["UPPER_BACK", "REAR_DELTS", "BICEPS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.0, "priority": 1,
+      "steps": [
+        "Упритесь коленом и рукой в скамью, спина параллельна полу.",
+        "Свободной рукой возьмите гантель, рука висит прямо.",
+        "Тяните гантель к поясу, ведя локоть вдоль корпуса назад.",
+        "Опустите гантель до полного растяжения спины."
+      ],
+      "tips": ["Тяните к тазу, а не к груди: так сильнее работает широчайшая."],
+      "mistakes": ["Скручивание корпуса.", "Подъём гантели бицепсом."],
+      "img": {
+        "en": "One-arm dumbbell row", "view": "side view, figure facing right",
+        "start": "one knee and one hand on a flat bench, back flat and parallel to the floor, free arm hanging straight holding a dumbbell",
+        "end": "dumbbell pulled up to the hip, elbow driven back above the torso"
+      }
+    },
+    {
+      "id": "seated_cable_row", "name": "Тяга горизонтального блока", "bodyPart": "BACK",
+      "primary": ["UPPER_BACK", "LATS"], "secondary": ["REAR_DELTS", "BICEPS"],
+      "equipment": "CABLE", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [10, 12], "step": 2.5, "priority": 1,
+      "steps": [
+        "Сядьте, упритесь стопами, возьмите рукоять, колени слегка согнуты.",
+        "Спина прямая, корпус вертикален.",
+        "Тяните рукоять к животу, сводя лопатки.",
+        "Верните рукоять вперёд, позволяя лопаткам разойтись."
+      ],
+      "tips": ["Узкая V-рукоять нагружает широчайшие, широкая — верх спины."],
+      "mistakes": ["Раскачка корпусом вперёд-назад.", "Округление спины в начале движения."],
+      "img": {
+        "en": "Seated cable row", "view": "side view, figure facing right",
+        "start": "seated at a low cable row machine, feet on platform, arms extended forward holding a V-handle, torso upright",
+        "end": "handle pulled to the abdomen, elbows back, shoulder blades squeezed"
+      }
+    },
+    {
+      "id": "t_bar_row", "name": "Тяга Т-грифа", "bodyPart": "BACK",
+      "primary": ["UPPER_BACK", "LATS"], "secondary": ["REAR_DELTS", "BICEPS", "LOWER_BACK"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [8, 12], "step": 2.5, "priority": 3,
+      "steps": [
+        "Встаньте над грифом, наклонитесь с прямой спиной, возьмитесь за рукоять.",
+        "Колени слегка согнуты, корпус под углом 30–45° к полу.",
+        "Тяните гриф к груди, сводя лопатки.",
+        "Опустите вес подконтрольно."
+      ],
+      "tips": ["Вариант с упором грудью снимает нагрузку с поясницы."],
+      "mistakes": ["Рывки корпусом.", "Неполная амплитуда."],
+      "img": {
+        "en": "T-bar row", "view": "side view, figure facing right",
+        "start": "straddling a landmine T-bar, bent over with flat back, arms extended holding the handle",
+        "end": "handle pulled to the chest, elbows back"
+      }
+    },
+    {
+      "id": "straight_arm_pulldown", "name": "Пуловер на верхнем блоке", "bodyPart": "BACK",
+      "primary": ["LATS"], "secondary": ["TRICEPS"],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 3,
+      "steps": [
+        "Встаньте лицом к верхнему блоку, возьмите прямую рукоять или канат.",
+        "Наклоните корпус немного вперёд, руки почти прямые.",
+        "Опустите рукоять дугой к бёдрам усилием широчайших.",
+        "Верните руки вверх до растяжения."
+      ],
+      "tips": ["Отличная разминка перед тягами и изоляция широчайших."],
+      "mistakes": ["Сгибание рук в локтях.", "Движение корпусом вместо рук."],
+      "img": {
+        "en": "Straight-arm cable pulldown", "view": "side view, figure facing right",
+        "start": "standing facing a high cable pulley, torso hinged forward about 30 degrees, arms straight and raised in front to head height holding a straight bar",
+        "end": "the same 30-degree torso lean (the torso does NOT straighten up), straight arms pushed down in an arc until the bar touches the thighs"
+      }
+    },
+    {
+      "id": "chest_supported_row", "name": "Тяга в тренажёре с упором грудью", "bodyPart": "BACK",
+      "primary": ["UPPER_BACK", "LATS"], "secondary": ["REAR_DELTS", "BICEPS"],
+      "equipment": "MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.5, "priority": 2,
+      "steps": [
+        "Прижмитесь грудью к упору, возьмите рукояти.",
+        "Руки прямые, плечи опущены.",
+        "Тяните рукояти к себе, сводя лопатки.",
+        "Плавно вытяните руки вперёд."
+      ],
+      "tips": ["Безопасна для поясницы, подходит при перерыве и после травм."],
+      "mistakes": ["Грудь отрывается от упора.", "Плечи поднимаются к ушам."],
+      "img": {
+        "en": "Chest-supported machine row", "view": "side view, figure facing right",
+        "start": "seated with chest against a pad of a row machine, arms extended forward gripping handles",
+        "end": "handles pulled back to the torso, elbows behind the body"
+      }
+    },
+    {
+      "id": "dumbbell_shrug", "name": "Шраги с гантелями", "bodyPart": "BACK",
+      "primary": ["TRAPS"], "secondary": ["FOREARMS"],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 2.0, "priority": 3,
+      "steps": [
+        "Встаньте прямо с гантелями в опущенных руках.",
+        "Поднимите плечи максимально вверх к ушам.",
+        "Задержитесь на секунду.",
+        "Медленно опустите плечи."
+      ],
+      "tips": ["Движение строго вверх-вниз."],
+      "mistakes": ["Вращение плечами.", "Сгибание рук."],
+      "img": {
+        "en": "Dumbbell shrug", "view": "front view",
+        "start": "standing upright, arms hanging at the sides holding dumbbells, shoulders relaxed",
+        "end": "shoulders shrugged up toward the ears, arms straight"
+      }
+    },
+    {
+      "id": "hyperextension", "name": "Гиперэкстензия", "bodyPart": "BACK",
+      "primary": ["LOWER_BACK", "GLUTES"], "secondary": ["HAMSTRINGS"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [12, 15], "step": 2.5, "priority": 2,
+      "steps": [
+        "Лягте на тренажёр, валик под верхом бёдер, стопы зафиксированы.",
+        "Руки скрестите на груди или за головой.",
+        "Опуститесь вниз с прямой спиной.",
+        "Поднимите корпус до прямой линии с ногами."
+      ],
+      "tips": ["Для акцента на ягодицы слегка округлите верх спины и сжимайте ягодицы."],
+      "mistakes": ["Переразгибание поясницы в верхней точке.", "Рывки."],
+      "img": {
+        "en": "45-degree back extension (hyperextension)", "view": "side view, head on the right",
+        "start": "on a 45-degree hyperextension bench, hips on the pad, torso bent down toward the floor, arms crossed on chest",
+        "end": "torso raised in a straight line with the legs"
+      }
+    },
+    {
+      "id": "barbell_back_squat", "name": "Приседания со штангой", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["ADDUCTORS", "HAMSTRINGS", "LOWER_BACK"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [5, 8], "step": 2.5, "priority": 1,
+      "steps": [
+        "Положите штангу на верх трапеций, сведите лопатки, снимите со стоек.",
+        "Ноги на ширине плеч, носки слегка развёрнуты.",
+        "Вдохните, напрягите пресс и опуститесь, отводя таз назад и сгибая колени.",
+        "Опуститесь до параллели бёдер с полом или ниже.",
+        "Встаньте, толкая пол всей стопой."
+      ],
+      "tips": ["Колени идут по направлению носков.", "Работайте в силовой раме с выставленными страховочными упорами."],
+      "mistakes": ["Колени заваливаются внутрь.", "Пятки отрываются от пола.", "Округление поясницы внизу."],
+      "cautions": ["При болях в коленях или пояснице начните с жима ногами или приседа с гантелью у груди."],
+      "img": {
+        "en": "Barbell back squat", "view": "side view, figure facing right",
+        "start": "standing upright with a barbell on the upper back, feet shoulder-width apart",
+        "end": "deep squat with thighs parallel to the floor, hips back, chest up, barbell on the upper back"
+      }
+    },
+    {
+      "id": "front_squat", "name": "Фронтальные приседания", "bodyPart": "LEGS",
+      "primary": ["QUADS"], "secondary": ["GLUTES", "ABS", "UPPER_BACK"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "ADVANCED", "reps": [5, 8], "step": 2.5, "priority": 3,
+      "steps": [
+        "Положите штангу на передние дельты, локти подняты вперёд.",
+        "Ноги на ширине плеч.",
+        "Присядьте с вертикальным корпусом до параллели или ниже.",
+        "Встаньте, удерживая локти высоко."
+      ],
+      "tips": ["Сильнее нагружает квадрицепс и меньше — поясницу."],
+      "mistakes": ["Локти опускаются, и штанга скатывается вперёд."],
+      "img": {
+        "en": "Barbell front squat", "view": "side view, figure facing right",
+        "start": "standing upright with a barbell resting on the front of the shoulders, elbows high",
+        "end": "deep squat with upright torso, elbows high, barbell on front shoulders"
+      }
+    },
+    {
+      "id": "leg_press", "name": "Жим ногами", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["ADDUCTORS", "HAMSTRINGS"],
+      "equipment": "MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 5.0, "priority": 1,
+      "steps": [
+        "Сядьте в тренажёр, поясница прижата, стопы на платформе на ширине плеч.",
+        "Снимите платформу с упоров.",
+        "Опустите платформу, сгибая колени примерно до 90°.",
+        "Выжмите платформу, не разгибая колени до щелчка."
+      ],
+      "tips": [
+        "Стопы выше на платформе — больше ягодиц, ниже — больше квадрицепса.",
+        "Безопасная альтернатива приседу после перерыва."
+      ],
+      "mistakes": ["Таз отрывается от сиденья внизу.", "Полное разгибание коленей с нагрузкой."],
+      "img": {
+        "en": "45-degree leg press", "view": "side view, figure facing right",
+        "start": "seated in a 45-degree leg press machine, platform pushed up, legs NOT straight: a clearly visible bend at the knee of about 20 degrees (knee angle about 160 degrees), the knee sits visibly above the straight line from hip to foot, the bend is clearly visible through the shorts",
+        "end": "platform lowered with knees bent to 90 degrees"
+      }
+    },
+    {
+      "id": "hack_squat", "name": "Гакк-приседания", "bodyPart": "LEGS",
+      "primary": ["QUADS"], "secondary": ["GLUTES", "ADDUCTORS"],
+      "equipment": "MACHINE", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [8, 12], "step": 5.0, "priority": 3,
+      "steps": [
+        "Встаньте в тренажёр, спина прижата, плечи под упорами.",
+        "Стопы на ширине плеч в середине платформы.",
+        "Присядьте до угла 90° в коленях или ниже.",
+        "Встаньте, толкая платформу всей стопой."
+      ],
+      "tips": ["Ставьте стопы ниже для акцента на квадрицепс."],
+      "mistakes": ["Колени сводятся внутрь.", "Пятки отрываются."],
+      "img": {
+        "en": "Machine hack squat", "view": "side view, figure facing right",
+        "start": "standing in a hack squat machine, back on the pad, shoulders under pads, legs straight",
+        "end": "deep squat in the machine with knees bent beyond 90 degrees"
+      }
+    },
+    {
+      "id": "goblet_squat", "name": "Гоблет-приседания", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["ADDUCTORS", "ABS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [10, 15], "step": 2.0, "priority": 2,
+      "steps": [
+        "Держите гантель вертикально у груди обеими руками.",
+        "Ноги чуть шире плеч, носки развёрнуты.",
+        "Присядьте глубоко, локти между коленями.",
+        "Встаньте, сохраняя корпус вертикальным."
+      ],
+      "tips": ["Лучшее упражнение, чтобы освоить технику приседа."],
+      "mistakes": ["Наклон корпуса вперёд.", "Колени внутрь."],
+      "img": {
+        "en": "Goblet squat", "view": "three-quarter front view",
+        "start": "standing holding one dumbbell vertically against the chest, feet slightly wider than shoulders",
+        "end": "deep squat holding the dumbbell at the chest, elbows inside the knees, torso upright"
+      }
+    },
+    {
+      "id": "romanian_deadlift", "name": "Румынская тяга", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS", "GLUTES"], "secondary": ["LOWER_BACK", "FOREARMS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 10], "step": 2.5, "priority": 1,
+      "steps": [
+        "Встаньте со штангой в опущенных руках, ноги на ширине таза, колени чуть согнуты.",
+        "Отводите таз назад, наклоняя корпус с прямой спиной. Гриф скользит по бёдрам.",
+        "Опускайтесь до сильного растяжения задней поверхности бедра, обычно чуть ниже колен.",
+        "Вернитесь, двигая таз вперёд и сжимая ягодицы."
+      ],
+      "tips": ["Угол в коленях почти не меняется: это движение тазом, а не присед."],
+      "mistakes": ["Круглая спина.", "Штанга отходит от ног."],
+      "img": {
+        "en": "Barbell Romanian deadlift", "view": "side view, figure facing right",
+        "start": "standing upright holding a barbell at the thighs, knees slightly bent",
+        "end": "hips pushed back, torso hinged forward with flat back, barbell lowered to just below the knees"
+      }
+    },
+    {
+      "id": "bulgarian_split_squat", "name": "Болгарские выпады", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["ADDUCTORS", "HAMSTRINGS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [8, 12], "step": 2.0, "priority": 2,
+      "steps": [
+        "Встаньте спиной к скамье, положите носок задней ноги на скамью.",
+        "Возьмите гантели, передняя нога в шаге от скамьи.",
+        "Опуститесь вниз, пока бедро передней ноги не станет параллельно полу.",
+        "Поднимитесь, толкаясь передней ногой. Сделайте все повторы и смените ногу."
+      ],
+      "tips": ["Небольшой наклон корпуса вперёд сильнее нагружает ягодицы."],
+      "mistakes": ["Колено передней ноги заваливается внутрь.", "Слишком короткая стойка."],
+      "img": {
+        "en": "Bulgarian split squat with dumbbells", "view": "side view, figure facing right",
+        "start": "standing in a split stance, rear foot on a bench behind, holding dumbbells at the sides",
+        "end": "lowered into a lunge, front thigh parallel to the floor, rear knee near the floor"
+      }
+    },
+    {
+      "id": "walking_lunge", "name": "Выпады с гантелями", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["HAMSTRINGS", "ADDUCTORS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [10, 12], "step": 2.0, "priority": 3,
+      "steps": [
+        "Встаньте прямо с гантелями в руках.",
+        "Сделайте широкий шаг вперёд.",
+        "Опуститесь, пока заднее колено почти не коснётся пола.",
+        "Оттолкнитесь передней ногой и шагните следующей ногой."
+      ],
+      "tips": ["Считайте повторы на каждую ногу."],
+      "mistakes": ["Короткий шаг: колено уходит далеко за носок.", "Корпус заваливается вперёд."],
+      "img": {
+        "en": "Dumbbell lunge", "view": "side view, figure facing right",
+        "start": "standing upright with feet together holding dumbbells at the sides",
+        "end": "long forward lunge, front thigh parallel to floor, back knee just above the floor"
+      }
+    },
+    {
+      "id": "leg_extension", "name": "Разгибание ног в тренажёре", "bodyPart": "LEGS",
+      "primary": ["QUADS"], "secondary": [],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 1,
+      "steps": [
+        "Сядьте, валик на нижней части голени, колени на оси тренажёра.",
+        "Держитесь за рукояти.",
+        "Разогните ноги до почти прямых.",
+        "Задержитесь на секунду и медленно опустите."
+      ],
+      "tips": ["Хорошая разминка коленей перед приседом."],
+      "mistakes": ["Рывки и бросание веса.", "Таз отрывается от сиденья."],
+      "img": {
+        "en": "Leg extension machine", "view": "side view, figure facing right",
+        "start": "seated in a leg extension machine, knees bent 90 degrees, shins behind the pad",
+        "end": "legs extended straight forward lifting the pad"
+      }
+    },
+    {
+      "id": "lying_leg_curl", "name": "Сгибание ног лёжа", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS"], "secondary": ["CALVES"],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 2.5, "priority": 1,
+      "steps": [
+        "Лягте лицом вниз, валик над пятками, колени чуть ниже края скамьи.",
+        "Держитесь за рукояти, таз прижат.",
+        "Согните ноги, подтягивая валик к ягодицам.",
+        "Медленно опустите до почти прямых ног."
+      ],
+      "tips": ["Опускайте вес за 2–3 секунды."],
+      "mistakes": ["Таз поднимается вверх.", "Неполная амплитуда."],
+      "img": {
+        "en": "Lying leg curl machine", "view": "side view, head on the left",
+        "start": "lying face down on a leg curl machine, legs straight, pad behind the ankles",
+        "end": "knees bent, heels curled toward the glutes"
+      }
+    },
+    {
+      "id": "seated_leg_curl", "name": "Сгибание ног сидя", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS"], "secondary": ["CALVES"],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 2.5, "priority": 3,
+      "steps": [
+        "Сядьте, валик под пятками, бёдра зафиксированы верхним валиком.",
+        "Ноги почти прямые.",
+        "Согните ноги, отводя пятки под сиденье.",
+        "Медленно вернитесь."
+      ],
+      "tips": ["Сидячий вариант лучше растягивает заднюю поверхность бедра."],
+      "mistakes": ["Рывки.", "Отрыв таза."],
+      "img": {
+        "en": "Seated leg curl machine", "view": "side view, figure facing right",
+        "start": "seated in a leg curl machine, legs extended forward, pad on the back of the ankles",
+        "end": "knees bent, heels pulled down and back under the seat"
+      }
+    },
+    {
+      "id": "standing_calf_raise", "name": "Подъём на носки стоя", "bodyPart": "LEGS",
+      "primary": ["CALVES"], "secondary": [],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 5.0, "priority": 2,
+      "steps": [
+        "Встаньте носками на край платформы, плечи под упорами.",
+        "Опустите пятки как можно ниже.",
+        "Поднимитесь на носки максимально высоко.",
+        "Задержитесь на секунду вверху."
+      ],
+      "tips": ["Пауза внизу на 1–2 секунды убирает пружинящий эффект."],
+      "mistakes": ["Пружинящие короткие повторы.", "Сгибание коленей."],
+      "img": {
+        "en": "Standing calf raise machine", "view": "side view, figure facing right",
+        "start": "standing in a calf raise machine, balls of feet on a step, heels dropped below the step",
+        "end": "raised high on the toes, heels lifted"
+      }
+    },
+    {
+      "id": "seated_calf_raise", "name": "Подъём на носки сидя", "bodyPart": "LEGS",
+      "primary": ["CALVES"], "secondary": [],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 20], "step": 2.5, "priority": 3,
+      "steps": [
+        "Сядьте, валик на бёдрах у колен, носки на платформе.",
+        "Опустите пятки вниз.",
+        "Поднимите пятки максимально высоко.",
+        "Медленно опустите."
+      ],
+      "tips": ["Сидя сильнее работает камбаловидная мышца."],
+      "mistakes": ["Короткая амплитуда."],
+      "img": {
+        "en": "Seated calf raise machine", "view": "side view, figure facing right",
+        "start": "seated in a seated calf raise machine, pad on the lower thighs, heels dropped low",
+        "end": "heels raised high, on the balls of the feet"
+      }
+    },
+    {
+      "id": "hip_adduction", "name": "Сведение ног в тренажёре", "bodyPart": "LEGS",
+      "primary": ["ADDUCTORS"], "secondary": [],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 20], "step": 2.5, "priority": 3,
+      "steps": [
+        "Сядьте в тренажёр, упоры с внутренней стороны коленей.",
+        "Спина прижата к спинке.",
+        "Сведите ноги вместе.",
+        "Медленно разведите до растяжения."
+      ],
+      "tips": ["Укрепляет приводящие мышцы и стабилизирует колени в приседе."],
+      "mistakes": ["Бросание веса при разведении."],
+      "img": {
+        "en": "Hip adduction machine", "view": "front view",
+        "start": "seated in a hip adduction machine with legs spread wide, pads on inner knees",
+        "end": "legs squeezed together"
+      }
+    },
+    {
+      "id": "hip_thrust", "name": "Ягодичный мост со штангой", "bodyPart": "GLUTES",
+      "primary": ["GLUTES"], "secondary": ["HAMSTRINGS", "QUADS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.5, "priority": 1,
+      "steps": [
+        "Сядьте на пол спиной к скамье, штанга с мягкой накладкой на сгибе бёдер.",
+        "Упритесь лопатками в край скамьи, стопы на ширине плеч.",
+        "Поднимите таз до прямой линии от плеч до колен, сжимая ягодицы.",
+        "Опустите таз подконтрольно."
+      ],
+      "tips": ["В верхней точке голени вертикальны.", "Подбородок прижат, взгляд вперёд."],
+      "mistakes": ["Переразгибание поясницы вверху.", "Стопы слишком далеко или близко."],
+      "img": {
+        "en": "Barbell hip thrust", "view": "side view, head on the left",
+        "start": "upper back resting on a bench, hips low near the floor, barbell across the hips, knees bent, feet flat",
+        "end": "hips raised so the body forms a straight line from shoulders to knees, barbell across the hips"
+      }
+    },
+    {
+      "id": "hip_abduction", "name": "Разведение ног в тренажёре", "bodyPart": "GLUTES",
+      "primary": ["ABDUCTORS", "GLUTES"], "secondary": [],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 20], "step": 2.5, "priority": 2,
+      "steps": [
+        "Сядьте, упоры с внешней стороны коленей.",
+        "Слегка наклоните корпус вперёд для акцента на ягодицы.",
+        "Разведите ноги максимально в стороны.",
+        "Медленно сведите обратно."
+      ],
+      "tips": ["Укрепляет среднюю ягодичную мышцу и стабилизирует таз."],
+      "mistakes": ["Рывки."],
+      "img": {
+        "en": "Hip abduction machine", "view": "front view",
+        "start": "seated in a hip abduction machine with knees together, pads on outer knees",
+        "end": "legs pushed wide apart"
+      }
+    },
+    {
+      "id": "cable_kickback", "name": "Отведение ноги назад в кроссовере", "bodyPart": "GLUTES",
+      "primary": ["GLUTES"], "secondary": ["HAMSTRINGS"],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 3,
+      "steps": [
+        "Закрепите манжету на щиколотке, встаньте лицом к нижнему блоку.",
+        "Держитесь за стойку, корпус слегка наклонён.",
+        "Отведите прямую ногу назад и вверх усилием ягодицы.",
+        "Плавно верните ногу."
+      ],
+      "tips": ["Не прогибайтесь в пояснице: движение только в тазобедренном суставе."],
+      "mistakes": ["Раскачка корпусом."],
+      "img": {
+        "en": "Cable glute kickback", "view": "side view, figure facing right toward the cable machine",
+        "start": "standing facing a low cable pulley, ankle strap on one leg, torso slightly leaning forward, both feet together",
+        "end": "strapped leg pushed back behind the body to about 30 degrees from vertical, knee almost straight, lower back neutral without arching, torso still leaning slightly forward"
+      }
+    },
+    {
+      "id": "overhead_press", "name": "Армейский жим стоя", "bodyPart": "SHOULDERS",
+      "primary": ["FRONT_DELTS"], "secondary": ["SIDE_DELTS", "TRICEPS", "ABS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [5, 8], "step": 2.5, "priority": 2,
+      "steps": [
+        "Возьмите штангу со стоек на уровне верха груди хватом чуть шире плеч.",
+        "Напрягите ягодицы и пресс, ноги на ширине таза.",
+        "Выжмите штангу вверх, убирая голову назад, чтобы пропустить гриф.",
+        "Вверху голова уходит под гриф. Опустите штангу к груди."
+      ],
+      "tips": ["Тело — жёсткая колонна, без прогиба в пояснице."],
+      "mistakes": ["Сильный прогиб назад.", "Жим перед собой, а не над головой."],
+      "cautions": ["При болях в плечах замените жимом гантелей сидя с ладонями друг к другу."],
+      "img": {
+        "en": "Standing barbell overhead press", "view": "side view, figure facing right",
+        "start": "standing upright holding a barbell at the upper chest, elbows slightly forward",
+        "end": "barbell pressed overhead with arms fully extended, bar over mid-foot"
+      }
+    },
+    {
+      "id": "seated_dumbbell_press", "name": "Жим гантелей сидя", "bodyPart": "SHOULDERS",
+      "primary": ["FRONT_DELTS", "SIDE_DELTS"], "secondary": ["TRICEPS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 12], "step": 2.0, "priority": 1,
+      "steps": [
+        "Сядьте на скамью с вертикальной спинкой, гантели у плеч.",
+        "Ладони вперёд, локти немного впереди корпуса.",
+        "Выжмите гантели вверх, сближая их над головой.",
+        "Опустите до уровня ушей или чуть ниже."
+      ],
+      "tips": ["Спинка скамьи на 80–90° защищает поясницу."],
+      "mistakes": ["Прогиб в пояснице.", "Неполное опускание."],
+      "img": {
+        "en": "Seated dumbbell shoulder press", "view": "front view",
+        "start": "seated on an upright bench, dumbbells at shoulder height, elbows bent",
+        "end": "dumbbells pressed overhead with arms extended"
+      }
+    },
+    {
+      "id": "lateral_raise", "name": "Махи гантелями в стороны", "bodyPart": "SHOULDERS",
+      "primary": ["SIDE_DELTS"], "secondary": ["TRAPS"],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 20], "step": 1.0, "priority": 1,
+      "steps": [
+        "Встаньте прямо, гантели у бёдер, локти чуть согнуты.",
+        "Слегка наклоните корпус вперёд.",
+        "Поднимите руки в стороны до уровня плеч, ведя движение локтями.",
+        "Медленно опустите."
+      ],
+      "tips": ["Лёгкий вес и много повторов работают лучше тяжёлых рывков."],
+      "mistakes": ["Подъём плеч к ушам.", "Раскачка корпусом."],
+      "img": {
+        "en": "Dumbbell lateral raise", "view": "front view",
+        "start": "standing upright, arms at the sides holding dumbbells, elbows slightly bent",
+        "end": "arms raised out to the sides to shoulder height, elbows slightly bent"
+      }
+    },
+    {
+      "id": "cable_lateral_raise", "name": "Отведение руки на нижнем блоке", "bodyPart": "SHOULDERS",
+      "primary": ["SIDE_DELTS"], "secondary": [],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 3,
+      "steps": [
+        "Встаньте боком к нижнему блоку, возьмите рукоять дальней рукой.",
+        "Свободной рукой держитесь за стойку.",
+        "Отведите руку в сторону до уровня плеча.",
+        "Медленно верните."
+      ],
+      "tips": ["Блок держит натяжение во всей амплитуде."],
+      "mistakes": ["Рывки корпусом."],
+      "img": {
+        "en": "Single-arm cable lateral raise", "view": "front view",
+        "start": "standing side-on to a low cable pulley, working arm across the body holding the handle near the opposite hip",
+        "end": "working arm raised out to the side to shoulder height"
+      }
+    },
+    {
+      "id": "rear_delt_fly", "name": "Разведение гантелей в наклоне", "bodyPart": "SHOULDERS",
+      "primary": ["REAR_DELTS"], "secondary": ["UPPER_BACK"],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 20], "step": 1.0, "priority": 2,
+      "steps": [
+        "Наклонитесь вперёд почти параллельно полу, спина прямая.",
+        "Гантели висят под грудью, локти слегка согнуты.",
+        "Разведите руки в стороны до линии плеч.",
+        "Медленно опустите."
+      ],
+      "tips": ["Можно делать сидя на краю скамьи или лёжа грудью на наклонной скамье."],
+      "mistakes": ["Сведение лопаток вместо работы дельт.", "Слишком большой вес."],
+      "img": {
+        "en": "Bent-over dumbbell rear delt fly", "view": "front view, figure facing the viewer",
+        "start": "bent forward at the hips with a flat back, torso almost parallel to the floor, head neutral, arms hanging straight down below the shoulders holding dumbbells, palms facing each other",
+        "end": "same bent-over torso, arms raised out to the sides in a T shape to shoulder height, perpendicular to the torso, elbows slightly bent; the arms move sideways, NOT forward toward the head"
+      }
+    },
+    {
+      "id": "reverse_pec_deck", "name": "Обратная бабочка", "bodyPart": "SHOULDERS",
+      "primary": ["REAR_DELTS"], "secondary": ["UPPER_BACK"],
+      "equipment": "MACHINE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 20], "step": 2.5, "priority": 3,
+      "steps": [
+        "Сядьте лицом к тренажёру, грудь прижата к спинке.",
+        "Возьмите рукояти прямыми руками на уровне плеч.",
+        "Разведите руки назад до линии корпуса.",
+        "Медленно верните."
+      ],
+      "tips": ["Нейтральный хват (ладони друг к другу) удобнее для плеч."],
+      "mistakes": ["Плечи поднимаются вверх."],
+      "img": {
+        "en": "Reverse pec deck rear delt fly", "view": "back view",
+        "start": "seated facing a pec deck machine, chest on the pad, arms straight forward holding handles together",
+        "end": "arms swept back and out to the sides in line with the shoulders"
+      }
+    },
+    {
+      "id": "face_pull", "name": "Тяга каната к лицу", "bodyPart": "SHOULDERS",
+      "primary": ["REAR_DELTS", "UPPER_BACK"], "secondary": ["TRAPS"],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [12, 15], "step": 2.5, "priority": 1,
+      "steps": [
+        "Установите блок на уровне лица, возьмите канат нейтральным хватом.",
+        "Отойдите на шаг, руки вытянуты.",
+        "Тяните канат к лицу, разводя концы в стороны и выводя локти высоко.",
+        "Вернитесь подконтрольно."
+      ],
+      "tips": ["Полезно для здоровья плеч и осанки. Делайте в каждой тренировке верха."],
+      "mistakes": ["Тяга к груди вместо лица.", "Отклонение корпусом назад."],
+      "img": {
+        "en": "Cable face pull with rope", "view": "side view, figure facing right",
+        "start": "standing facing a cable pulley at face height, arms extended forward holding a rope",
+        "end": "rope pulled toward the face, hands apart beside the ears, elbows high and wide"
+      }
+    },
+    {
+      "id": "barbell_curl", "name": "Подъём штанги на бицепс", "bodyPart": "ARMS",
+      "primary": ["BICEPS"], "secondary": ["FOREARMS"],
+      "equipment": "BARBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [8, 12], "step": 2.5, "priority": 1,
+      "steps": [
+        "Встаньте прямо, штанга в опущенных руках хватом снизу на ширине плеч.",
+        "Локти прижаты к корпусу.",
+        "Согните руки, поднимая штангу к плечам.",
+        "Медленно опустите до почти прямых рук."
+      ],
+      "tips": ["EZ-гриф снижает нагрузку на запястья."],
+      "mistakes": ["Раскачка корпусом.", "Локти уходят вперёд."],
+      "img": {
+        "en": "Standing barbell curl", "view": "side view, figure facing right",
+        "start": "standing upright, arms extended down holding a barbell with an underhand grip",
+        "end": "elbows bent, barbell curled up to shoulder height, elbows at the sides"
+      }
+    },
+    {
+      "id": "dumbbell_curl", "name": "Подъём гантелей на бицепс", "bodyPart": "ARMS",
+      "primary": ["BICEPS"], "secondary": ["FOREARMS"],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 12], "step": 1.0, "priority": 2,
+      "steps": [
+        "Встаньте с гантелями в опущенных руках, ладони смотрят к корпусу.",
+        "Сгибайте руки, разворачивая ладони вверх.",
+        "Поднимите гантели к плечам.",
+        "Медленно опустите."
+      ],
+      "tips": ["Можно поочерёдно, чтобы сосредоточиться на каждой руке."],
+      "mistakes": ["Рывки корпусом."],
+      "img": {
+        "en": "Dumbbell biceps curl", "view": "front view",
+        "start": "standing upright, arms hanging at the sides holding dumbbells",
+        "end": "both elbows bent, dumbbells curled to shoulder height, palms facing up"
+      }
+    },
+    {
+      "id": "hammer_curl", "name": "Молотки", "bodyPart": "ARMS",
+      "primary": ["BICEPS", "FOREARMS"], "secondary": [],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 12], "step": 1.0, "priority": 1,
+      "steps": [
+        "Встаньте с гантелями, ладони смотрят друг на друга.",
+        "Локти прижаты к корпусу.",
+        "Согните руки, не разворачивая кисти.",
+        "Медленно опустите."
+      ],
+      "tips": ["Развивает плечевую мышцу и предплечья: руки выглядят толще."],
+      "mistakes": ["Локти уходят назад или вперёд."],
+      "img": {
+        "en": "Dumbbell hammer curl", "view": "side view, figure facing right",
+        "start": "standing upright, arms at the sides holding dumbbells with a neutral grip",
+        "end": "elbows bent, dumbbells curled up with neutral grip to shoulder height"
+      }
+    },
+    {
+      "id": "preacher_curl", "name": "Сгибания на скамье Скотта", "bodyPart": "ARMS",
+      "primary": ["BICEPS"], "secondary": [],
+      "equipment": "EZ_BAR", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 12], "step": 2.5, "priority": 3,
+      "steps": [
+        "Сядьте, плечи лежат на подушке скамьи, EZ-гриф в руках.",
+        "Опустите гриф почти до прямых рук.",
+        "Согните руки, поднимая гриф к плечам.",
+        "Медленно опустите, не разгибая руки до упора."
+      ],
+      "tips": ["Исключает читинг корпусом."],
+      "mistakes": ["Полное разгибание с весом: нагрузка на связки."],
+      "img": {
+        "en": "EZ-bar preacher curl", "view": "side view, figure facing right",
+        "start": "seated at a preacher bench, upper arms on the pad, arms nearly straight holding an EZ bar",
+        "end": "elbows bent, EZ bar curled up toward the shoulders"
+      }
+    },
+    {
+      "id": "incline_dumbbell_curl", "name": "Сгибания на наклонной скамье", "bodyPart": "ARMS",
+      "primary": ["BICEPS"], "secondary": [],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "INTERMEDIATE", "reps": [10, 12], "step": 1.0, "priority": 3,
+      "steps": [
+        "Лягте спиной на скамью с наклоном 45–60°, руки висят вниз.",
+        "Сгибайте руки, не выводя локти вперёд.",
+        "Поднимите гантели к плечам.",
+        "Медленно опустите до полного растяжения."
+      ],
+      "tips": ["Сильное растяжение бицепса в нижней точке."],
+      "mistakes": ["Локти уходят вперёд."],
+      "img": {
+        "en": "Incline dumbbell curl", "view": "side view, figure facing right",
+        "start": "reclined on a 50-degree incline bench, arms hanging straight down behind the torso holding dumbbells",
+        "end": "elbows bent, dumbbells curled up, upper arms still vertical"
+      }
+    },
+    {
+      "id": "triceps_pushdown", "name": "Разгибание рук на блоке", "bodyPart": "ARMS",
+      "primary": ["TRICEPS"], "secondary": [],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 2.5, "priority": 1,
+      "steps": [
+        "Встаньте лицом к верхнему блоку, возьмите канат или прямую рукоять.",
+        "Локти прижаты к корпусу.",
+        "Разогните руки вниз до прямых, с канатом разводите концы в стороны.",
+        "Медленно верните до угла 90° в локтях."
+      ],
+      "tips": ["Двигаются только предплечья."],
+      "mistakes": ["Локти гуляют вперёд-назад.", "Наваливание корпусом."],
+      "img": {
+        "en": "Cable triceps rope pushdown", "view": "side view, figure facing right",
+        "start": "standing facing a high cable pulley, elbows at the sides bent 90 degrees, holding a rope",
+        "end": "arms fully extended down, rope ends spread apart beside the thighs"
+      }
+    },
+    {
+      "id": "overhead_dumbbell_extension", "name": "Разгибание гантели из-за головы", "bodyPart": "ARMS",
+      "primary": ["TRICEPS"], "secondary": [],
+      "equipment": "DUMBBELL", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 12], "step": 2.0, "priority": 2,
+      "steps": [
+        "Сядьте на скамью с вертикальной спинкой, держите гантель двумя руками над головой.",
+        "Опустите гантель за голову, сгибая локти.",
+        "Локти смотрят вперёд и не расходятся.",
+        "Разогните руки вверх."
+      ],
+      "tips": ["Сильнее всего растягивает длинную головку трицепса."],
+      "mistakes": ["Локти расходятся в стороны.", "Прогиб в пояснице."],
+      "img": {
+        "en": "Seated overhead dumbbell triceps extension", "view": "side view, figure facing right",
+        "start": "seated upright holding one dumbbell overhead with both hands, arms extended",
+        "end": "dumbbell lowered behind the head, elbows bent and pointing up"
+      }
+    },
+    {
+      "id": "skull_crusher", "name": "Французский жим лёжа", "bodyPart": "ARMS",
+      "primary": ["TRICEPS"], "secondary": [],
+      "equipment": "EZ_BAR", "mechanic": "ISOLATION", "level": "INTERMEDIATE", "reps": [8, 12], "step": 2.5, "priority": 2,
+      "steps": [
+        "Лягте на скамью, EZ-гриф на прямых руках над лбом.",
+        "Опустите гриф к макушке, сгибая только локти.",
+        "Плечи слегка наклонены назад к голове.",
+        "Разогните руки."
+      ],
+      "tips": ["Опускайте гриф за голову, а не на лоб: так безопаснее для локтей."],
+      "mistakes": ["Локти расходятся.", "Слишком тяжёлый вес."],
+      "cautions": ["При болях в локтях замените разгибанием рук на блоке."],
+      "img": {
+        "en": "EZ-bar lying triceps extension (skull crusher)", "view": "side view, head on the left",
+        "start": "lying on a flat bench, arms extended holding an EZ bar above the forehead",
+        "end": "elbows bent, EZ bar lowered just behind the top of the head, upper arms still"
+      }
+    },
+    {
+      "id": "close_grip_bench_press", "name": "Жим узким хватом", "bodyPart": "ARMS",
+      "primary": ["TRICEPS", "CHEST"], "secondary": ["FRONT_DELTS"],
+      "equipment": "BARBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "reps": [6, 10], "step": 2.5, "priority": 3,
+      "steps": [
+        "Лягте на скамью, возьмите гриф хватом на ширине плеч.",
+        "Снимите штангу и выведите над грудью.",
+        "Опустите к нижней части груди, локти вдоль корпуса.",
+        "Выжмите вверх."
+      ],
+      "tips": ["Хват на ширине плеч достаточно узкий. Совсем узкий вредит запястьям."],
+      "mistakes": ["Слишком узкий хват.", "Локти в стороны."],
+      "img": {
+        "en": "Close-grip barbell bench press", "view": "side view, head on the left",
+        "start": "lying on a flat bench, arms extended holding a barbell with a shoulder-width grip",
+        "end": "barbell lowered to the lower chest, elbows tucked close to the torso"
+      }
+    },
+    {
+      "id": "plank", "name": "Планка", "bodyPart": "CORE",
+      "primary": ["ABS"], "secondary": ["OBLIQUES", "FRONT_DELTS"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "TIME", "reps": [30, 60], "step": 0, "priority": 2,
+      "steps": [
+        "Встаньте в упор на предплечья, локти под плечами.",
+        "Тело — прямая линия от головы до пяток.",
+        "Напрягите пресс и ягодицы, подкрутите таз.",
+        "Держите положение, дыша ровно."
+      ],
+      "tips": ["Лучше 30 секунд идеально, чем 2 минуты с провисшим тазом."],
+      "mistakes": ["Провисание поясницы.", "Таз слишком высоко."],
+      "img": {
+        "en": "Forearm plank", "view": "side view, head on the right",
+        "start": "full forearm plank, elbows under the shoulders, body in a straight line from head to heels",
+        "end": "the same full forearm plank, identical pose (the plank is a static hold)"
+      }
+    },
+    {
+      "id": "side_plank", "name": "Боковая планка", "bodyPart": "CORE",
+      "primary": ["OBLIQUES"], "secondary": ["ABS", "ABDUCTORS"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "TIME", "reps": [20, 45], "step": 0, "priority": 3,
+      "steps": [
+        "Лягте на бок, упор на предплечье, локоть под плечом.",
+        "Ноги прямые, стопы друг на друге.",
+        "Поднимите таз, чтобы тело стало прямой линией.",
+        "Держите положение, затем смените сторону."
+      ],
+      "tips": ["Укрепляет косые мышцы и защищает поясницу."],
+      "mistakes": ["Таз проседает.", "Корпус заваливается вперёд."],
+      "img": {
+        "en": "Side plank on forearm", "view": "front view",
+        "start": "lying on one side propped on the forearm, hips resting on the floor",
+        "end": "hips lifted so the body forms a straight line, supported on forearm and feet"
+      }
+    },
+    {
+      "id": "hanging_leg_raise", "name": "Подъём ног в висе", "bodyPart": "CORE",
+      "primary": ["ABS"], "secondary": ["OBLIQUES"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [8, 15], "step": 0, "priority": 2,
+      "steps": [
+        "Повисните на перекладине, тело неподвижно.",
+        "Поднимите согнутые или прямые ноги, подкручивая таз вверх.",
+        "Поднимите колени к груди или прямые ноги до параллели.",
+        "Медленно опустите без раскачки."
+      ],
+      "tips": ["Если сложно, начните с согнутых коленей или с упора на локти."],
+      "mistakes": ["Раскачка.", "Подъём ног без подкручивания таза: работают только сгибатели бедра."],
+      "cautions": ["При болях в пояснице поднимайте согнутые колени без раскачки или делайте скручивания."],
+      "img": {
+        "en": "Hanging knee raise", "view": "side view, figure facing right",
+        "start": "hanging from a pull-up bar with arms straight, legs hanging straight down",
+        "end": "knees pulled high to the chest, clearly above hip level, pelvis curled up and tilted toward the bar, lower back rounded"
+      }
+    },
+    {
+      "id": "cable_crunch", "name": "Скручивания на блоке", "bodyPart": "CORE",
+      "primary": ["ABS"], "secondary": ["OBLIQUES"],
+      "equipment": "CABLE", "mechanic": "ISOLATION", "level": "BEGINNER", "reps": [10, 15], "step": 2.5, "priority": 2,
+      "steps": [
+        "Встаньте на колени лицом к верхнему блоку, канат у головы.",
+        "Бёдра неподвижны, спина слегка округлена.",
+        "Скрутитесь вниз, приближая локти к бёдрам.",
+        "Медленно вернитесь."
+      ],
+      "tips": ["Пресс можно нагружать весом, как любую мышцу."],
+      "mistakes": ["Движение тазом вместо скручивания корпуса."],
+      "img": {
+        "en": "Kneeling cable crunch", "view": "side view, figure facing right",
+        "start": "kneeling upright on both knees facing a high cable pulley, hips directly above the knees, holding a rope attachment beside the head",
+        "end": "hips stay directly above the knees in the same place (the pelvis does NOT sit back toward the heels), only the spine curls down, elbows move toward the thighs, back strongly rounded"
+      }
+    },
+    {
+      "id": "crunch", "name": "Скручивания лёжа", "bodyPart": "CORE",
+      "primary": ["ABS"], "secondary": [],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [15, 20], "step": 0, "priority": 3,
+      "steps": [
+        "Лягте на спину, колени согнуты, стопы на полу.",
+        "Руки у висков или скрещены на груди.",
+        "Поднимите лопатки от пола, скручивая корпус.",
+        "Медленно опуститесь."
+      ],
+      "tips": ["Поясница остаётся прижатой к полу."],
+      "mistakes": ["Тянуть голову руками."],
+      "img": {
+        "en": "Floor crunch", "view": "side view, head on the left",
+        "start": "lying on the back, knees bent, feet flat, hands beside the head",
+        "end": "shoulder blades lifted off the floor, upper torso curled up"
+      }
+    },
+    {
+      "id": "ab_wheel_rollout", "name": "Ролик для пресса", "bodyPart": "CORE",
+      "primary": ["ABS"], "secondary": ["LATS", "OBLIQUES"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [8, 12], "step": 0, "priority": 3,
+      "steps": [
+        "Встаньте на колени, ролик на полу под плечами.",
+        "Напрягите пресс и подкрутите таз.",
+        "Выкатите ролик вперёд, насколько можете без прогиба в пояснице.",
+        "Вернитесь усилием пресса."
+      ],
+      "tips": ["Начните с небольшой амплитуды и увеличивайте её постепенно."],
+      "mistakes": ["Прогиб в пояснице."],
+      "cautions": [
+        "Сильная нагрузка на поясницу. Начинайте с колен и короткой амплитуды, при болях в спине замените планкой."
+      ],
+      "img": {
+        "en": "Ab wheel rollout from knees", "view": "side view, head on the right",
+        "start": "kneeling, hands on an ab wheel on the floor below the shoulders, back rounded slightly",
+        "end": "body extended forward with the wheel in front of the head, arms nearly straight, hips in line with the torso, torso about a forearm length above the floor (moderate depth), back flat"
+      }
+    },
+    {
+      "id": "treadmill_incline_walk", "name": "Ходьба в гору на дорожке", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["GLUTES", "CALVES", "HAMSTRINGS"],
+      "equipment": "CARDIO_MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "CARDIO", "reps": [20, 40], "step": 0, "priority": 1,
+      "steps": [
+        "Установите наклон 8–12% и скорость 4,5–6 км/ч.",
+        "Идите, не держась за поручни.",
+        "Держите пульс в зоне, где можно говорить короткими фразами.",
+        "В конце снизьте наклон и скорость на 2–3 минуты."
+      ],
+      "tips": ["Лучшее кардио для сушки: много калорий и мало нагрузки на суставы."],
+      "mistakes": ["Висеть на поручнях."],
+      "img": {
+        "en": "Incline treadmill walk", "view": "side view, figure facing right",
+        "start": "walking on an inclined treadmill, left leg forward, right arm forward",
+        "end": "walking on an inclined treadmill, right leg forward, left arm forward"
+      }
+    },
+    {
+      "id": "stationary_bike", "name": "Велотренажёр", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["QUADS", "GLUTES", "CALVES"],
+      "equipment": "CARDIO_MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "CARDIO", "reps": [20, 40], "step": 0, "priority": 2,
+      "steps": [
+        "Настройте седло: нога почти прямая в нижней точке педали.",
+        "Начните с лёгкого сопротивления 3–5 минут.",
+        "Держите ровный темп 70–90 оборотов в минуту.",
+        "Для интервалов чередуйте 30 секунд быстро и 90 секунд спокойно."
+      ],
+      "tips": ["Хорошо подходит после тренировки ног и при больших коленях."],
+      "mistakes": ["Седло слишком низко."],
+      "img": {
+        "en": "Stationary bike cycling", "view": "side view, figure facing right",
+        "start": "seated on an upright stationary bike, right pedal at the top, left pedal at the bottom",
+        "end": "seated on an upright stationary bike, left pedal at the top, right pedal at the bottom"
+      }
+    },
+    {
+      "id": "rowing_machine", "name": "Гребной тренажёр", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["LATS", "QUADS", "UPPER_BACK"],
+      "equipment": "CARDIO_MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "CARDIO", "reps": [10, 20], "step": 0, "priority": 3,
+      "steps": [
+        "Закрепите стопы, возьмите рукоять, колени согнуты, руки прямые.",
+        "Толкнитесь ногами, затем отклоните корпус и подтяните рукоять к низу груди.",
+        "Возвращайтесь в обратном порядке: руки, корпус, колени.",
+        "Ритм: быстрый толчок и медленное возвращение."
+      ],
+      "tips": ["Около 60% усилия дают ноги, а не руки."],
+      "mistakes": ["Тянуть руками раньше ног.", "Круглая спина."],
+      "img": {
+        "en": "Rowing machine (ergometer)", "view": "side view, figure facing right",
+        "start": "catch position on a rowing machine, knees bent to the chest, arms extended forward holding the handle",
+        "end": "finish position, legs extended, torso leaning slightly back, handle pulled to the lower ribs"
+      }
+    },
+    {
+      "id": "burpee", "name": "Бёрпи", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["QUADS", "GLUTES", "CHEST", "TRICEPS", "ABS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 2, "highImpact": true,
+      "steps": [
+        "Встаньте прямо, стопы на ширине плеч.",
+        "Присядьте и поставьте ладони на пол перед стопами.",
+        "Прыжком отведите ноги назад в упор лёжа: тело прямое от плеч до пяток.",
+        "Прыжком верните стопы к ладоням.",
+        "Выпрыгните вверх с руками над головой и мягко приземлитесь на полусогнутые ноги."
+      ],
+      "tips": [
+        "Ровный темп: лучше 6 чистых повторов за 30 секунд, чем 10 с провисшей поясницей.",
+        "Отжимание внизу добавляйте, когда базовый вариант даётся легко."
+      ],
+      "mistakes": [
+        "Поясница провисает в упоре лёжа.",
+        "Жёсткое приземление на прямые ноги.",
+        "Колени заваливаются внутрь при прыжке."
+      ],
+      "cautions": [
+        "Прыжки нагружают колени, стопы и поясницу. При болях в них, при сильном лишнем весе и в первые месяцы тренировок делайте бёрпи без прыжка.",
+        "При повышенном давлении и болезнях сердца — только с разрешения врача: пульс поднимается почти до максимума."
+      ],
+      "img": {
+        "en": "Burpee", "view": "side view, figure facing right",
+        "start": "standing upright, feet hip-width apart, arms relaxed at the sides",
+        "end": "high plank position, hands on the floor under the shoulders, legs extended back, body in a straight line from head to heels"
+      }
+    },
+    {
+      "id": "low_impact_burpee", "name": "Бёрпи без прыжка", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["QUADS", "GLUTES", "CHEST", "ABS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 2,
+      "steps": [
+        "Встаньте прямо, стопы на ширине плеч.",
+        "Присядьте и поставьте ладони на пол перед стопами.",
+        "Шагом отведите назад одну ногу, затем другую: упор лёжа, тело прямое.",
+        "Шагом верните ноги к рукам по одной.",
+        "Встаньте и поднимите руки над головой."
+      ],
+      "tips": [
+        "Подходит при лишнем весе, после перерыва и тем, кому нельзя прыгать.",
+        "Если опускаться к полу тяжело, ставьте руки на скамью."
+      ],
+      "mistakes": ["Поясница провисает в упоре лёжа.", "Спина круглая, когда руки идут к полу."],
+      "cautions": ["При болях в пояснице ставьте руки на скамью и двигайтесь медленно."],
+      "img": {
+        "en": "Step-back burpee without jumping", "view": "side view, figure facing right",
+        "start": "standing upright, feet hip-width apart, both arms raised straight overhead",
+        "end": "high plank position, hands on the floor under the shoulders, legs extended back one after another, body straight from head to heels"
+      }
+    },
+    {
+      "id": "jumping_jack", "name": "Прыжки «звёздочка»", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["CALVES", "ABDUCTORS", "SIDE_DELTS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "TIME", "reps": [30, 45], "step": 0, "priority": 3, "highImpact": true,
+      "steps": [
+        "Встаньте прямо, ноги вместе, руки вдоль тела.",
+        "Прыжком разведите ноги шире плеч и поднимите руки через стороны над головой.",
+        "Прыжком вернитесь в исходное положение.",
+        "Приземляйтесь мягко на носки, колени чуть согнуты."
+      ],
+      "tips": ["Подходит для разминки: 1–2 минуты разогревают всё тело."],
+      "mistakes": ["Приземление на пятки с прямыми ногами.", "Руки поднимаются только до плеч."],
+      "cautions": [
+        "Прыжки нагружают колени, стопы и поясницу. При болях и сильном лишнем весе делайте шаг в сторону вместо прыжка, руки работают так же."
+      ],
+      "img": {
+        "en": "Jumping jack", "view": "front view, figure facing the viewer",
+        "start": "standing upright, feet together, arms straight down at the sides",
+        "end": "feet wide apart, wider than the shoulders, arms raised straight overhead in a V shape"
+      }
+    },
+    {
+      "id": "mountain_climber", "name": "Скалолаз", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["ABS", "FRONT_DELTS", "QUADS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 2,
+      "steps": [
+        "Встаньте в упор лёжа: ладони под плечами, тело прямое.",
+        "Подтяните одно колено к груди.",
+        "Верните ногу назад и сразу подтяните другую.",
+        "Чередуйте ноги в быстром темпе, плечи держите над ладонями."
+      ],
+      "tips": ["Новичкам — медленно, шагами, без смены ног в прыжке."],
+      "mistakes": ["Таз задирается вверх.", "Плечи уходят назад за ладони."],
+      "cautions": ["При болях в запястьях упирайтесь кулаками или руками в скамью."],
+      "img": {
+        "en": "Mountain climber", "view": "side view, figure facing right",
+        "start": "high plank position, hands under the shoulders, body straight, both legs extended back",
+        "end": "high plank position, right knee pulled toward the chest, left leg extended back, hips level with the shoulders"
+      }
+    },
+    {
+      "id": "high_knees", "name": "Бег на месте с высоким коленом", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["QUADS", "CALVES", "ABS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 3, "highImpact": true,
+      "steps": [
+        "Встаньте прямо, руки согнуты в локтях.",
+        "Бегите на месте, поднимая колени до уровня таза.",
+        "Работайте руками в такт ногам.",
+        "Приземляйтесь на переднюю часть стопы, корпус прямой."
+      ],
+      "tips": ["Колено выше — нагрузка больше. Темп важнее высоты, если сбивается дыхание."],
+      "mistakes": ["Корпус отклоняется назад.", "Колени поднимаются ниже таза."],
+      "cautions": [
+        "Прыжки нагружают колени, стопы и поясницу. При болях и сильном лишнем весе делайте быстрый шаг на месте с высоким коленом."
+      ],
+      "img": {
+        "en": "High knees running in place", "view": "side view, figure facing right",
+        "start": "running in place, the NEAR leg (closest to the viewer) lifted with the thigh horizontal and the knee at hip height, the far foot on the floor, far arm swung forward, near arm swung back",
+        "end": "running in place, the near foot now on the floor, the FAR leg lifted with the thigh horizontal and the knee at hip height, visible in front of the body, near arm swung forward, far arm swung back"
+      }
+    },
+    {
+      "id": "jump_squat", "name": "Приседания с выпрыгиванием", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["QUADS", "GLUTES", "CALVES"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 2, "highImpact": true,
+      "steps": [
+        "Стопы на ширине плеч, носки чуть развёрнуты.",
+        "Присядьте до параллели бёдер с полом, спина прямая.",
+        "Мощно выпрыгните вверх, руки помогают махом.",
+        "Приземлитесь мягко на носки и сразу уходите в следующий присед."
+      ],
+      "tips": ["Тихое приземление — признак правильной техники."],
+      "mistakes": ["Колени заваливаются внутрь при приземлении.", "Приземление на прямые ноги."],
+      "cautions": [
+        "Большая нагрузка на колени. Не делайте при болях в коленях, после травм связок и при сильном лишнем весе: замените обычными приседаниями в быстром темпе."
+      ],
+      "img": {
+        "en": "Jump squat", "view": "side view, figure facing right",
+        "start": "deep squat with thighs parallel to the floor, back straight, arms extended forward for balance",
+        "end": "in the air after an explosive jump, body fully extended, feet clearly off the floor, arms down along the sides"
+      }
+    },
+    {
+      "id": "kettlebell_swing", "name": "Махи гирей", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["GLUTES", "HAMSTRINGS", "LOWER_BACK", "ABS"],
+      "equipment": "KETTLEBELL", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 2,
+      "steps": [
+        "Встаньте над гирей, стопы чуть шире плеч.",
+        "Наклонитесь с прямой спиной, отводя таз назад, и возьмите гирю двумя руками.",
+        "Заведите гирю между ног и резко разогните бёдра: гиря летит вперёд до уровня груди.",
+        "На опускании снова отведите таз назад, гиря проходит между бёдер."
+      ],
+      "tips": [
+        "Гирю поднимают бёдра и ягодицы, руки только держат.",
+        "Для начала 12–16 кг мужчинам и 8–12 кг женщинам."
+      ],
+      "mistakes": [
+        "Приседание вместо наклона с отведением таза.",
+        "Круглая спина внизу.",
+        "Подъём гири руками выше головы."
+      ],
+      "cautions": [
+        "При болях в пояснице сначала освойте румынскую тягу: круглая спина под рывковой нагрузкой опасна для дисков."
+      ],
+      "img": {
+        "en": "Two-hand kettlebell swing", "view": "side view, figure facing right",
+        "start": "hip hinge with a flat back, hips pushed back, knees slightly bent, kettlebell held with both hands between the thighs",
+        "end": "standing tall with hips fully extended, arms straight forward, kettlebell at chest height in front of the body"
+      }
+    },
+    {
+      "id": "jump_rope", "name": "Скакалка", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["CALVES", "FOREARMS"],
+      "equipment": "JUMP_ROPE", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "TIME", "reps": [30, 60], "step": 0, "priority": 3, "highImpact": true,
+      "steps": [
+        "Возьмите ручки, локти прижаты к корпусу.",
+        "Вращайте скакалку кистями, а не всей рукой.",
+        "Прыгайте на носках невысоко, на 2–3 см от пола.",
+        "Колени чуть согнуты, корпус прямой."
+      ],
+      "tips": ["Длина: встаньте на середину скакалки, ручки должны доходить до подмышек."],
+      "mistakes": ["Слишком высокие прыжки.", "Вращение всей рукой от плеча."],
+      "cautions": [
+        "Прыжки нагружают колени, стопы и поясницу. При болях в икрах, ахилловом сухожилии, коленях и при сильном лишнем весе выберите велотренажёр или эллипс."
+      ],
+      "img": {
+        "en": "Jump rope", "view": "side view, figure facing right",
+        "start": "standing on the balls of the feet, elbows close to the body, hands at hip height, rope passing above the head",
+        "end": "small hop with both feet just off the floor, rope passing under the feet"
+      }
+    },
+    {
+      "id": "battle_rope", "name": "Волны канатами", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["FRONT_DELTS", "SIDE_DELTS", "FOREARMS", "ABS"],
+      "equipment": "BATTLE_ROPE", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "TIME", "reps": [20, 30], "step": 0, "priority": 2,
+      "steps": [
+        "Возьмите концы каната и отойдите так, чтобы он чуть провисал.",
+        "Встаньте в полуприсед: стопы на ширине плеч, корпус немного наклонён, спина прямая.",
+        "Поднимайте и опускайте руки, попеременно или обеими сразу. Волны должны доходить до крепления.",
+        "Дышите ровно, ноги и корпус неподвижны."
+      ],
+      "tips": ["Хорошее кардио для дня ног: работают плечи и пресс, ноги отдыхают."],
+      "mistakes": ["Круглая спина.", "Работа одними кистями: волны не доходят до крепления."],
+      "cautions": ["При болях в плечах уменьшите размах или выберите велотренажёр."],
+      "img": {
+        "en": "Battle rope double waves", "view": "side view, figure facing right toward the rope anchor",
+        "start": "athletic half squat with a straight back, holding one rope end in each hand, both hands raised together to shoulder height, both ropes curving up",
+        "end": "the same half squat, both hands slammed down together to hip height, both ropes making a big wave toward the anchor"
+      }
+    },
+    {
+      "id": "elliptical", "name": "Эллиптический тренажёр", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["QUADS", "GLUTES", "HAMSTRINGS"],
+      "equipment": "CARDIO_MACHINE", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "CARDIO", "reps": [20, 40], "step": 0, "priority": 2,
+      "steps": [
+        "Встаньте на педали и возьмитесь за подвижные ручки.",
+        "Начните с сопротивления 3–5 из 10–20.",
+        "Двигайтесь плавно: толкайте педали всей стопой и работайте руками.",
+        "Темп такой, чтобы дыхание участилось, но можно было говорить короткими фразами."
+      ],
+      "tips": ["Самое щадящее для суставов кардио: нет ударов о пол."],
+      "mistakes": ["Опора всем весом на ручки.", "Подъём на носки."],
+      "img": {
+        "en": "Elliptical trainer", "view": "side view, figure facing right",
+        "start": "standing upright on an elliptical trainer, the NEAR foot (closest to the viewer) forward and low on its pedal, the far foot back and high, the near handle pulled back close to the chest",
+        "end": "standing upright on an elliptical trainer, the near foot back and high on its pedal, the far foot forward and low, the near handle pushed forward with a straight arm"
+      }
+    }
+  ]
+}

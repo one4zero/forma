@@ -1,0 +1,546 @@
+package com.trenapp.ui.screens.onboarding
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Balance
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Chair
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.trenapp.data.model.ActivityLevel
+import com.trenapp.data.model.Experience
+import com.trenapp.data.model.Goal
+import com.trenapp.data.model.Sex
+import com.trenapp.data.model.TrainingBreak
+import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.data.prefs.UserProfile
+import com.trenapp.domain.NutritionCalculator
+import com.trenapp.domain.ProgramAdvisor
+import com.trenapp.ui.appContainer
+import com.trenapp.ui.components.BrandMark
+import com.trenapp.ui.components.ChoiceCard
+import com.trenapp.ui.components.PillButton
+import com.trenapp.ui.components.SoftCard
+import com.trenapp.ui.components.ValueLabel
+import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import kotlin.math.roundToInt
+
+class OnboardingViewModel(private val store: ProfileStore, initial: UserProfile) : ViewModel() {
+    var draft by mutableStateOf(initial)
+        private set
+    var nameText by mutableStateOf(initial.name)
+    var ageText by mutableStateOf(if (initial.onboarded) initial.age.toString() else "")
+    var heightText by mutableStateOf(if (initial.onboarded) initial.heightCm.toString() else "")
+    var weightText by mutableStateOf(if (initial.onboarded) formatWeight(initial.weightKg) else "")
+
+    fun update(change: (UserProfile) -> UserProfile) {
+        draft = change(draft)
+    }
+
+    val age: Int? get() = ageText.toIntOrNull()?.takeIf { it in 14..90 }
+    val height: Int? get() = heightText.toIntOrNull()?.takeIf { it in 120..230 }
+    val weight: Double? get() = weightText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 35.0..250.0 }
+
+    val aboutValid: Boolean get() = age != null && height != null && weight != null
+
+    /** Переносит введённые числа в профиль. */
+    fun applyAbout() {
+        val a = age ?: return
+        val h = height ?: return
+        val w = weight ?: return
+        draft = draft.copy(
+            name = nameText.trim(),
+            birthYear = LocalDate.now().year - a,
+            heightCm = h,
+            weightKg = w,
+        )
+    }
+
+    fun finish(onDone: () -> Unit) {
+        applyAbout()
+        viewModelScope.launch {
+            store.save(draft.copy(onboarded = true))
+            onDone()
+        }
+    }
+
+    companion object {
+        fun formatWeight(w: Double): String =
+            if (w % 1.0 == 0.0) w.roundToInt().toString() else w.toString().replace('.', ',')
+    }
+}
+
+private const val LAST_STEP = 5
+
+@Composable
+fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
+    val container = appContainer()
+    val vm: OnboardingViewModel = viewModel { OnboardingViewModel(container.profileStore, initial) }
+    var step by rememberSaveable { mutableIntStateOf(startStep) }
+    val editing = initial.onboarded
+
+    val back: () -> Unit = {
+        if (step > startStep) step-- else if (editing) onDone()
+    }
+    BackHandler(enabled = step > startStep || editing, onBack = back)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Ground)
+            .systemBarsPadding()
+            .imePadding(),
+    ) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(tween(260)) { it / 8 * dir } + fadeIn(tween(260)))
+                    .togetherWith(slideOutHorizontally(tween(200)) { -it / 8 * dir } + fadeOut(tween(160)))
+            },
+            label = "onboarding",
+        ) { s ->
+            if (s == 0) {
+                IntroStep(onStart = { step = 1 })
+            } else {
+                StepFrame(
+                    step = s,
+                    showBack = s > startStep || editing,
+                    onBack = back,
+                    buttonText = when {
+                        s < LAST_STEP -> "Далее"
+                        editing -> "Сохранить"
+                        else -> "Начать тренироваться"
+                    },
+                    buttonEnabled = s != 1 || vm.aboutValid,
+                    onNext = {
+                        if (s == 1) vm.applyAbout()
+                        if (s == LAST_STEP) vm.finish(onDone) else step = s + 1
+                    },
+                ) {
+                    when (s) {
+                        1 -> AboutStep(vm)
+                        2 -> GoalStep(vm)
+                        3 -> ExperienceStep(vm)
+                        4 -> ScheduleStep(vm)
+                        else -> SummaryStep(vm.draft)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntroStep(onStart: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Spacer(Modifier.weight(1f))
+        BrandMark(size = 64.dp)
+        Spacer(Modifier.height(32.dp))
+        Text(
+            "Тренировки, питание и прогресс в одном месте",
+            style = MaterialTheme.typography.displaySmall,
+            color = Palette.Ivory,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Ответьте на пять вопросов, и FORMA посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.TextSecondary,
+        )
+        Spacer(Modifier.height(32.dp))
+        Feature("Техника", "У каждого упражнения две картинки: начало и конец движения.")
+        Spacer(Modifier.height(16.dp))
+        Feature("Дневник", "Подходы, рекорды и подсказка, когда прибавить вес.")
+        Spacer(Modifier.height(16.dp))
+        Feature("Питание", "Калории, белки, жиры, углеводы и вода с нормой под цель.")
+        Spacer(Modifier.weight(1.3f))
+        PillButton("Начать", onStart, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Feature(title: String, text: String) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Spacer(Modifier.height(2.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+    }
+}
+
+@Composable
+private fun StepFrame(
+    step: Int,
+    showBack: Boolean,
+    onBack: () -> Unit,
+    buttonText: String,
+    buttonEnabled: Boolean,
+    onNext: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 24.dp, top = 8.dp).height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showBack) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+                }
+            } else {
+                Spacer(Modifier.width(48.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 1..LAST_STEP) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(if (i <= step) Palette.Ivory else Palette.CardHigh),
+                    )
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Text("$step из $LAST_STEP", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+        ) {
+            content()
+        }
+        PillButton(
+            buttonText,
+            onNext,
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            enabled = buttonEnabled,
+        )
+    }
+}
+
+@Composable
+private fun StepTitle(title: String, subtitle: String) {
+    Text(title, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
+    Spacer(Modifier.height(8.dp))
+    Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Palette.TextSecondary)
+    Spacer(Modifier.height(32.dp))
+}
+
+@Composable
+private fun GroupLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun AboutStep(vm: OnboardingViewModel) {
+    StepTitle("Расскажите о себе", "Это нужно для расчёта нормы калорий. Данные хранятся только на телефоне.")
+    GroupLabel("Пол")
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Sex.entries.forEach { sex ->
+            ChoiceCard(
+                selected = vm.draft.sex == sex,
+                title = sex.title,
+                onClick = { vm.update { it.copy(sex = sex) } },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+    InputField("Имя, если хотите", vm.nameText, { vm.nameText = it }, keyboard = KeyboardType.Text)
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        InputField(
+            "Возраст", vm.ageText, { vm.ageText = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f),
+            suffix = "лет", error = vm.ageText.isNotEmpty() && vm.age == null,
+        )
+        InputField(
+            "Рост", vm.heightText, { vm.heightText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f),
+            suffix = "см", error = vm.heightText.length >= 3 && vm.height == null,
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    InputField(
+        "Вес",
+        vm.weightText,
+        { v -> vm.weightText = v.filter { it.isDigit() || it == ',' || it == '.' }.take(5) },
+        suffix = "кг",
+        keyboard = KeyboardType.Decimal,
+        error = vm.weightText.length >= 2 && vm.weight == null,
+        last = true,
+    )
+    if (!vm.aboutValid) {
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Возраст от 14 до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextHint,
+        )
+    }
+}
+
+@Composable
+private fun InputField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    suffix: String? = null,
+    keyboard: KeyboardType = KeyboardType.Number,
+    error: Boolean = false,
+    last: Boolean = false,
+) {
+    val focus = LocalFocusManager.current
+    TextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        isError = error,
+        suffix = suffix?.let { { Text(it, color = Palette.TextSecondary) } },
+        textStyle = MaterialTheme.typography.titleMedium.copy(color = Palette.Ivory),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboard,
+            capitalization = if (keyboard == KeyboardType.Text) KeyboardCapitalization.Words else KeyboardCapitalization.None,
+            imeAction = if (last) ImeAction.Done else ImeAction.Next,
+        ),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        shape = RoundedCornerShape(16.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Palette.Card,
+            unfocusedContainerColor = Palette.Card,
+            errorContainerColor = Palette.Card,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            focusedLabelColor = Palette.TextSecondary,
+            unfocusedLabelColor = Palette.TextSecondary,
+            errorLabelColor = Palette.Danger,
+            cursorColor = Palette.Lime,
+        ),
+    )
+}
+
+private fun goalIcon(goal: Goal): ImageVector = when (goal) {
+    Goal.MUSCLE_GAIN -> Icons.Rounded.FitnessCenter
+    Goal.RECOMP -> Icons.Rounded.Balance
+    Goal.FAT_LOSS -> Icons.Rounded.LocalFireDepartment
+    Goal.STRENGTH -> Icons.Rounded.Bolt
+    Goal.FITNESS -> Icons.Rounded.Spa
+}
+
+@Composable
+private fun GoalStep(vm: OnboardingViewModel) {
+    StepTitle("Какая у вас цель?", "От цели зависят калории, белок и схема повторений.")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Goal.entries.forEach { goal ->
+            ChoiceCard(
+                selected = vm.draft.goal == goal,
+                title = goal.title,
+                subtitle = goal.subtitle,
+                icon = goalIcon(goal),
+                onClick = { vm.update { it.copy(goal = goal) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExperienceStep(vm: OnboardingViewModel) {
+    StepTitle("Какой у вас опыт?", "От опыта зависят объём программы и выбор упражнений.")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Experience.entries.forEach { e ->
+            ChoiceCard(
+                selected = vm.draft.experience == e,
+                title = e.title,
+                subtitle = e.subtitle,
+                icon = when (e) {
+                    Experience.BEGINNER -> Icons.Rounded.SelfImprovement
+                    Experience.INTERMEDIATE -> Icons.AutoMirrored.Rounded.TrendingUp
+                    Experience.ADVANCED -> Icons.Rounded.WorkspacePremium
+                },
+                onClick = { vm.update { it.copy(experience = e) } },
+            )
+        }
+    }
+    Spacer(Modifier.height(32.dp))
+    GroupLabel("Был ли перерыв в тренировках?")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TrainingBreak.entries.forEach { b ->
+            ChoiceCard(
+                selected = vm.draft.trainingBreak == b,
+                title = b.title,
+                subtitle = if (b.reentryWeeks > 0) "Первые ${b.reentryWeeks} недели — облегчённый режим" else null,
+                onClick = { vm.update { it.copy(trainingBreak = b) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScheduleStep(vm: OnboardingViewModel) {
+    StepTitle("Сколько тренировок в неделю?", "Выберите число, которое получится держать стабильно.")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (2..6).forEach { d ->
+            val selected = vm.draft.daysPerWeek == d
+            Surface(
+                onClick = { vm.update { it.copy(daysPerWeek = d) } },
+                modifier = Modifier.weight(1f).height(64.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = if (selected) Palette.Ivory else Palette.Card,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        "$d",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = if (selected) Palette.Ground else Palette.Ivory,
+                    )
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "Подойдёт схема «${ProgramAdvisor.splitName(vm.draft.daysPerWeek)}»",
+        style = MaterialTheme.typography.bodyMedium,
+        color = Palette.TextSecondary,
+    )
+    Spacer(Modifier.height(32.dp))
+    GroupLabel("Насколько вы активны вне зала?")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ActivityLevel.entries.forEach { a ->
+            ChoiceCard(
+                selected = vm.draft.activity == a,
+                title = a.title,
+                subtitle = a.subtitle,
+                icon = when (a) {
+                    ActivityLevel.SEDENTARY -> Icons.Rounded.Chair
+                    ActivityLevel.MODERATE -> Icons.AutoMirrored.Rounded.DirectionsWalk
+                    ActivityLevel.ACTIVE -> Icons.AutoMirrored.Rounded.DirectionsRun
+                },
+                onClick = { vm.update { it.copy(activity = a) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryStep(p: UserProfile) {
+    val t = NutritionCalculator.targets(p)
+    StepTitle("Ваш план готов", "Всё можно поменять в профиле. Норма пересчитается, когда изменится вес.")
+
+    SoftCard {
+        Text("Калории в день", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${t.kcal}", style = MaterialTheme.typography.displayMedium, color = Palette.Ivory)
+            Spacer(Modifier.width(8.dp))
+            Text("ккал", style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        Text(
+            "Поддержание веса — ${t.maintenance} ккал. Для цели «${p.goal.short}» норма ${if (t.kcal < t.maintenance) "ниже" else if (t.kcal > t.maintenance) "выше" else "такая же"}.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Palette.TextSecondary,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row {
+            ValueLabel("${t.protein} г", "белок", Modifier.weight(1f), valueColor = Palette.Protein)
+            ValueLabel("${t.fat} г", "жиры", Modifier.weight(1f), valueColor = Palette.Fat)
+            ValueLabel("${t.carbs} г", "углеводы", Modifier.weight(1f), valueColor = Palette.Carbs)
+        }
+        Spacer(Modifier.height(16.dp))
+        ValueLabel("${"%.1f".format(t.waterMl / 1000.0).replace('.', ',')} л", "воды в день", valueColor = Palette.Water)
+    }
+    Spacer(Modifier.height(12.dp))
+    SoftCard {
+        Text("Тренировки", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "${ProgramAdvisor.splitName(p.daysPerWeek)}, ${p.daysPerWeek} ${daysWord(p.daysPerWeek)} в неделю",
+            style = MaterialTheme.typography.titleLarge,
+            color = Palette.Ivory,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(ProgramAdvisor.repScheme(p.goal), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        if (p.trainingBreak != TrainingBreak.NONE) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Первые ${p.trainingBreak.reentryWeeks} недели — облегчённый режим: меньше подходов и запас 3–4 повтора до отказа. Потом полный объём.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.Ivory,
+            )
+        }
+    }
+}
+
+fun daysWord(n: Int): String = when {
+    n % 10 == 1 && n % 100 != 11 -> "день"
+    n % 10 in 2..4 && n % 100 !in 12..14 -> "дня"
+    else -> "дней"
+}

@@ -1,0 +1,285 @@
+package com.trenapp.data.repo
+
+import android.content.Context
+import com.trenapp.data.db.DayTotals
+import com.trenapp.data.db.DiaryDao
+import com.trenapp.data.db.FoodDao
+import com.trenapp.data.db.FoodEntity
+import com.trenapp.data.db.MealEntryEntity
+import com.trenapp.data.db.WaterEntryEntity
+import com.trenapp.data.model.MealType
+import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.domain.IntakeTiming
+import com.trenapp.domain.Supplement
+import com.trenapp.domain.SupplementDose
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/** Пищевая ценность порции заданного веса. */
+data class Portion(val kcal: Double, val protein: Double, val fat: Double, val carbs: Double)
+
+fun FoodEntity.portion(grams: Double): Portion {
+    val k = grams / 100.0
+    return Portion(kcal * k, protein * k, fat * k, carbs * k)
+}
+
+/** Калории и БЖУ на 100 г: как на этикетке. */
+data class Per100(val kcal: Double, val protein: Double, val fat: Double, val carbs: Double) {
+    fun portion(grams: Double): Portion {
+        val k = grams / 100.0
+        return Portion(kcal * k, protein * k, fat * k, carbs * k)
+    }
+}
+
+val FoodEntity.per100: Per100 get() = Per100(kcal, protein, fat, carbs)
+
+/** КБЖУ записи в пересчёте на 100 г. */
+val MealEntryEntity.per100: Per100?
+    get() = if (grams > 0) Per100(kcal * 100 / grams, protein * 100 / grams, fat * 100 / grams, carbs * 100 / grams) else null
+
+/**
+ * Во сколько съели: время записи, если оно относится к дню записи. Запись, сделанная задним
+ * числом в другой день, времени не знает, пока его не укажут.
+ */
+fun MealEntryEntity.eatenAt(zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): java.time.LocalTime? {
+    val at = java.time.Instant.ofEpochMilli(createdAt).atZone(zone)
+    return if (at.toLocalDate().toEpochDay() == epochDay) at.toLocalTime().withSecond(0).withNano(0) else null
+}
+
+/** Момент «день [epochDay], время [time]» в миллисекундах. */
+fun atTime(epochDay: Long, time: java.time.LocalTime, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long =
+    java.time.LocalDate.ofEpochDay(epochDay).atTime(time).atZone(zone).toInstant().toEpochMilli()
+
+/** «ё» и «е» считаем одной буквой, регистр не важен. */
+fun searchKey(s: String): String = s.lowercase().replace('ё', 'е')
+
+class NutritionRepository(
+    private val context: Context,
+    private val foods: FoodDao,
+    private val diary: DiaryDao,
+    private val store: ProfileStore,
+) {
+    val allFoods: Flow<List<FoodEntity>> = foods.observeAll()
+    val recentFoods: Flow<List<FoodEntity>> = foods.observeRecent()
+
+    fun meals(day: Long): Flow<List<MealEntryEntity>> = diary.observeMeals(day)
+    fun totals(day: Long): Flow<DayTotals> = diary.observeTotals(day)
+    fun water(day: Long): Flow<Int> = diary.observeWater(day)
+    fun drinkWater(day: Long): Flow<Int> = diary.observeDrinkWater(day)
+    fun supplementsBetween(fromDay: Long, toDay: Long): Flow<List<MealEntryEntity>> = diary.observeSupplementsBetween(fromDay, toDay)
+    fun supplementsAround(fromMs: Long, toMs: Long, day: Long): Flow<List<MealEntryEntity>> =
+        diary.observeSupplementsAround(fromMs, toMs, day)
+    fun kcalByDay(from: Long, to: Long): Flow<List<com.trenapp.data.db.DayKcal>> = diary.observeKcalByDay(from, to)
+    fun waterByDay(from: Long, to: Long): Flow<List<com.trenapp.data.db.DayWater>> = diary.observeWaterByDay(from, to)
+
+    /** Загружает базу продуктов из assets/data/foods.json. Свои продукты пользователя не трогает. */
+    suspend fun seedIfNeeded() = withContext(Dispatchers.IO) {
+        val root = JSONObject(context.assets.open(SEED_PATH).bufferedReader().use { it.readText() })
+        val version = root.getInt("version")
+        if (store.foodSeedVersion() >= version && foods.seededCount() > 0) return@withContext
+        val items = root.getJSONArray("foods")
+        for (i in 0 until items.length()) {
+            val o = items.getJSONObject(i)
+            val key = o.getString("key")
+            val entity = FoodEntity(
+                seedKey = key,
+                name = o.getString("name"),
+                category = o.optString("cat"),
+                kcal = o.getDouble("kcal"),
+                protein = o.getDouble("p"),
+                fat = o.getDouble("f"),
+                carbs = o.getDouble("c"),
+                servingName = o.optString("sn"),
+                servingGrams = o.optDouble("sg", 0.0),
+                waterPer100 = o.optDouble("w", 0.0),
+            )
+            val existing = foods.bySeedKey(key)
+            if (existing == null) {
+                foods.insert(entity)
+            } else if (existing.isEdited) {
+                // КБЖУ поправлены вручную по этикетке: оставляем как есть.
+            } else {
+                foods.update(entity.copy(id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived))
+            }
+        }
+        store.setFoodSeedVersion(version)
+    }
+
+    suspend fun food(id: Long): FoodEntity? = foods.get(id)
+    suspend fun foodByKey(key: String): FoodEntity? = foods.bySeedKey(key)
+    suspend fun totalsOf(day: Long): DayTotals = diary.totals(day)
+
+    suspend fun createFood(
+        name: String,
+        kcal: Double,
+        protein: Double,
+        fat: Double,
+        carbs: Double,
+        servingName: String,
+        servingGrams: Double,
+        isDrink: Boolean = false,
+    ): Long = foods.insert(
+        FoodEntity(
+            name = name.trim(),
+            category = CUSTOM_CATEGORY,
+            kcal = kcal,
+            protein = protein,
+            fat = fat,
+            carbs = carbs,
+            servingName = servingName.trim(),
+            servingGrams = servingGrams,
+            isCustom = true,
+            // У напитка вода — всё, что не белки, жиры и углеводы.
+            waterPer100 = if (isDrink) (100.0 - protein - fat - carbs).coerceIn(0.0, 100.0) else 0.0,
+        ),
+    )
+
+    /**
+     * @param values КБЖУ на 100 г, если их поправили при добавлении; null — как у продукта
+     * @param at когда съели; null — сейчас
+     */
+    suspend fun addEntry(
+        day: Long,
+        meal: MealType,
+        food: FoodEntity,
+        grams: Double,
+        note: String? = null,
+        portion: String = "",
+        values: Per100? = null,
+        at: Long? = null,
+    ): Long {
+        val p = (values ?: food.per100).portion(grams)
+        return diary.insertMeal(
+            MealEntryEntity(
+                epochDay = day,
+                mealType = meal.name,
+                foodId = food.id,
+                name = if (note != null) "${food.name}, $note" else food.name,
+                grams = grams,
+                kcal = p.kcal.round1(),
+                protein = p.protein.round1(),
+                fat = p.fat.round1(),
+                carbs = p.carbs.round1(),
+                createdAt = at ?: System.currentTimeMillis(),
+                waterMl = (food.waterPer100 * grams / 100.0).round1(),
+                portion = portion,
+                supplement = if (meal == MealType.SUPPLEMENTS) supplementOf(food)?.name.orEmpty() else "",
+            ),
+        )
+    }
+
+    /** Какая это добавка: готовая позиция из базы или свой продукт с понятным названием. */
+    private fun supplementOf(food: FoodEntity): Supplement? =
+        if (food.seedKey != null) Supplement.forSeedKey(food.seedKey) else Supplement.detect(food.name)
+
+    /**
+     * Записывает порцию добавки, собранную вручную (порошок и жидкость, капсулы), без ссылки на продукт.
+     * @param timing когда приняли; null — определить по времени записи
+     */
+    suspend fun addDose(day: Long, s: Supplement, d: SupplementDose, timing: IntakeTiming?, at: Long? = null): Long = diary.insertMeal(
+        MealEntryEntity(
+            epochDay = day,
+            mealType = MealType.SUPPLEMENTS.name,
+            foodId = null,
+            name = d.name,
+            supplement = s.name,
+            timing = timing?.name.orEmpty(),
+            grams = d.grams,
+            kcal = d.kcal.round1(),
+            protein = d.protein.round1(),
+            fat = d.fat.round1(),
+            carbs = d.carbs.round1(),
+            createdAt = at ?: System.currentTimeMillis(),
+            waterMl = d.waterMl.round1(),
+        ),
+    )
+
+    /** Меняет вес записи; калории пересчитываются пропорционально сохранённой копии. */
+    suspend fun updateGrams(entryId: Long, grams: Double, portion: String = "") {
+        val e = diary.getMeal(entryId) ?: return
+        if (e.grams <= 0) return
+        val k = grams / e.grams
+        diary.updateMeal(
+            e.copy(
+                grams = grams,
+                kcal = (e.kcal * k).round1(),
+                protein = (e.protein * k).round1(),
+                fat = (e.fat * k).round1(),
+                carbs = (e.carbs * k).round1(),
+                waterMl = (e.waterMl * k).round1(),
+                portion = portion,
+            ),
+        )
+    }
+
+    /**
+     * Сохраняет правку записи: вес, КБЖУ на 100 г и время. Без новых КБЖУ калории
+     * пересчитываются пропорционально весу.
+     */
+    suspend fun updateEntry(entryId: Long, grams: Double, portion: String, values: Per100?, at: Long?) {
+        val e = diary.getMeal(entryId) ?: return
+        if (grams <= 0) return
+        val base = values ?: e.per100 ?: return
+        val p = base.portion(grams)
+        val water = if (e.grams > 0) e.waterMl * grams / e.grams else e.waterMl
+        diary.updateMeal(
+            e.copy(
+                grams = grams,
+                kcal = p.kcal.round1(),
+                protein = p.protein.round1(),
+                fat = p.fat.round1(),
+                carbs = p.carbs.round1(),
+                waterMl = water.round1(),
+                portion = portion,
+                createdAt = at ?: e.createdAt,
+            ),
+        )
+    }
+
+    suspend fun setEntryTime(entryId: Long, at: Long) = diary.setCreatedAt(entryId, at)
+
+    /**
+     * Запоминает КБЖУ продукта, поправленные по этикетке. Встроенный продукт помечается
+     * изменённым, чтобы обновление базы не вернуло старые значения.
+     */
+    suspend fun saveFoodValues(foodId: Long, values: Per100) {
+        val f = foods.get(foodId) ?: return
+        foods.update(
+            f.copy(
+                kcal = values.kcal.round1(),
+                protein = values.protein.round1(),
+                fat = values.fat.round1(),
+                carbs = values.carbs.round1(),
+                isEdited = true,
+            ),
+        )
+    }
+
+    /** Сколько раз записывали каждый продукт за последние [days] дней. */
+    fun foodUse(today: Long, days: Int = 45): Flow<List<com.trenapp.data.db.FoodUse>> = diary.observeFoodUse(today - days)
+
+    suspend fun deleteEntry(entryId: Long) = diary.deleteMeal(entryId)
+
+    /** Меняет время приёма добавки; null — снова определять по времени записи. */
+    suspend fun setTiming(entryId: Long, timing: IntakeTiming?) = diary.setTiming(entryId, timing?.name.orEmpty())
+
+    suspend fun addWater(day: Long, ml: Int) {
+        diary.insertWater(WaterEntryEntity(epochDay = day, ml = ml, createdAt = System.currentTimeMillis()))
+    }
+
+    suspend fun undoWater(day: Long) = diary.undoWater(day)
+
+    companion object {
+        const val SEED_PATH = "data/foods.json"
+        const val CUSTOM_CATEGORY = "Мои продукты"
+        val CATEGORY_ORDER = listOf(
+            CUSTOM_CATEGORY, "Мясо и птица", "Рыба и морепродукты", "Яйца и молочное", "Крупы и гарниры", "Хлеб",
+            "Овощи", "Фрукты и ягоды", "Орехи и семена", "Спортивное питание", "Готовые блюда",
+            "Масла, соусы, сладкое", "Сладости и снеки", "Напитки",
+        )
+        private fun Double.round1(): Double = (this * 10).roundToInt() / 10.0
+    }
+}
