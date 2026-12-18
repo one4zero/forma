@@ -19,26 +19,27 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /** Пищевая ценность порции заданного веса. */
-data class Portion(val kcal: Double, val protein: Double, val fat: Double, val carbs: Double)
+data class Portion(val kcal: Double, val protein: Double, val fat: Double, val carbs: Double, val fiber: Double = 0.0)
 
-fun FoodEntity.portion(grams: Double): Portion {
-    val k = grams / 100.0
-    return Portion(kcal * k, protein * k, fat * k, carbs * k)
-}
+fun FoodEntity.portion(grams: Double): Portion = per100.portion(grams)
 
-/** Калории и БЖУ на 100 г: как на этикетке. */
-data class Per100(val kcal: Double, val protein: Double, val fat: Double, val carbs: Double) {
+/** Калории, БЖУ и клетчатка на 100 г: как на этикетке. */
+data class Per100(val kcal: Double, val protein: Double, val fat: Double, val carbs: Double, val fiber: Double = 0.0) {
     fun portion(grams: Double): Portion {
         val k = grams / 100.0
-        return Portion(kcal * k, protein * k, fat * k, carbs * k)
+        return Portion(kcal * k, protein * k, fat * k, carbs * k, fiber * k)
     }
 }
 
-val FoodEntity.per100: Per100 get() = Per100(kcal, protein, fat, carbs)
+val FoodEntity.per100: Per100 get() = Per100(kcal, protein, fat, carbs, fiber)
 
 /** КБЖУ записи в пересчёте на 100 г. */
 val MealEntryEntity.per100: Per100?
-    get() = if (grams > 0) Per100(kcal * 100 / grams, protein * 100 / grams, fat * 100 / grams, carbs * 100 / grams) else null
+    get() = if (grams > 0) {
+        Per100(kcal * 100 / grams, protein * 100 / grams, fat * 100 / grams, carbs * 100 / grams, fiber * 100 / grams)
+    } else {
+        null
+    }
 
 /**
  * Во сколько съели: время записи, если оно относится к дню записи. Запись, сделанная задним
@@ -92,6 +93,7 @@ class NutritionRepository(
                 protein = o.getDouble("p"),
                 fat = o.getDouble("f"),
                 carbs = o.getDouble("c"),
+                fiber = o.optDouble("fi", 0.0),
                 servingName = o.optString("sn"),
                 servingGrams = o.optDouble("sg", 0.0),
                 waterPer100 = o.optDouble("w", 0.0),
@@ -100,11 +102,14 @@ class NutritionRepository(
             if (existing == null) {
                 foods.insert(entity)
             } else if (existing.isEdited) {
-                // КБЖУ поправлены вручную по этикетке: оставляем как есть.
+                // КБЖУ поправлены вручную по этикетке: оставляем как есть, только дописываем клетчатку, если её не было.
+                if (existing.fiber == 0.0 && entity.fiber > 0) foods.update(existing.copy(fiber = entity.fiber))
             } else {
                 foods.update(entity.copy(id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived))
             }
         }
+        // Клетчатка появилась в 0.5: записи, сделанные раньше, получают её из продукта.
+        diary.backfillFiber()
         store.setFoodSeedVersion(version)
     }
 
@@ -121,6 +126,7 @@ class NutritionRepository(
         servingName: String,
         servingGrams: Double,
         isDrink: Boolean = false,
+        fiber: Double = 0.0,
     ): Long = foods.insert(
         FoodEntity(
             name = name.trim(),
@@ -129,6 +135,7 @@ class NutritionRepository(
             protein = protein,
             fat = fat,
             carbs = carbs,
+            fiber = fiber,
             servingName = servingName.trim(),
             servingGrams = servingGrams,
             isCustom = true,
@@ -163,6 +170,7 @@ class NutritionRepository(
                 protein = p.protein.round1(),
                 fat = p.fat.round1(),
                 carbs = p.carbs.round1(),
+                fiber = p.fiber.round1(),
                 createdAt = at ?: System.currentTimeMillis(),
                 waterMl = (food.waterPer100 * grams / 100.0).round1(),
                 portion = portion,
@@ -209,6 +217,7 @@ class NutritionRepository(
                 protein = (e.protein * k).round1(),
                 fat = (e.fat * k).round1(),
                 carbs = (e.carbs * k).round1(),
+                fiber = (e.fiber * k).round1(),
                 waterMl = (e.waterMl * k).round1(),
                 portion = portion,
             ),
@@ -232,6 +241,7 @@ class NutritionRepository(
                 protein = p.protein.round1(),
                 fat = p.fat.round1(),
                 carbs = p.carbs.round1(),
+                fiber = p.fiber.round1(),
                 waterMl = water.round1(),
                 portion = portion,
                 createdAt = at ?: e.createdAt,
@@ -253,6 +263,7 @@ class NutritionRepository(
                 protein = values.protein.round1(),
                 fat = values.fat.round1(),
                 carbs = values.carbs.round1(),
+                fiber = values.fiber.round1(),
                 isEdited = true,
             ),
         )

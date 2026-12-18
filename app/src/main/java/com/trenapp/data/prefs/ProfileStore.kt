@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.trenapp.data.model.ActivityLevel
 import com.trenapp.data.model.Experience
@@ -60,6 +61,37 @@ class ProfileStore(private val context: Context) {
         val askedNotifications = booleanPreferencesKey("asked_notifications")
         val explainedSignals = booleanPreferencesKey("explained_signals")
         val keptProgram = stringPreferencesKey("kept_program_for")
+        val capsule = booleanPreferencesKey("capsule_on")
+        val signalsMarked = stringSetPreferencesKey("signals_marked")
+        val hrDevice = stringPreferencesKey("hr_device")
+        val hrDeviceName = stringPreferencesKey("hr_device_name")
+    }
+
+    /** Капсула с таймером у камеры, пока приложение свёрнуто. */
+    val capsuleOn: Flow<Boolean> = context.dataStore.data.map { it[Keys.capsule] ?: true }
+
+    suspend fun setCapsule(on: Boolean) {
+        context.dataStore.edit { it[Keys.capsule] = on }
+    }
+
+    /** Настройки, которые приложение проверить не может (автозапуск, экран блокировки): человек отметил их сам. */
+    val signalsMarked: Flow<Set<String>> = context.dataStore.data.map { it[Keys.signalsMarked].orEmpty() }
+
+    suspend fun setSignalMarked(key: String, marked: Boolean) {
+        context.dataStore.edit {
+            val now = it[Keys.signalsMarked].orEmpty()
+            it[Keys.signalsMarked] = if (marked) now + key else now - key
+        }
+    }
+
+    /** Нагрудный датчик пульса: адрес Bluetooth и имя. Пустой адрес — датчик не выбран. */
+    val hrDevice: Flow<Pair<String, String>> = context.dataStore.data.map { it[Keys.hrDevice].orEmpty() to it[Keys.hrDeviceName].orEmpty() }
+
+    suspend fun setHrDevice(address: String, name: String) {
+        context.dataStore.edit {
+            it[Keys.hrDevice] = address
+            it[Keys.hrDeviceName] = name
+        }
     }
 
     /** Звук и вибрация в конце отдыха. */

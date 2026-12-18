@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +91,7 @@ fun CoachHint.toTip(): Tip {
         CoachKind.MEAL -> Icons.Rounded.Restaurant to Palette.Protein
         CoachKind.YESTERDAY -> Icons.Rounded.History to Palette.Fat
         CoachKind.WATER -> Icons.Rounded.WaterDrop to Palette.Water
+        CoachKind.FIBER -> Icons.Rounded.Eco to Palette.Fiber
     }
     return Tip(icon, tint, title, text)
 }

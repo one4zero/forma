@@ -197,7 +197,7 @@ private fun SupplementsCardBody(
 
     SoftCard(
         modifier,
-        padding = if (onOpenCalendar != null) PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp) else PaddingValues(16.dp),
+        padding = if (onOpenCalendar != null) PaddingValues(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp) else PaddingValues(16.dp),
     ) {
         Column(Modifier.padding(end = if (onOpenCalendar != null) 8.dp else 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

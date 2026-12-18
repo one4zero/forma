@@ -208,6 +208,7 @@ class WorkoutLiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var foreground = false
+    private val capsule by lazy { WorkoutCapsule(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -235,10 +236,17 @@ class WorkoutLiveService : Service() {
         val c = (application as TrenApp).container
         val nm = getSystemService(NotificationManager::class.java)
         var last: LiveContent? = null
-        c.workouts.unfinished
+        val workout = c.workouts.unfinished
             .flatMapLatest { s -> if (s == null) flowOf(null) else c.workouts.observe(s.id) }
             .combine(c.restTimer.state) { w, r -> w to r }
             .combine(c.restTimer.stopwatch) { (w, r), sw -> Triple(w, r, sw) }
+        // Капсула у камеры: только пока приложение свёрнуто и капсула включена.
+        scope.launch {
+            combine(workout, AppVisibility.foreground, c.profileStore.capsuleOn, c.heartRate.bpm) { (w, r, sw), fg, on, bpm ->
+                (if (w != null && on && !fg) CapsuleText.state(w, r, sw) else null) to bpm
+            }.collect { (state, bpm) -> capsule.render(state, bpm) }
+        }
+        workout
             .collectLatest { (w, r, sw) ->
                 if (w == null) {
                     stop()
@@ -266,12 +274,14 @@ class WorkoutLiveService : Service() {
     }
 
     private fun stop() {
+        capsule.hide()
         foreground = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        capsule.hide()
         scope.cancel()
         super.onDestroy()
     }

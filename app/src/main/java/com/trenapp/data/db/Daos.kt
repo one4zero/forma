@@ -182,11 +182,21 @@ interface WorkoutDao {
     @Query("UPDATE workout_sets SET restSec = :seconds WHERE id = :setId")
     suspend fun setRest(setId: Long, seconds: Int)
 
+    @Query("UPDATE workout_sets SET hrAvg = :avg, hrMax = :max WHERE id = :setId")
+    suspend fun setHeartRate(setId: Long, avg: Int, max: Int)
+
+    /** Сделанное кардио с [since] без записанного пульса. */
+    @Query(
+        "SELECT ws.* FROM workout_sets ws JOIN exercises e ON e.id = ws.exerciseId " +
+            "WHERE e.trackType = 'CARDIO' AND ws.isDone = 1 AND ws.hrAvg IS NULL AND ws.completedAt >= :since",
+    )
+    suspend fun cardioWithoutPulse(since: Long): List<WorkoutSetEntity>
+
     /** Все отмеченные подходы завершённых тренировок: для выгрузки в таблицу. */
     @Query(
         "SELECT s.id AS sessionId, s.title, s.startedAt, s.finishedAt, s.pausedMs, ws.exerciseId, e.name AS exerciseName, " +
             "ws.exerciseOrder, ws.setIndex, ws.weight, ws.reps, ws.durationSec, ws.distanceM, ws.speedKmh, ws.incline, " +
-            "ws.level, ws.restSec, ws.completedAt, e.equipment FROM workout_sets ws " +
+            "ws.level, ws.restSec, ws.completedAt, ws.hrAvg, ws.hrMax, e.equipment FROM workout_sets ws " +
             "JOIN workout_sessions s ON s.id = ws.sessionId LEFT JOIN exercises e ON e.id = ws.exerciseId " +
             "WHERE ws.isDone = 1 AND s.finishedAt IS NOT NULL ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
     )
@@ -223,6 +233,8 @@ data class ExportRow(
     val level: Double,
     val restSec: Int,
     val completedAt: Long?,
+    val hrAvg: Int?,
+    val hrMax: Int?,
     val equipment: String?,
 )
 
@@ -292,6 +304,7 @@ data class DayTotals(
     val protein: Double = 0.0,
     val fat: Double = 0.0,
     val carbs: Double = 0.0,
+    val fiber: Double = 0.0,
 )
 
 @Dao
@@ -316,14 +329,25 @@ interface DiaryDao {
     @Query("UPDATE meal_entries SET timing = :timing WHERE id = :id")
     suspend fun setTiming(id: Long, timing: String)
 
-    @Query("SELECT COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein), 0) AS protein, COALESCE(SUM(fat), 0) AS fat, COALESCE(SUM(carbs), 0) AS carbs FROM meal_entries WHERE epochDay = :day")
+    @Query(
+        "SELECT COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein), 0) AS protein, COALESCE(SUM(fat), 0) AS fat, " +
+            "COALESCE(SUM(carbs), 0) AS carbs, COALESCE(SUM(fiber), 0) AS fiber FROM meal_entries WHERE epochDay = :day",
+    )
     suspend fun totals(day: Long): DayTotals
 
     @Query(
-        "SELECT COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein), 0) AS protein, " +
-            "COALESCE(SUM(fat), 0) AS fat, COALESCE(SUM(carbs), 0) AS carbs FROM meal_entries WHERE epochDay = :day",
+        "SELECT COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein), 0) AS protein, COALESCE(SUM(fat), 0) AS fat, " +
+            "COALESCE(SUM(carbs), 0) AS carbs, COALESCE(SUM(fiber), 0) AS fiber FROM meal_entries WHERE epochDay = :day",
     )
     fun observeTotals(day: Long): Flow<DayTotals>
+
+    /** Записи без клетчатки получают её из продукта (записи до версии 0.5). Поправленные по этикетке записи считаются по продукту. */
+    @Query(
+        "UPDATE meal_entries SET fiber = ROUND(grams * (SELECT f.fiber FROM foods f WHERE f.id = meal_entries.foodId) / 100.0, 1) " +
+            "WHERE fiber = 0 AND foodId IS NOT NULL AND mealType != 'SUPPLEMENTS' " +
+            "AND (SELECT f.fiber FROM foods f WHERE f.id = meal_entries.foodId) > 0",
+    )
+    suspend fun backfillFiber()
 
     /** Калории и белок по дням периода (дни без записей не попадают). */
     @Query(

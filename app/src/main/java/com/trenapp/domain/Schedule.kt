@@ -96,10 +96,21 @@ object WorkoutEstimate {
         return setMs(we.exercise.trackType, set, we.repsMin) + rest
     }
 
-    fun remainingMs(exercises: List<WorkoutExercise>, activeElapsedMs: Long): Long {
+    /**
+     * @param activeElapsedMs сколько тренировка идёт без пауз
+     * @param sinceLastDoneMs сколько прошло после последнего отмеченного подхода (или с начала, если отметок нет)
+     * @param runningSetId подход на время, у которого сейчас идёт секундомер: время после отметки уходит на него
+     */
+    fun remainingMs(
+        exercises: List<WorkoutExercise>,
+        activeElapsedMs: Long,
+        sinceLastDoneMs: Long = 0L,
+        runningSetId: Long? = null,
+    ): Long {
         var plannedDone = 0L
         var plannedLeft = 0L
         var doneSets = 0
+        var current: Long? = null
         exercises.forEach { we ->
             val started = we.sets.any { it.isDone }
             if (!started && we.sets.isNotEmpty()) plannedLeft += TRANSITION_MS
@@ -108,18 +119,27 @@ object WorkoutEstimate {
                     plannedDone += cycleMs(we, s)
                     doneSets++
                 } else {
-                    plannedLeft += cycleMs(we, s)
+                    val c = cycleMs(we, s)
+                    plannedLeft += c
+                    if (s.id == runningSetId) current = c
+                    if (current == null && runningSetId == null) current = c
                 }
             }
         }
         if (plannedLeft == 0L) return 0L
-        // После трёх подходов видно свой темп: подстраиваем план, но без крайностей.
+        // Темп считаем по моменту последней отметки: пока идёт кардио или отдых, отметок нет,
+        // и время после неё не должно «замедлять» темп, иначе остаток растёт на глазах.
+        val since = sinceLastDoneMs.coerceIn(0L, activeElapsedMs)
+        val atLastDone = activeElapsedMs - since
         val pace = if (doneSets >= 3 && plannedDone > 0) {
-            (activeElapsedMs.toDouble() / plannedDone).coerceIn(0.7, 1.6)
+            (atLastDone.toDouble() / plannedDone).coerceIn(0.7, 1.6)
         } else {
             1.0
         }
-        return (plannedLeft * pace).toLong()
+        val left = (plannedLeft * pace).toLong()
+        // Время после отметки уже идёт на следующий подход: вычитаем его, но не больше, чем этот подход занимает.
+        val spent = since.coerceAtMost(((current ?: 0L) * pace).toLong())
+        return (left - spent).coerceAtLeast(0L)
     }
 }
 
@@ -169,8 +189,14 @@ object CardioFields {
         CardioField.DISTANCE -> set.copy(distanceM = v * 1000.0)
     }
 
-    /** «5,5 км/ч, наклон 10%». Пустые значения пропускаются. */
-    fun describe(set: WorkoutSetEntity, fields: List<CardioField>): String = fields.mapNotNull { f ->
+    /** «пульс 128, макс. 151»; пусто, если пульса нет. */
+    fun pulse(set: WorkoutSetEntity): String =
+        if (set.hrAvg != null && set.hrMax != null) "пульс ${set.hrAvg}, макс. ${set.hrMax}" else ""
+
+    /** «5,5 км/ч, наклон 10%, пульс 128, макс. 151». Пустые значения пропускаются. */
+    fun describe(set: WorkoutSetEntity, fields: List<CardioField>): String = (params(set, fields) + pulse(set)).filter { it.isNotEmpty() }.joinToString(", ")
+
+    private fun params(set: WorkoutSetEntity, fields: List<CardioField>): List<String> = fields.mapNotNull { f ->
         val v = value(set, f)
         if (v <= 0) {
             null
@@ -182,5 +208,5 @@ object CardioFields {
                 CardioField.DISTANCE -> "${formatKg(v)} км"
             }
         }
-    }.joinToString(", ")
+    }
 }

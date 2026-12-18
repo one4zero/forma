@@ -131,6 +131,9 @@ fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) ->
     )
 }
 
+/** «, клетчатка 2,4 г» — только если она есть. */
+fun fiberNote(fiber: Double): String = if (fiber >= 0.05) ", клетчатка ${fmt1(fiber)} г" else ""
+
 /** Черновик КБЖУ на 100 г: строки полей ввода и разбор в числа. */
 @Stable
 class MacroDraft(val initial: Per100) {
@@ -138,6 +141,7 @@ class MacroDraft(val initial: Per100) {
     var protein by mutableStateOf(fmt1(initial.protein))
     var fat by mutableStateOf(fmt1(initial.fat))
     var carbs by mutableStateOf(fmt1(initial.carbs))
+    var fiber by mutableStateOf(if (initial.fiber > 0) fmt1(initial.fiber) else "")
 
     private fun num(s: String) = s.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && it <= 1000 }
 
@@ -148,13 +152,16 @@ class MacroDraft(val initial: Per100) {
             val p = num(protein)?.takeIf { it <= 100 } ?: return null
             val f = num(fat)?.takeIf { it <= 100 } ?: return null
             val c = num(carbs)?.takeIf { it <= 100 } ?: return null
-            return Per100(k, p, f, c)
+            // Клетчатку пишут не на всех этикетках: пустое поле — ноль.
+            val fi = if (fiber.isBlank()) 0.0 else num(fiber)?.takeIf { it <= 100 } ?: return null
+            return Per100(k, p, f, c, fi)
         }
 
     val changed: Boolean
         get() = value?.let {
             abs(it.kcal - initial.kcal) > 0.05 || abs(it.protein - initial.protein) > 0.05 ||
-                abs(it.fat - initial.fat) > 0.05 || abs(it.carbs - initial.carbs) > 0.05
+                abs(it.fat - initial.fat) > 0.05 || abs(it.carbs - initial.carbs) > 0.05 ||
+                abs(it.fiber - initial.fiber) > 0.05
         } ?: false
 }
 
@@ -177,9 +184,17 @@ fun MacroEditor(
             SmallField("Жиры", draft.fat, { draft.fat = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
             SmallField("Углев.", draft.carbs, { draft.carbs = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallField("Клетчатка", draft.fiber, { draft.fiber = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
+        }
         val v = draft.value
         if (v == null) {
-            Text("Заполните все четыре поля числами", style = MaterialTheme.typography.bodySmall, color = Palette.Danger)
+            Text(
+                "Заполните калории, белки, жиры и углеводы числами. Клетчатку можно оставить пустой.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.Danger,
+            )
         } else if (draft.changed) {
             // Только для введённых значений: у овощей клетчатка и так даёт расхождение в базе.
             val byMacros = v.protein * 4 + v.fat * 9 + v.carbs * 4
@@ -270,6 +285,7 @@ fun AmountDialog(
             g == null -> "Введите вес порции в граммах"
             p == null -> "Проверьте калории и БЖУ"
             else -> "${p.kcal.roundToInt()} ккал: белки ${fmt1(p.protein)} г, жиры ${fmt1(p.fat)} г, углеводы ${fmt1(p.carbs)} г" +
+                fiberNote(p.fiber) +
                 (if (food.waterPer100 > 0) ". В воду за день: +${(food.waterPer100 * g / 100).roundToInt()} мл" else "")
         },
         confirm = confirm,
@@ -351,7 +367,8 @@ fun EntryEditDialog(
         text = when {
             g == null -> "Введите вес порции"
             p == null -> "Проверьте калории и БЖУ"
-            else -> "${p.kcal.roundToInt()} ккал: белки ${fmt1(p.protein)} г, жиры ${fmt1(p.fat)} г, углеводы ${fmt1(p.carbs)} г"
+            else -> "${p.kcal.roundToInt()} ккал: белки ${fmt1(p.protein)} г, жиры ${fmt1(p.fat)} г, углеводы ${fmt1(p.carbs)} г" +
+                fiberNote(p.fiber)
         },
         confirm = "Сохранить",
         onConfirm = {

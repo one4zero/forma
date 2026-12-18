@@ -178,6 +178,11 @@ fun WorkoutScreen(
                 return@launch
             }
             timer.onNextSetDone(WorkoutEstimate.setMs(we.exercise.trackType, set, we.repsMin))
+            if (we.exercise.trackType == TrackType.CARDIO) {
+                // Пульс за это кардио: по датчику сразу, из Health Connect — если часы уже выгрузили.
+                val pulse = container.pulse
+                container.appScope.launch { pulse.record(set.copy(isDone = true, completedAt = System.currentTimeMillis())) }
+            }
             val left = current.exercises.flatMap { e -> e.sets.filter { !it.isDone && it.id != set.id }.map { e to it } }
             if (left.isEmpty() || we.exercise.trackType == TrackType.CARDIO) return@launch
             val next = left.firstOrNull { it.first.order == we.order } ?: left.first()
@@ -590,7 +595,10 @@ private fun clock(ms: Long): String {
 @Composable
 private fun StatusPanel(w: ActiveWorkout, wall: Long, modifier: Modifier = Modifier) {
     val active = w.activeMs(wall)
-    val left = WorkoutEstimate.remainingMs(w.exercises, active)
+    val stopwatch by appContainer().restTimer.stopwatch.collectAsStateWithLifecycle()
+    val lastDone = w.exercises.flatMap { it.sets }.mapNotNull { if (it.isDone) it.completedAt else null }.maxOrNull()
+    val since = if (lastDone != null) wall - lastDone else active
+    val left = WorkoutEstimate.remainingMs(w.exercises, active, since, stopwatch?.setId)
     val leftMin = ((left + 59_999) / 60_000).toInt()
     Surface(color = Palette.Card, shape = RoundedCornerShape(20.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -875,6 +883,8 @@ private fun SetRow(
     onStartWatch: (WorkoutSetEntity) -> Unit,
     onStopWatch: (WorkoutSetEntity) -> Unit,
 ) {
+    // Пульс с датчика вживую — только у кардио.
+    val bpm = if (track == TrackType.CARDIO) appContainer().heartRate.bpm.collectAsStateWithLifecycle().value else null
     var weight by remember(set.id) { mutableStateOf(weightText(set.weight)) }
     var weightFocused by remember { mutableStateOf(false) }
     // Вес мог поменяться из соседнего подхода: поле, которое сейчас не редактируют, догоняет базу.
@@ -935,12 +945,15 @@ private fun SetRow(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(clock(elapsed), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                                 Text(
-                                    when {
-                                        watch.paused -> "пауза"
-                                        goal > 0 && elapsed >= goal * 1000L -> "цель выполнена"
-                                        goal > 0 -> "цель ${clock(goal * 1000L)}"
-                                        else -> "идёт"
-                                    },
+                                    listOfNotNull(
+                                        when {
+                                            watch.paused -> "пауза"
+                                            goal > 0 && elapsed >= goal * 1000L -> "цель выполнена"
+                                            goal > 0 -> "цель ${clock(goal * 1000L)}"
+                                            else -> "идёт"
+                                        },
+                                        bpm?.let { "пульс $it" },
+                                    ).joinToString(", "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Palette.TextHint,
                                 )
@@ -1000,6 +1013,14 @@ private fun SetRow(
                     CardioInput(set, f, dim, onChange, Modifier.weight(1f))
                 }
             }
+        }
+        if (set.isDone && set.hrAvg != null && set.hrMax != null) {
+            Text(
+                "Пульс средний ${set.hrAvg}, максимальный ${set.hrMax}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Palette.TextHint,
+                modifier = Modifier.padding(start = 38.dp),
+            )
         }
         if (set.isDone && set.restSec > 0) {
             Text(

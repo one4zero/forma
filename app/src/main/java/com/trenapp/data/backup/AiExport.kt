@@ -111,6 +111,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine("- Вес снаряда и тела в кг, энергия в ккал, белки (Б), жиры (Ж) и углеводы (У) в граммах, вода в мл.")
         out.appendLine("- Подход записан как «вес × повторы». «Отдых» — сколько секунд реально отдыхал после подхода.")
         out.appendLine("- Длительность тренировки — без пауз. Разминочные подходы не записываются.")
+        out.appendLine("- «Пульс 128/151» у кардио — средний и максимальный пульс за подход, уд/мин (с часов или нагрудного датчика).")
         out.appendLine("- Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом.")
         out.appendLine("- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель.")
         out.appendLine()
@@ -125,7 +126,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine("- Тренировок в неделю по плану: ${p.daysPerWeek}. Бытовая активность: ${p.activity.title}")
         out.appendLine(
             "- Норма в день: ${t.kcal} ккал (поддержание ${t.maintenance}, базовый обмен ${t.bmr}), " +
-                "Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, вода ${t.waterMl} мл",
+                "Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, клетчатка ${t.fiber} г, вода ${t.waterMl} мл",
         )
         out.appendLine("- Отдых между подходами по умолчанию: ${p.restTimerSec} с")
         if (body.isEmpty()) out.appendLine("- Взвешиваний за период нет, вес взят из профиля")
@@ -275,6 +276,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         if (s.speedKmh > 0) add("${num(s.speedKmh)} км/ч")
         if (s.incline > 0) add("наклон ${num(s.incline)} %")
         if (s.level > 0) add("уровень ${num(s.level)}")
+        if (s.hrAvg != null && s.hrMax != null) add("пульс ${s.hrAvg}/${s.hrMax}")
     }.joinToString(" ").ifBlank { "без данных" }
 
     private fun nutrition(
@@ -294,17 +296,21 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             return
         }
         val t = NutritionCalculator.targets(p)
-        out.appendLine("Норма: ${t.kcal} ккал, Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, вода ${t.waterMl} мл. Вода в таблице — чистая вода плюс жидкость из напитков.")
+        out.appendLine(
+            "Норма: ${t.kcal} ккал, Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, клетчатка ${t.fiber} г, вода ${t.waterMl} мл. " +
+                "Вода в таблице — чистая вода плюс жидкость из напитков. Клетчатка — по средним значениям базы продуктов.",
+        )
         out.appendLine()
-        out.appendLine("| Дата | Ккал | Б | Ж | У | Вода, мл | Записей |")
-        out.appendLine("|---|---|---|---|---|---|---|")
+        out.appendLine("| Дата | Ккал | Б | Ж | У | Клетч. | Вода, мл | Записей |")
+        out.appendLine("|---|---|---|---|---|---|---|---|")
         days.forEach { d ->
             val list = byDay[d].orEmpty()
             val ml = (waterByDay[d] ?: 0) + list.sumOf { it.waterMl }.roundToInt()
             val dt = LocalDate.ofEpochDay(d)
             out.appendLine(
                 "| ${dt.format(date)} ${dt.format(weekday)} | ${list.sumOf { it.kcal }.roundToInt()} | ${list.sumOf { it.protein }.roundToInt()} | " +
-                    "${list.sumOf { it.fat }.roundToInt()} | ${list.sumOf { it.carbs }.roundToInt()} | $ml | ${list.size} |",
+                    "${list.sumOf { it.fat }.roundToInt()} | ${list.sumOf { it.carbs }.roundToInt()} | ${list.sumOf { it.fiber }.roundToInt()} | " +
+                    "$ml | ${list.size} |",
             )
         }
         out.appendLine()
@@ -318,7 +324,8 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                 val meal = MealType.entries.firstOrNull { it.name == e.mealType }?.title ?: e.mealType
                 val amount = if (e.portion.isNotBlank()) "${e.portion}, ${num(e.grams)} г" else "${num(e.grams)} г"
                 out.appendLine(
-                    "- $at, $meal: ${e.name}, $amount — ${e.kcal.roundToInt()} ккал, Б ${num(e.protein)}, Ж ${num(e.fat)}, У ${num(e.carbs)}",
+                    "- $at, $meal: ${e.name}, $amount — ${e.kcal.roundToInt()} ккал, Б ${num(e.protein)}, Ж ${num(e.fat)}, У ${num(e.carbs)}" +
+                        (if (e.fiber > 0) ", клетч. ${num(e.fiber)}" else ""),
                 )
             }
             waterByDay[d]?.let { out.appendLine("- Вода: $it мл") }

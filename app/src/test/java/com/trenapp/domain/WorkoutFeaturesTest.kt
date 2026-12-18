@@ -106,6 +106,25 @@ class WorkoutFeaturesTest {
     }
 
     @Test
+    fun remainingTimeDoesNotGrowDuringCardio() {
+        val bench = ex("barbell_bench_press")
+        val walk = ex("treadmill_incline_walk", Equipment.CARDIO_MACHINE, track = TrackType.CARDIO)
+        val benchSets = (0 until 4).map {
+            WorkoutSetEntity(id = it.toLong(), sessionId = 1, exerciseId = bench.id, exerciseOrder = 0, setIndex = it, reps = 10, isDone = true)
+        }
+        val walkSet = WorkoutSetEntity(id = 10, sessionId = 1, exerciseId = walk.id, exerciseOrder = 1, setIndex = 0, durationSec = 20 * 60)
+        val list = listOf(WorkoutExercise(bench, 0, benchSets, 8, 12, 90), WorkoutExercise(walk, 1, listOf(walkSet), 20, 30, 0))
+        // Силовая часть заняла 10 минут, потом идёт ходьба: каждую минуту остаток только уменьшается.
+        val strength = 10 * 60_000L
+        val left = (0..25).map { m ->
+            WorkoutEstimate.remainingMs(list, strength + m * 60_000L, sinceLastDoneMs = m * 60_000L, runningSetId = 10)
+        }
+        left.zipWithNext().forEach { (a, b) -> assertTrue("остаток вырос: $a → $b", b <= a) }
+        assertTrue(left.first() > 15 * 60_000L)
+        assertTrue(left[10] < left.first() - 9 * 60_000L)
+    }
+
+    @Test
     fun programFitNoticesProfileChanges() {
         val program = ProgramEntity(
             id = 7, name = "", description = "", goal = Goal.RECOMP.name, level = Experience.INTERMEDIATE.name,

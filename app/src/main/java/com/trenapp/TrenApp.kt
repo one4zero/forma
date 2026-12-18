@@ -15,6 +15,7 @@ import com.trenapp.domain.Signals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /** Простая ручная сборка зависимостей: одна база и одно хранилище настроек на приложение. */
@@ -32,6 +33,12 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val backup = BackupManager(app, database)
     val export = com.trenapp.data.backup.CsvExport(app, database)
     val aiExport = com.trenapp.data.backup.AiExport(app, database, profileStore)
+    val heartRate = com.trenapp.domain.HeartRateMonitor(app, scope)
+    val healthPulse = com.trenapp.domain.HealthPulse(app)
+    val pulse = com.trenapp.domain.PulseRecorder(heartRate, healthPulse, database.workoutDao())
+
+    /** Живёт, пока живёт приложение: для работы, которая не должна обрываться с экраном. */
+    val appScope: CoroutineScope = scope
 
     init {
         restTimer.recorder = { setId, sec -> workouts.recordRest(setId, sec) }
@@ -39,6 +46,14 @@ class AppContainer(app: Application, scope: CoroutineScope) {
             profileStore.signals.collect { (sound, vibration) ->
                 signals.soundOn = sound
                 signals.vibrationOn = vibration
+            }
+        }
+        // Датчик пульса подключён, пока идёт тренировка или открыта его проверка в профиле.
+        scope.launch {
+            kotlinx.coroutines.flow.combine(workouts.unfinished, profileStore.hrDevice, heartRate.testing) { s, d, test ->
+                if ((s != null || test) && d.first.isNotEmpty()) d else null
+            }.distinctUntilChanged().collect { d ->
+                if (d != null) heartRate.connect(d.first, d.second) else heartRate.disconnect()
             }
         }
     }

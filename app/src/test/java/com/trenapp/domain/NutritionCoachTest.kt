@@ -87,4 +87,31 @@ class NutritionCoachTest {
         assertEquals("Воды пока 300 из 2500 мл", h.title)
         assertTrue(h.text.contains("2200 мл"))
     }
+    @Test
+    fun `клетчатка — норма от калорий в разумных пределах`() {
+        assertEquals(25, NutritionCalculator.fiberFor(1500.0))
+        assertEquals(34, NutritionCalculator.fiberFor(2400.0))
+        assertEquals(38, NutritionCalculator.fiberFor(3500.0))
+    }
+
+    @Test
+    fun `клетчатка — подсказка только вечером и только при большой нехватке`() {
+        assertNull(NutritionCoach.fiberHint(30, 5.0, LocalTime.of(12, 0)))
+        assertNull(NutritionCoach.fiberHint(30, 20.0, LocalTime.of(19, 0)))
+        val h = NutritionCoach.fiberHint(30, 8.4, LocalTime.of(19, 0))!!
+        assertEquals("Клетчатки пока 8 из 30 г", h.title)
+        assertEquals(CoachKind.FIBER, h.kind)
+        assertNull(NutritionCoach.fiberHint(30, 5.0, LocalTime.of(23, 0)))
+    }
+
+    @Test
+    fun `мало белка вчера — после завтрака не советуем завтрак`() {
+        val y = MealIntake(2400.0, 90.0)
+        val morning = NutritionCoach.yesterdayHint(t, Goal.MUSCLE_GAIN, y, LocalTime.of(8, 0), breakfastDone = false)!!
+        assertTrue(morning.text.contains("на завтрак"))
+        val afterBreakfast = NutritionCoach.yesterdayHint(t, Goal.MUSCLE_GAIN, y, LocalTime.of(8, 30), breakfastDone = true)!!
+        assertTrue(!afterBreakfast.text.contains("на завтрак"))
+        val evening = NutritionCoach.yesterdayHint(t, Goal.MUSCLE_GAIN, y, LocalTime.of(18, 0), breakfastDone = false)!!
+        assertTrue(evening.text.contains("в каждом приёме пищи"))
+    }
 }

@@ -66,7 +66,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 6
+        const val VERSION = 7
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -154,9 +154,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 0.5: клетчатка в записях дневника и пульс в кардио. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE meal_entries ADD COLUMN fiber REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN hrAvg INTEGER")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN hrMax INTEGER")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 // Без WAL вся база лежит в одном файле: так её целиком забирает резервная копия Android
                 // и ручная копия в файл. Данных мало, скорость не страдает.
                 .setJournalMode(JournalMode.TRUNCATE)

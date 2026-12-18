@@ -29,7 +29,14 @@ import kotlinx.coroutines.launch
 /** Приложение на экране: тогда сигналим звуком в приложении, а не уведомлением. */
 object AppVisibility {
     @Volatile var started = 0
+        set(value) {
+            field = value
+            foreground.value = value > 0
+        }
     val isForeground: Boolean get() = started > 0
+
+    /** То же, но с подпиской: капсула у камеры прячется, когда приложение на экране. */
+    val foreground = kotlinx.coroutines.flow.MutableStateFlow(false)
 }
 
 /**

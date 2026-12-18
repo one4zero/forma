@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.nutrition
 
+import androidx.compose.material3.HorizontalDivider
+import com.trenapp.ui.components.toTip
+import com.trenapp.ui.components.TipsCard
+import com.trenapp.ui.components.TipRow
+import com.trenapp.domain.CoachHint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -119,10 +124,15 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
     }
 }
 
-/** Карточка в «Питании»: одна тарелка на следующий приём пищи и переход ко всем советам. */
+/**
+ * Карточка в «Питании»: сколько оставить на следующий приём пищи, готовая тарелка под это
+ * и остальные подсказки дня одной карточкой.
+ * @param hint подсказка про следующий приём пищи; null — после ужина или день без плана
+ * @param others подсказки про вчера, воду и клетчатку
+ */
 @Composable
-fun MealIdeaCard(onOpenAll: () -> Unit) {
-    val advice = rememberFoodAdvice(null) ?: return
+fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Unit) {
+    val advice = rememberFoodAdvice(null)
     val repo = appContainer().nutrition
     val scope = rememberCoroutineScope()
     var variant by rememberSaveable { mutableIntStateOf(0) }
@@ -134,55 +144,80 @@ fun MealIdeaCard(onOpenAll: () -> Unit) {
             added = null
         }
     }
-    val idea = advice.ideas.getOrNull(variant % advice.ideas.size.coerceAtLeast(1))
-    SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Что съесть ${advice.meal.forWhat()}", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+    val idea = advice?.ideas?.getOrNull(variant % advice.ideas.size.coerceAtLeast(1))
+    if (hint == null && idea == null && others.isEmpty()) return
+    SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = 4.dp, end = 4.dp)) {
                 Text(
-                    if (idea != null) "${idea.kcal.roundToInt()} ккал, белок ${idea.protein.roundToInt()} г" else "По тому, что уже съедено",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
+                    hint?.title ?: advice?.let { "Что съесть ${it.meal.forWhat()}" } ?: "Подсказки на сегодня",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Palette.Ivory,
                 )
+                hint?.let {
+                    Spacer(Modifier.height(2.dp))
+                    Text(it.text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                }
             }
-            if (advice.ideas.size > 1) {
+            if (idea != null && advice.ideas.size > 1) {
                 IconButton(onClick = { variant++ }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Другой вариант", tint = Palette.Ivory)
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Другой вариант тарелки", tint = Palette.Ivory)
                 }
             }
         }
         Column(Modifier.padding(end = 12.dp)) {
-            if (idea == null) {
-                Spacer(Modifier.height(8.dp))
-                advice.notes.take(1).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary) }
-            } else {
-                Spacer(Modifier.height(8.dp))
-                idea.items.forEach { PickRow(it, onClick = { picked = it }) }
-                Spacer(Modifier.height(12.dp))
-                TonalButton(
-                    "Добавить ${advice.meal.into()}",
-                    {
-                        val meal = advice.meal
-                        scope.launch {
-                            idea.items.forEach { repo.addEntry(LocalDate.now().toEpochDay(), meal, it.food, it.grams, portion = it.pieces) }
-                            added = "Добавлено ${meal.into()}: ${idea.items.size} ${productsWord(idea.items.size)}"
-                        }
-                    },
-                    Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.Add,
+            if (idea != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Например: ${idea.kcal.roundToInt()} ккал, белок ${idea.protein.roundToInt()} г",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Palette.TextSecondary,
                 )
+                idea.items.forEach { PickRow(it, onClick = { picked = it }) }
+                val short = advice.mealKcal - idea.kcal.roundToInt()
+                if (short > 150) {
+                    Text(
+                        "Ещё около ${(short / 10) * 10} ккал можно добрать перекусом.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextHint,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TonalButton(
+                        "Добавить ${advice.meal.into()}",
+                        {
+                            val meal = advice.meal
+                            scope.launch {
+                                idea.items.forEach { repo.addEntry(LocalDate.now().toEpochDay(), meal, it.food, it.grams, portion = it.pieces) }
+                                added = "Добавлено ${meal.into()}: ${idea.items.size} ${productsWord(idea.items.size)}"
+                            }
+                        },
+                        icon = Icons.Rounded.Add,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onOpenAll) {
+                        Text("Другие варианты", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                    }
+                }
+                added?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Ivory, modifier = Modifier.padding(top = 4.dp))
+                }
+            } else if (advice != null) {
+                TextButton(onClick = onOpenAll, contentPadding = PaddingValues(0.dp)) {
+                    Text("Что можно съесть", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                }
             }
-            added?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Ivory)
+        }
+        if (others.isNotEmpty()) {
+            Column(Modifier.padding(end = 12.dp)) {
+                HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(vertical = 6.dp))
             }
-            TextButton(onClick = onOpenAll, modifier = Modifier.padding(top = 4.dp)) {
-                Text("Все советы и другие продукты", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
-            }
+            others.forEach { TipRow(it.toTip(), Modifier.padding(end = 12.dp)) }
         }
     }
     picked?.let { pick ->
-        AddPickDialog(pick, advice.meal, scope) { picked = null }
+        advice?.let { AddPickDialog(pick, it.meal, scope) { picked = null } }
     }
 }
 
@@ -191,7 +226,13 @@ fun MealIdeaCard(onOpenAll: () -> Unit) {
 fun FoodAdviceScreen(onBack: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<MealType?>(null) }
     val advice = rememberFoodAdvice(chosen)
-    val repo = appContainer().nutrition
+    val container = appContainer()
+    val repo = container.nutrition
+    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
+    val today = LocalDate.now().toEpochDay()
+    val week by remember(today) { repo.kcalByDay(today - 7, today - 1) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Белок в среднем по дням, когда еду записывали полностью (от 800 ккал), если таких дней хотя бы 3.
+    val avgProtein = week.filter { it.kcal >= 800 }.takeIf { it.size >= 3 }?.map { it.protein }?.average()
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<FoodPick?>(null) }
     var added by remember { mutableStateOf<String?>(null) }
@@ -239,7 +280,7 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
             if (advice.ideas.isNotEmpty()) {
                 item {
                     Text(
-                        "Тарелка ${advice.meal.forWhat()}: около ${advice.mealKcal} ккал",
+                        "Тарелка ${advice.meal.forWhat()}: до ${advice.mealKcal} ккал",
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
                         modifier = Modifier.padding(start = 4.dp, top = 8.dp),
@@ -281,6 +322,23 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
                 Text(
                     "Нажмите на продукт, чтобы поменять порцию и добавить его ${advice.meal.into()}. Это ориентир: " +
                         "любую еду можно заменить похожей по белку и калориям.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextHint,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            }
+            item {
+                profile?.let { p ->
+                    TipsCard(
+                        "Добавки: что работает",
+                        com.trenapp.domain.SupplementAdvice.tips(p, NutritionCalculator.targets(p).protein, avgProtein).map { it.toTip() },
+                    )
+                }
+            }
+            item {
+                Text(
+                    "Калорийность и клетчатка продуктов в базе — средние значения на 100 г. Если есть упаковка, " +
+                        "точнее поправить продукт по её этикетке.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),

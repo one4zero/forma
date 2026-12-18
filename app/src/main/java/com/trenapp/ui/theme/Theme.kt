@@ -42,6 +42,8 @@ object Palette {
     val Fat = Color(0xFFF0B16E)
     val Carbs = Color(0xFFBCA3F2)
     val Water = Color(0xFF7CCFC9)
+    /** Клетчатка: приглушённый шалфей, чтобы не спорить с лаймом действий. */
+    val Fiber = Color(0xFFA3C48E)
     val Danger = Color(0xFFFF8A73)
 }
 

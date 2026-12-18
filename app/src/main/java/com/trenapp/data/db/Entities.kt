@@ -141,6 +141,10 @@ data class WorkoutSetEntity(
     @ColumnInfo(defaultValue = "0") val incline: Double = 0.0,
     /** Кардио: уровень нагрузки (сопротивление) на тренажёре. */
     @ColumnInfo(defaultValue = "0") val level: Double = 0.0,
+    /** Кардио: средний пульс за подход, уд/мин. null — данных нет. */
+    val hrAvg: Int? = null,
+    /** Кардио: максимальный пульс за подход. */
+    val hrMax: Int? = null,
 )
 
 /** Вес тела и замеры, одна запись на день. */
@@ -215,6 +219,8 @@ data class MealEntryEntity(
     val fat: Double,
     val carbs: Double,
     val createdAt: Long,
+    /** Клетчатка, г. Записи до версии 0.5 получают её из продукта при обновлении базы. */
+    @ColumnInfo(defaultValue = "0") val fiber: Double = 0.0,
     /** Вода из этой записи (чай, молоко, протеин на воде): входит в воду за день. */
     @ColumnInfo(defaultValue = "0") val waterMl: Double = 0.0,
     /** Сколько штук или порций, если записывали штуками: «3 шт». Пусто — только граммы. */

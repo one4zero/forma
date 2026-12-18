@@ -122,6 +122,7 @@ fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit) {
             }
         }
         item { SignalsCard() }
+        item { PulseCard() }
         item { AiExportCard() }
         item { BackupCard() }
         item {
@@ -351,7 +352,7 @@ private fun BackupCard() {
         Text("Таблица тренировок", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Все подходы одной таблицей CSV: дата, упражнение, вес, повторы, время, отдых. Открывается в Excel и Google Таблицах.",
+            "Все подходы одной таблицей CSV: дата, упражнение, вес, повторы, время, отдых, пульс на кардио. Открывается в Excel и Google Таблицах.",
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
@@ -415,6 +416,11 @@ private fun SignalsCard() {
         HorizontalDivider(color = Palette.Divider)
         SwitchRow("Вибрация", null, signals.second) { on -> scope.launch { container.profileStore.setVibration(on) } }
         HorizontalDivider(color = Palette.Divider)
+        if (status.overlay) {
+            val capsule by container.profileStore.capsuleOn.collectAsStateWithLifecycle(initialValue = true)
+            SwitchRow("Таймер у камеры", "Капсула с отдыхом, пока FORMA свёрнута", capsule) { on -> scope.launch { container.profileStore.setCapsule(on) } }
+            HorizontalDivider(color = Palette.Divider)
+        }
         Spacer(Modifier.height(4.dp))
         Text("Чтобы сигнал точно пришёл", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.padding(top = 8.dp))
         SignalChecklist(status)

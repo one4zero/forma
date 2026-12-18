@@ -13,6 +13,8 @@ data class NutritionTargets(
     val fat: Int,
     val carbs: Int,
     val waterMl: Int,
+    /** Клетчатка, г: 14 г на каждые 1000 ккал, но не меньше 25 и не больше 38 г. */
+    val fiber: Int = 25,
 )
 
 /**
@@ -58,6 +60,7 @@ object NutritionCalculator {
             fat = fat.roundToInt(),
             carbs = carbs.roundToInt(),
             waterMl = ((p.weightKg * 33) / 50).roundToInt() * 50,
+            fiber = fiberFor(kcal),
         )
     }
 
@@ -84,6 +87,12 @@ object NutritionCalculator {
         Goal.STRENGTH -> 1.8
         Goal.FITNESS -> 1.6
     }
+
+    /**
+     * Клетчатка: 14 г на 1000 ккал (рекомендация Института медицины США), в пределах 25–38 г.
+     * Нижняя граница совпадает с минимумом ВОЗ.
+     */
+    fun fiberFor(kcal: Double): Int = (kcal / 1000 * 14).roundToInt().coerceIn(25, 38)
 
     private const val MIN_CARBS = 50.0
 

@@ -97,7 +97,7 @@ object Progression {
 
         val bodyweight = exercise.trackType == TrackType.BODYWEIGHT_REPS
         val top = last.maxOf { it.weight }
-        val summary = "В прошлый раз: " + describe(last, bodyweight)
+        val summary = ("В прошлый раз: " + describe(last, bodyweight)).removeSuffix(".")
         if (!bodyweight && top == 0.0) {
             // Вес не записали: прибавлять не от чего, иначе подсказка предложит 2,5 кг на штангу.
             return Suggestion(

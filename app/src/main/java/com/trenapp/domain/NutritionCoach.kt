@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 /** Съедено за приём пищи. */
 data class MealIntake(val kcal: Double, val protein: Double)
 
-enum class CoachKind { MEAL, YESTERDAY, WATER }
+enum class CoachKind { MEAL, YESTERDAY, WATER, FIBER }
 
 data class CoachHint(val title: String, val text: String, val kind: CoachKind = CoachKind.MEAL)
 
@@ -71,10 +71,27 @@ object NutritionCoach {
         yesterday: MealIntake?,
         waterMl: Int,
         now: LocalTime,
+        fiber: Double? = null,
     ): List<CoachHint> = buildList {
         nextMeal(targets, meals, now)?.let { add(it) }
-        yesterday?.let { y -> yesterdayHint(targets, goal, y)?.let { add(it) } }
+        val breakfastDone = isDone(MealType.BREAKFAST, meals[MealType.BREAKFAST]?.kcal ?: 0.0, targets.kcal)
+        yesterday?.let { y -> yesterdayHint(targets, goal, y, now, breakfastDone)?.let { add(it) } }
         waterHint(targets.waterMl, waterMl, now)?.let { add(it) }
+        fiber?.let { f -> fiberHint(targets.fiber, f, now)?.let { add(it) } }
+    }
+
+    /**
+     * Клетчатки мало к вечеру: меньше половины нормы после 17:00. Утром и днём не тревожим:
+     * большая часть овощей обычно приходится на обед и ужин.
+     */
+    fun fiberHint(target: Int, fiber: Double, now: LocalTime): CoachHint? {
+        if (now < LocalTime.of(17, 0) || now >= LocalTime.of(22, 30)) return null
+        if (fiber >= target * 0.5) return null
+        return CoachHint(
+            "Клетчатки пока ${fiber.roundToInt()} из $target г",
+            "Добавьте к ужину овощи (капуста, брокколи, морковь), ягоды или гречку. Хватит и 300 г овощей.",
+            kind = CoachKind.FIBER,
+        )
     }
 
     fun nextMeal(targets: NutritionTargets, meals: Map<MealType, MealIntake>, now: LocalTime): CoachHint? {
@@ -131,7 +148,17 @@ object NutritionCoach {
         )
     }
 
-    fun yesterdayHint(targets: NutritionTargets, goal: Goal, y: MealIntake): CoachHint? {
+    /**
+     * @param now сейчас; null — без привязки ко времени (утренний совет)
+     * @param breakfastDone завтрак уже съеден: совет «начните с завтрака» больше не к месту
+     */
+    fun yesterdayHint(
+        targets: NutritionTargets,
+        goal: Goal,
+        y: MealIntake,
+        now: LocalTime? = null,
+        breakfastDone: Boolean = false,
+    ): CoachHint? {
         if (y.kcal <= 0) return null
         val delta = (y.kcal - targets.kcal).roundToInt()
         val lowProtein = y.protein < targets.protein * 0.8
@@ -153,7 +180,11 @@ object NutritionCoach {
             )
             lowProtein -> CoachHint(
                 "Вчера белка ${y.protein.roundToInt()} из ${targets.protein} г",
-                "Сегодня начните с белка на завтрак: яйца, творог или греческий йогурт. Так норму добрать проще.",
+                if (breakfastDone || (now != null && now >= mealEnds.getValue(MealType.BREAKFAST))) {
+                    "Сегодня держите порцию белка в каждом приёме пищи: $PROTEIN_FOODS."
+                } else {
+                    "Сегодня начните с белка на завтрак: яйца, творог или греческий йогурт. Так норму добрать проще."
+                },
                 kind = CoachKind.YESTERDAY,
             )
             else -> null

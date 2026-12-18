@@ -164,10 +164,10 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
         CreateFoodDialog(
             initialName = query.trim().replaceFirstChar { it.uppercase() },
             onDismiss = { creating = false },
-            onCreate = { name, kcal, p, fat, c, drink, piece ->
+            onCreate = { name, kcal, p, fat, c, fiber, drink, piece ->
                 creating = false
                 scope.launch {
-                    val id = repo.createFood(name, kcal, p, fat, c, if (piece != null) "1 шт" else "", piece ?: 0.0, isDrink = drink)
+                    val id = repo.createFood(name, kcal, p, fat, c, if (piece != null) "1 шт" else "", piece ?: 0.0, isDrink = drink, fiber = fiber)
                     picked = repo.food(id)
                 }
             },
@@ -205,7 +205,7 @@ private fun FoodRow(f: FoodEntity, onClick: () -> Unit) {
 private fun CreateFoodDialog(
     initialName: String,
     onDismiss: () -> Unit,
-    onCreate: (String, Double, Double, Double, Double, Boolean, Double?) -> Unit,
+    onCreate: (name: String, kcal: Double, protein: Double, fat: Double, carbs: Double, fiber: Double, drink: Boolean, pieceGrams: Double?) -> Unit,
 ) {
     var piece by remember { mutableStateOf("") }
     var name by remember { mutableStateOf(initialName) }
@@ -213,16 +213,18 @@ private fun CreateFoodDialog(
     var protein by remember { mutableStateOf("") }
     var fat by remember { mutableStateOf("") }
     var carbs by remember { mutableStateOf("") }
+    var fiber by remember { mutableStateOf("") }
     var drink by remember { mutableStateOf(false) }
     fun num(s: String) = s.replace(',', '.').toDoubleOrNull()
     val pieceGrams = num(piece)?.takeIf { it > 0 && it <= 2000 }
+    val fiberValue = if (fiber.isBlank()) 0.0 else num(fiber)?.takeIf { it in 0.0..100.0 }
     val valid = name.isNotBlank() && num(kcal) != null && num(protein) != null && num(fat) != null && num(carbs) != null &&
-        (piece.isBlank() || pieceGrams != null)
+        fiberValue != null && (piece.isBlank() || pieceGrams != null)
     ConfirmDialog(
         title = "Свой продукт",
         text = "Значения на 100 г, как на этикетке.",
         confirm = "Создать",
-        onConfirm = { if (valid) onCreate(name, num(kcal)!!, num(protein)!!, num(fat)!!, num(carbs)!!, drink, pieceGrams) },
+        onConfirm = { if (valid) onCreate(name, num(kcal)!!, num(protein)!!, num(fat)!!, num(carbs)!!, fiberValue!!, drink, pieceGrams) },
         onDismiss = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,6 +235,7 @@ private fun CreateFoodDialog(
                 SmallField("Жиры", fat, { fat = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
                 SmallField("Углев.", carbs, { carbs = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
             }
+            SmallField("Клетчатка, г — если есть на этикетке", fiber, { fiber = it.numeric() }, KeyboardType.Decimal)
             SmallField("Вес 1 штуки, г — если считаете штуками", piece, { piece = it.numeric() }, KeyboardType.Decimal)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),

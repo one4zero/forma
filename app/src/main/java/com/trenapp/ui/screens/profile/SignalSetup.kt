@@ -39,7 +39,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.domain.Signals
 import com.trenapp.domain.WorkoutLive
@@ -57,16 +64,36 @@ data class SignalStatus(
     val restChannel: Boolean,
     /** Канал «идёт тренировка» не выключен. */
     val liveChannel: Boolean,
-    /** Android 16: можно показывать тренировку как Live Update. null — система старее. */
+    /**
+     * Android 16: можно показывать тренировку как Live Update. null — система старее или оболочка
+     * их не поддерживает (vivo показывает в Origin Island только приложения из своего списка).
+     */
     val promoted: Boolean?,
     /** Система не ограничивает приложение в фоне. */
     val battery: Boolean,
+    /** Разрешён показ поверх других приложений: капсула с таймером у камеры. */
+    val overlay: Boolean,
+    /** Что человек отметил сам: «battery», «autostart», «lockscreen». */
+    val marked: Set<String> = emptySet(),
 ) {
+    /** Работа в фоне: по системе или по отметке человека (у vivo и похожих система этого не видит). */
+    val batteryOk: Boolean get() = battery || MARK_BATTERY in marked
+
     /** Без этого сигнал об отдыхе в свёрнутом приложении не придёт или опоздает. */
-    val essentialOk: Boolean get() = notifications && restChannel && battery
+    val essentialOk: Boolean get() = notifications && restChannel && batteryOk
+
+    companion object {
+        const val MARK_BATTERY = "battery"
+        const val MARK_AUTOSTART = "autostart"
+        const val MARK_LOCKSCREEN = "lockscreen"
+    }
 }
 
-fun readSignalStatus(context: Context, sound: Boolean, vibration: Boolean): SignalStatus {
+/** vivo и iQOO: Live Updates в системе есть, но сторонним приложениям всегда закрыты. */
+private val promotionBlocked: Boolean
+    get() = Build.MANUFACTURER.lowercase().let { it.contains("vivo") || it.contains("iqoo") }
+
+fun readSignalStatus(context: Context, sound: Boolean, vibration: Boolean, marked: Set<String> = emptySet()): SignalStatus {
     val nm = context.getSystemService(NotificationManager::class.java)
     val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
     fun channelOn(id: String) = nm?.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
@@ -80,23 +107,34 @@ fun readSignalStatus(context: Context, sound: Boolean, vibration: Boolean): Sign
         notifications = enabled,
         restChannel = channelOn(restId),
         liveChannel = channelOn(WorkoutLive.CHANNEL),
-        promoted = if (enabled) WorkoutLive.canPromote(context) else null,
+        promoted = if (enabled && !promotionBlocked) WorkoutLive.canPromote(context) else null,
         battery = power?.isIgnoringBatteryOptimizations(context.packageName) ?: true,
+        overlay = Settings.canDrawOverlays(context),
+        marked = marked,
     )
 }
 
-/** Текущее состояние, перечитывается при каждом возвращении в приложение: человек мог что-то включить в настройках. */
+/**
+ * Текущее состояние. Пока экран открыт, перечитывается раз в секунду: человек мог что-то включить
+ * в настройках, а некоторые оболочки возвращают в приложение без обычного «возобновления».
+ */
 @Composable
 fun rememberSignalStatus(): SignalStatus {
     val container = appContainer()
     val context = LocalContext.current
     val prefs by container.profileStore.signals.collectAsStateWithLifecycle(initialValue = true to true)
-    var tick by remember { mutableStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        tick++
-        onPauseOrDispose { }
+    val marked by container.profileStore.signalsMarked.collectAsStateWithLifecycle(initialValue = emptySet())
+    var status by remember { mutableStateOf(readSignalStatus(context, prefs.first, prefs.second, marked)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, prefs, marked) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                status = readSignalStatus(context, prefs.first, prefs.second, marked)
+                delay(1000)
+            }
+        }
     }
-    return remember(tick, prefs) { readSignalStatus(context, prefs.first, prefs.second) }
+    return status
 }
 
 /**
@@ -204,6 +242,10 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
         }
     }
 
+    fun mark(key: String, on: Boolean) {
+        scope.launch { container.profileStore.setSignalMarked(key, on) }
+    }
+
     Column {
         CheckRow(
             ok = status.notifications,
@@ -259,38 +301,77 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
         }
         Divider()
         CheckRow(
-            ok = status.battery,
+            ok = status.overlay,
+            optional = true,
+            title = "Таймер у камеры",
+            text = if (status.overlay) {
+                "Пока FORMA свёрнута, отдых виден в капсуле у камеры"
+            } else {
+                "Разрешите показ поверх других приложений: отдых будет виден у камеры, пока FORMA свёрнута"
+            },
+            action = if (status.overlay) null else ("Разрешить" to {
+                if (!context.tryStart(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))) {
+                    context.openAppDetails()
+                }
+            }),
+        )
+        Divider()
+        val batteryMarked = !status.battery && SignalStatus.MARK_BATTERY in status.marked
+        CheckRow(
+            ok = status.batteryOk,
             title = "Работа в фоне",
-            text = if (status.battery) "Без ограничений" else "Система может усыплять FORMA, и сигнал опоздает",
-            action = if (status.battery) null else ("Разрешить" to {
+            text = when {
+                status.battery -> "Без ограничений"
+                batteryMarked -> "Отмечено вами"
+                else -> "Система может усыплять FORMA, и сигнал опоздает"
+            },
+            action = if (status.battery) null else ((if (batteryMarked) "Открыть" else "Разрешить") to {
                 @android.annotation.SuppressLint("BatteryLife")
-                val asked = context.tryStart(
+                val asked = !batteryMarked && context.tryStart(
                     Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")),
                 )
                 if (!asked && !context.tryStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) context.openAppDetails()
             }),
+            quiet = when {
+                status.battery -> null
+                batteryMarked -> "Снять отметку" to { mark(SignalStatus.MARK_BATTERY, false) }
+                // Оболочка может хранить своё «без ограничений», которого система не видит.
+                else -> "Уже разрешил" to { mark(SignalStatus.MARK_BATTERY, true) }
+            },
         )
         if (showInfoRows) {
             oemHelp()?.let { oem ->
                 Divider()
-                CheckRow(
-                    ok = null,
+                ManualRow(
+                    done = SignalStatus.MARK_AUTOSTART in status.marked,
                     title = "Автозапуск на ${oem.brand}",
                     text = oem.hint,
-                    action = "Открыть" to {
-                        if (oem.screens.none { context.tryStart(Intent().setComponent(it)) }) context.openAppDetails()
-                    },
+                    onOpen = { if (oem.screens.none { context.tryStart(Intent().setComponent(it)) }) context.openAppDetails() },
+                    onMark = { mark(SignalStatus.MARK_AUTOSTART, it) },
                 )
             }
             Divider()
-            CheckRow(
-                ok = null,
+            ManualRow(
+                done = SignalStatus.MARK_LOCKSCREEN in status.marked,
                 title = "Экран блокировки",
                 text = "Если тренировки не видно на заблокированном экране, включите для FORMA показ уведомлений на экране блокировки.",
-                action = "Открыть" to { context.openNotificationSettings() },
+                onOpen = { context.openNotificationSettings() },
+                onMark = { mark(SignalStatus.MARK_LOCKSCREEN, it) },
             )
         }
     }
+}
+
+/** Настройка, которую приложение проверить не может: человек отмечает её сам. */
+@Composable
+private fun ManualRow(done: Boolean, title: String, text: String, onOpen: () -> Unit, onMark: (Boolean) -> Unit) {
+    CheckRow(
+        ok = if (done) true else null,
+        title = title,
+        text = if (done) "Отмечено вами" else text,
+        action = "Открыть" to onOpen,
+        quiet = if (done) "Снять отметку" to { onMark(false) } else "Сделано" to { onMark(true) },
+    )
 }
 
 @Composable
@@ -298,20 +379,42 @@ private fun Divider() = HorizontalDivider(color = Palette.Divider)
 
 /**
  * @param ok true — в порядке, false — мешает, null — проверить нельзя, только подсказка
+ * @param optional не обязательно: не выделяется как проблема
+ * @param quiet тихая ссылка под текстом: «Сделано», «Уже разрешил»
  */
 @Composable
-private fun CheckRow(ok: Boolean?, title: String, text: String, action: Pair<String, () -> Unit>?) {
+private fun CheckRow(
+    ok: Boolean?,
+    title: String,
+    text: String,
+    action: Pair<String, () -> Unit>?,
+    optional: Boolean = false,
+    quiet: Pair<String, () -> Unit>? = null,
+) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        val (icon: ImageVector, tint) = when (ok) {
-            true -> Icons.Rounded.CheckCircle to Palette.TextSecondary
-            false -> Icons.Rounded.ErrorOutline to Palette.Fat
-            null -> Icons.Rounded.Info to Palette.TextHint
+        val warn = ok == false && !optional
+        val (icon: ImageVector, tint) = when {
+            ok == true -> Icons.Rounded.CheckCircle to Palette.TextSecondary
+            warn -> Icons.Rounded.ErrorOutline to Palette.Fat
+            else -> Icons.Rounded.Info to Palette.TextHint
         }
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
-            Text(text, style = MaterialTheme.typography.bodySmall, color = if (ok == false) Palette.Fat else Palette.TextSecondary)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = if (warn) Palette.Fat else Palette.TextSecondary)
+            if (quiet != null) {
+                Text(
+                    quiet.first,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Palette.TextHint,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = quiet.second)
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                )
+            }
         }
         if (action != null) {
             Spacer(Modifier.width(8.dp))
