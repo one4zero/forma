@@ -185,6 +185,9 @@ interface WorkoutDao {
     @Update
     suspend fun updateSet(set: WorkoutSetEntity)
 
+    @Query("UPDATE workout_sets SET isDone = :done, completedAt = :at WHERE id = :setId")
+    suspend fun setDone(setId: Long, done: Boolean, at: Long?)
+
     @Query("DELETE FROM workout_sets WHERE id = :id")
     suspend fun deleteSet(id: Long)
 

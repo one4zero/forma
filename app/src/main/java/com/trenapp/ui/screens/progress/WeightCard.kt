@@ -2,7 +2,7 @@ package com.trenapp.ui.screens.progress
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -290,7 +290,8 @@ private fun WeightChart(points: List<WeighIn>) {
             }
             .pointerInput(points) {
                 val left = 34.dp.toPx()
-                detectDragGestures(onDragEnd = {}) { change, _ ->
+                // Только вбок: вертикальное движение прокручивает страницу.
+                detectHorizontalDragGestures { change, _ ->
                     val day = d0 + ((change.position.x - left) / (size.width - left) * span).roundToInt()
                     touched = points.indices.minBy { abs(points[it].epochDay - day) }
                 }

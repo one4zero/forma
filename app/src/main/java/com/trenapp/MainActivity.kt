@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (container.workouts.unfinished.first() != null) WorkoutLive.start(this@MainActivity)
         }
+        container.heartRate.retry()
         // Часы выгружают пульс в Health Connect с задержкой: подтягиваем его к прошлым кардио.
         container.appScope.launch { container.pulse.fillMissing() }
     }

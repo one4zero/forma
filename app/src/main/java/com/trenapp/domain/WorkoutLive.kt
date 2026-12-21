@@ -125,7 +125,8 @@ object WorkoutLive {
     const val CHANNEL = "workout_live"
     const val CHANNEL_QUIET = "workout_quiet"
     const val ID = 40
-    const val ID_QUIET = 41
+    // Свой номер: 41 и 42 заняты сигналами отдыха ([Signals.REST_ID], [Signals.TARGET_ID]), иначе они затирают друг друга.
+    const val ID_QUIET = 43
     const val ACTION_ADD = "com.trenapp.live.ADD15"
     const val ACTION_SKIP = "com.trenapp.live.SKIP"
     const val EXTRA_OPEN_WORKOUT = "open_workout"

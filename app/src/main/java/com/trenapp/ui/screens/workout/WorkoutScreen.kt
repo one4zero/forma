@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.border
@@ -146,7 +147,10 @@ fun WorkoutScreen(
     KeepScreenOn()
     val context = LocalContext.current
     // Живое уведомление тренировки: таймер отдыха на экране блокировки и в строке состояния.
-    LaunchedEffect(sessionId) { WorkoutLive.start(context) }
+    LaunchedEffect(sessionId) {
+        // Тренировку уже завершили или удалили: здесь делать нечего.
+        if (repo.isRunning(sessionId)) WorkoutLive.start(context) else onFinished(null)
+    }
     val signalStatus = com.trenapp.ui.screens.profile.rememberSignalStatus()
     var signalSetup by remember { mutableStateOf(false) }
     var signalRowHidden by rememberSaveable { mutableStateOf(false) }
@@ -321,11 +325,17 @@ fun WorkoutScreen(
         val keyboardOpen = WindowInsets.isImeVisible
         val resting = r != null && !w.isPaused
         var restOpen by rememberSaveable(r?.setId) { mutableStateOf(false) }
+        var restBarPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        // Снизу запас под кнопку или раскрытую панель отдыха, чтобы конец списка можно было прокрутить выше неё.
+        val listBottom = when {
+            !resting -> 20.dp
+            restOpen -> with(androidx.compose.ui.platform.LocalDensity.current) { restBarPx.toDp() } + 24.dp
+            else -> 96.dp
+        }
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                // Снизу запас под плавающую кнопку, чтобы последний подход можно было прокрутить выше неё.
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (resting) 96.dp else 20.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = listBottom),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!signalStatus.essentialOk && !signalRowHidden) {
@@ -493,7 +503,10 @@ fun WorkoutScreen(
                         onSkip = { timer.skip() },
                         onFinishExercise = { scope.launch { repo.finishExercise(sessionId, r.exerciseOrder) } },
                         onCollapse = { restOpen = false },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .onSizeChanged { restBarPx = it.height },
                     )
                 } else if (!keyboardOpen) {
                     RestFab(
@@ -538,7 +551,7 @@ fun WorkoutScreen(
         }
         FinishDialog.EMPTY -> ConfirmDialog(
             title = "Ни один подход не отмечен",
-            text = "Отмечайте сделанные подходы галочкой справа. Если выйти сейчас, тренировка не сохранится.",
+            text = "Отмечайте сделанные подходы кружком справа. Если выйти сейчас, тренировка не сохранится.",
             confirm = "Выйти без сохранения",
             destructive = true,
             onConfirm = {

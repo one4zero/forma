@@ -92,4 +92,11 @@ class LiveTextTest {
         assertEquals("Тяга штанги, цель 60 с", c.text)
         assertEquals(wall - 25_000, c.chronoAt)
     }
+
+    @Test
+    fun `every notification has its own id`() {
+        // Одинаковый номер затирает: так тихое уведомление тренировки съедало сигнал «Отдых закончился».
+        val ids = listOf(WorkoutLive.ID, WorkoutLive.ID_QUIET, Signals.REST_ID, Signals.TARGET_ID)
+        assertEquals(ids.size, ids.toSet().size)
+    }
 }

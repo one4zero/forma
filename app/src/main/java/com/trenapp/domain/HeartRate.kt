@@ -158,6 +158,12 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
         }
     }
 
+    /** Bluetooth или разрешение включили уже после начала тренировки: пробуем подключиться снова. */
+    fun retry() {
+        val address = target ?: return
+        if (gatt == null) connect(address, name)
+    }
+
     fun disconnect() {
         target = null
         staleJob?.cancel()

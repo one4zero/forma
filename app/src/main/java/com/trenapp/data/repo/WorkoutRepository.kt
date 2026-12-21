@@ -21,6 +21,8 @@ import com.trenapp.domain.ProgramGenerator
 import com.trenapp.domain.StartingWeights
 import com.trenapp.domain.Suggestion
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -152,8 +154,14 @@ class WorkoutRepository(
         else -> null
     }
 
+    /** Начинать тренировку можно по одной: два быстрых нажатия не создадут две. */
+    private val starting = Mutex()
+
+    /** Тренировка ещё идёт: не завершена и не удалена. */
+    suspend fun isRunning(sessionId: Long): Boolean = dao.getSession(sessionId)?.let { it.finishedAt == null } ?: false
+
     /** Начинает тренировку по дню программы. Если какая-то тренировка уже идёт, возвращает её. */
-    suspend fun startFromDay(day: ProgramDayView): Long {
+    suspend fun startFromDay(day: ProgramDayView): Long = starting.withLock {
         dao.getUnfinished()?.let { return it.id }
         val program = programDao.getActive()
         val reentry = program != null && reentryDaysLeft(program) > 0
@@ -180,13 +188,13 @@ class WorkoutRepository(
             buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null)
         }
         dao.insertSets(rows)
-        return sessionId
+        sessionId
     }
 
     /** Тренировка без программы: упражнения добавляются по ходу. */
-    suspend fun startEmpty(): Long {
+    suspend fun startEmpty(): Long = starting.withLock {
         dao.getUnfinished()?.let { return it.id }
-        return dao.insertSession(
+        dao.insertSession(
             WorkoutSessionEntity(title = "Свободная тренировка", startedAt = System.currentTimeMillis(), fasting = fastingNow()),
         )
     }
@@ -288,9 +296,10 @@ class WorkoutRepository(
 
     suspend fun updateSet(set: WorkoutSetEntity) = dao.updateSet(set)
 
+    /** Меняет только отметку: вес или повторы, набранные за миг до неё, не затираются. */
     suspend fun toggleDone(set: WorkoutSetEntity): Boolean {
         val done = !set.isDone
-        dao.updateSet(set.copy(isDone = done, completedAt = if (done) System.currentTimeMillis() else null))
+        dao.setDone(set.id, done, if (done) System.currentTimeMillis() else null)
         return done
     }
 
@@ -355,6 +364,8 @@ class WorkoutRepository(
      */
     suspend fun finish(sessionId: Long): Long? {
         val session = dao.getSession(sessionId) ?: return null
+        // Уже завершена (второе нажатие): время конца и следующий день программы не сдвигаем.
+        if (session.finishedAt != null) return sessionId
         dao.deleteUndoneSets(sessionId)
         if (dao.getSets(sessionId).isEmpty()) {
             plateauDao.releaseSession(sessionId)

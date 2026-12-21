@@ -28,7 +28,7 @@ class CsvExport(private val app: Application, private val db: AppDatabase) {
                 "Вес, кг", "Повторы", "Время, сек", "Скорость, км/ч", "Наклон, %", "Уровень", "Дистанция, км",
                 "Отдых после, сек", "Объём, кг", "Пульс средний", "Пульс макс.", "Как прошло", "Разгрузка", "Пост",
             )
-            val out = StringBuilder("﻿")
+            val out = StringBuilder("\uFEFF")
             out.append(header.joinToString(";")).append("\r\n")
             val setNumbers = HashMap<Pair<Long, Int>, Int>()
             rows.forEach { r ->

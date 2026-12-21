@@ -164,6 +164,8 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
         _state.value?.let { s ->
             val left = s.frozenLeftMs ?: return@let
             val shift = (t + left) - s.endsAt
+            // Отдых вышел ещё до паузы: о нём уже сигналили.
+            if (left <= 0) alerted = t + left
             schedule(s.copy(endsAt = t + left, startedAt = s.startedAt + shift, frozenLeftMs = null))
         }
         _stopwatch.value?.let { w ->

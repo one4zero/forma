@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -127,11 +128,15 @@ private fun MainScaffold() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showBar = tabs.any { it.route == route }
+    val container = appContainer()
     val openWorkout by com.trenapp.MainActivity.openWorkout.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openWorkout) {
         val id = openWorkout ?: return@LaunchedEffect
+        // Приложение могли открыть из недавних со старым уведомлением: та тренировка уже закончена.
+        val running = container.workouts.isRunning(id)
+        // Сброс — после запроса: он меняет ключ эффекта и отменил бы ожидание.
         com.trenapp.MainActivity.openWorkout.value = null
-        if (nav.currentDestination?.route != Routes.WORKOUT) nav.navigate(Routes.workout(id)) { launchSingleTop = true }
+        if (running) nav.openWorkout(id)
     }
 
     Scaffold(
@@ -152,56 +157,56 @@ private fun MainScaffold() {
                 HomeScreen(
                     onOpenTraining = { nav.navigateTab(Routes.TRAINING) },
                     onOpenNutrition = { nav.navigateTab(Routes.NUTRITION) },
-                    onOpenWorkout = { nav.navigate(Routes.workout(it)) },
-                    onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
-                    onOpenDay = { nav.navigate(Routes.day(it)) },
-                    onOpenResult = { nav.navigate(Routes.result(it, fresh = false)) },
-                    onOpenFasting = { nav.navigate(Routes.FASTING) },
+                    onOpenWorkout = { nav.openWorkout(it) },
+                    onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                    onOpenDay = { nav.open(Routes.day(it)) },
+                    onOpenResult = { nav.open(Routes.result(it, fresh = false)) },
+                    onOpenFasting = { nav.open(Routes.FASTING) },
                 )
             }
             composable(Routes.TRAINING) {
                 TrainingScreen(
-                    onOpenExercise = { nav.navigate(Routes.exercise(it)) },
-                    onOpenDay = { nav.navigate(Routes.day(it)) },
-                    onOpenWorkout = { nav.navigate(Routes.workout(it)) },
-                    onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
-                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
+                    onOpenExercise = { nav.open(Routes.exercise(it)) },
+                    onOpenDay = { nav.open(Routes.day(it)) },
+                    onOpenWorkout = { nav.openWorkout(it) },
+                    onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                    onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
                 )
             }
             composable(Routes.EXERCISE_PROGRESS, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 com.trenapp.ui.screens.exercises.ExerciseProgressScreen(
                     exerciseId = entry.arguments?.getString("id").orEmpty(),
-                    onBack = { nav.popBackStack() },
-                    onOpenTechnique = { nav.navigate(Routes.exercise(it)) },
+                    onBack = { nav.back() },
+                    onOpenTechnique = { nav.open(Routes.exercise(it)) },
                 )
             }
             composable(Routes.FASTING) {
-                com.trenapp.ui.screens.fasting.FastingSettingsScreen(onBack = { nav.popBackStack() })
+                com.trenapp.ui.screens.fasting.FastingSettingsScreen(onBack = { nav.back() })
             }
             composable(Routes.OVERVIEW) {
                 ProgramOverviewScreen(
-                    onBack = { nav.popBackStack() },
-                    onOpenExercise = { nav.navigate(Routes.exercise(it)) },
-                    onReplace = { id, part -> nav.navigate(Routes.pick(PickMode.REPLACE, id, part)) },
-                    onAdd = { dayId -> nav.navigate(Routes.pick(PickMode.ADD_DAY, dayId)) },
+                    onBack = { nav.back() },
+                    onOpenExercise = { nav.open(Routes.exercise(it)) },
+                    onReplace = { id, part -> nav.open(Routes.pick(PickMode.REPLACE, id, part)) },
+                    onAdd = { dayId -> nav.open(Routes.pick(PickMode.ADD_DAY, dayId)) },
                 )
             }
             composable(Routes.NUTRITION) {
                 NutritionScreen(
-                    onAddFood = { meal, day -> nav.navigate(Routes.food(meal.name, day)) },
-                    onOpenWaterCalendar = { nav.navigate(Routes.calendar(CalendarMode.WATER.name)) },
-                    onOpenFoodCalendar = { nav.navigate(Routes.calendar(CalendarMode.FOOD.name)) },
-                    onOpenSupplementCalendar = { nav.navigate(Routes.calendar(CalendarMode.SUPPLEMENTS.name)) },
-                    onOpenAdvice = { nav.navigate(Routes.ADVICE) },
-                    onOpenFasting = { nav.navigate(Routes.FASTING) },
+                    onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
+                    onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER.name)) },
+                    onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD.name)) },
+                    onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS.name)) },
+                    onOpenAdvice = { nav.open(Routes.ADVICE) },
+                    onOpenFasting = { nav.open(Routes.FASTING) },
                 )
             }
             composable(Routes.CALENDAR, arguments = listOf(navArgument("mode") { type = NavType.StringType })) { entry ->
                 val mode = CalendarMode.entries.firstOrNull { it.name == entry.arguments?.getString("mode") } ?: CalendarMode.TRAINING
                 CalendarScreen(
                     mode = mode,
-                    onBack = { nav.popBackStack() },
-                    onOpenSession = { nav.navigate(Routes.result(it, fresh = false)) },
+                    onBack = { nav.back() },
+                    onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
                 )
             }
             composable(
@@ -215,28 +220,28 @@ private fun MainScaffold() {
                 FoodSearchScreen(
                     meal = meal,
                     day = entry.arguments?.getLong("day") ?: 0L,
-                    onBack = { nav.popBackStack() },
-                    onAdded = { nav.popBackStack() },
+                    onBack = { nav.back() },
+                    onAdded = { nav.popBackStack(Routes.FOOD, inclusive = true) },
                 )
             }
             composable(Routes.ADVICE) {
-                com.trenapp.ui.screens.nutrition.FoodAdviceScreen(onBack = { nav.popBackStack() })
+                com.trenapp.ui.screens.nutrition.FoodAdviceScreen(onBack = { nav.back() })
             }
             composable(Routes.PROGRESS) {
                 ProgressScreen(
-                    onOpenSession = { nav.navigate(Routes.result(it, fresh = false)) },
-                    onOpenExercise = { nav.navigate(Routes.exerciseProgress(it)) },
+                    onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
+                    onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
                 )
             }
             composable(Routes.DAY, arguments = listOf(navArgument("dayId") { type = NavType.LongType })) { entry ->
                 val dayId = entry.arguments?.getLong("dayId") ?: 0L
                 ProgramDayScreen(
                     dayId = dayId,
-                    onBack = { nav.popBackStack() },
-                    onOpenExercise = { nav.navigate(Routes.exercise(it)) },
-                    onReplace = { peId, part -> nav.navigate(Routes.pick(PickMode.REPLACE, peId, part)) },
-                    onAdd = { nav.navigate(Routes.pick(PickMode.ADD_DAY, it)) },
-                    onOpenWorkout = { nav.navigate(Routes.workout(it)) },
+                    onBack = { nav.back() },
+                    onOpenExercise = { nav.open(Routes.exercise(it)) },
+                    onReplace = { peId, part -> nav.open(Routes.pick(PickMode.REPLACE, peId, part)) },
+                    onAdd = { nav.open(Routes.pick(PickMode.ADD_DAY, it)) },
+                    onOpenWorkout = { nav.openWorkout(it) },
                 )
             }
             composable(
@@ -252,19 +257,23 @@ private fun MainScaffold() {
                 val container = appContainer()
                 val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
                 val scope = rememberCoroutineScope()
+                var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 ExercisePickerScreen(
                     title = if (mode == PickMode.REPLACE) "Заменить на" else "Добавить упражнение",
                     initialPart = entry.arguments?.getString("part"),
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onPick = { exerciseId ->
                         val p = profile ?: return@ExercisePickerScreen
+                        // Второе быстрое нажатие не добавляет упражнение ещё раз.
+                        if (picked) return@ExercisePickerScreen
+                        picked = true
                         scope.launch {
                             when (mode) {
                                 PickMode.REPLACE -> container.programs.replaceExercise(target, exerciseId, p)
                                 PickMode.ADD_DAY -> container.programs.addExercise(target, exerciseId, p)
                                 PickMode.ADD_WORKOUT -> container.workouts.addExercise(target, exerciseId, p)
                             }
-                            nav.popBackStack()
+                            nav.popBackStack(Routes.PICK, inclusive = true)
                         }
                     },
                 )
@@ -273,18 +282,19 @@ private fun MainScaffold() {
                 val sessionId = entry.arguments?.getLong("sessionId") ?: 0L
                 WorkoutScreen(
                     sessionId = sessionId,
-                    onBack = { nav.popBackStack() },
-                    onOpenExercise = { nav.navigate(Routes.exercise(it)) },
-                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
-                    onAddExercise = { nav.navigate(Routes.pick(PickMode.ADD_WORKOUT, it)) },
-                    onAddFood = { meal, day -> nav.navigate(Routes.food(meal.name, day)) },
+                    onBack = { nav.back() },
+                    onOpenExercise = { nav.open(Routes.exercise(it)) },
+                    onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
+                    onAddExercise = { nav.open(Routes.pick(PickMode.ADD_WORKOUT, it)) },
+                    onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
                     onFinished = { id ->
                         if (id != null) {
                             nav.navigate(Routes.result(id, fresh = true)) {
                                 popUpTo(Routes.WORKOUT) { inclusive = true }
+                                launchSingleTop = true
                             }
                         } else {
-                            nav.popBackStack()
+                            nav.popBackStack(Routes.WORKOUT, inclusive = true)
                         }
                     },
                 )
@@ -297,33 +307,33 @@ private fun MainScaffold() {
                 ),
             ) { entry ->
                 WorkoutResultScreen(
-                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
+                    onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
                     sessionId = entry.arguments?.getLong("sessionId") ?: 0L,
                     justFinished = entry.arguments?.getBoolean("fresh") ?: false,
-                    onDone = { nav.popBackStack() },
-                    onAddFood = { meal, day -> nav.navigate(Routes.food(meal.name, day)) },
+                    onDone = { nav.back() },
+                    onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
                 )
             }
             composable(Routes.PROFILE) {
                 ProfileScreen(
-                    onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
-                    onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
-                    onOpenFasting = { nav.navigate(Routes.FASTING) },
-                    onOpenSettings = { nav.navigate(Routes.SETTINGS) },
-                    onOpenAbout = { nav.navigate(Routes.ABOUT) },
+                    onEditProfile = { nav.open(Routes.EDIT_PROFILE) },
+                    onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                    onOpenFasting = { nav.open(Routes.FASTING) },
+                    onOpenSettings = { nav.open(Routes.SETTINGS) },
+                    onOpenAbout = { nav.open(Routes.ABOUT) },
                 )
             }
             composable(Routes.SETTINGS) {
-                com.trenapp.ui.screens.profile.SettingsScreen(onBack = { nav.popBackStack() })
+                com.trenapp.ui.screens.profile.SettingsScreen(onBack = { nav.back() })
             }
             composable(Routes.ABOUT) {
-                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.popBackStack() })
+                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.back() })
             }
             composable(Routes.EDIT_PROFILE) {
                 val container = appContainer()
                 val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
                 profile?.let {
-                    OnboardingScreen(initial = it, startStep = 1, onDone = { nav.popBackStack() })
+                    OnboardingScreen(initial = it, startStep = 1, onDone = { nav.popBackStack(Routes.EDIT_PROFILE, inclusive = true) })
                 }
             }
             composable(
@@ -332,12 +342,32 @@ private fun MainScaffold() {
             ) { backStack ->
                 ExerciseDetailScreen(
                     exerciseId = backStack.arguments?.getString("id").orEmpty(),
-                    onBack = { nav.popBackStack() },
-                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
+                    onBack = { nav.back() },
+                    onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
                 )
             }
         }
     }
+}
+
+/** Экран на месте, а не в середине перехода: второе быстрое нажатие приходит, когда экран уже уходит. */
+private fun NavHostController.settled(): Boolean =
+    currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true
+
+/** Открыть экран; двойное нажатие открывает его один раз. */
+private fun NavHostController.open(route: String) {
+    if (settled()) navigate(route)
+}
+
+/** Назад по стрелке; двойное нажатие не закрывает заодно и предыдущий экран. */
+private fun NavHostController.back() {
+    if (settled() && previousBackStackEntry != null) popBackStack()
+}
+
+/** Экран идущей тренировки всегда один: если он уже открыт под другими экранами, возвращаемся к нему. */
+private fun NavHostController.openWorkout(id: Long) {
+    if (currentDestination?.route == Routes.WORKOUT) return
+    if (!popBackStack(Routes.WORKOUT, inclusive = false)) navigate(Routes.workout(id)) { launchSingleTop = true }
 }
 
 private fun NavHostController.navigateTab(route: String) {

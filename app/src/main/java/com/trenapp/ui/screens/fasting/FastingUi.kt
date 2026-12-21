@@ -117,6 +117,11 @@ fun rememberNow(periodMs: Long = 30_000): LocalDateTime {
             delay(periodMs)
         }
     }
+    // Телефон лежал с погашенным экраном: таймер выше стоял, поэтому при возвращении время обновляем сразу.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        now = LocalDateTime.now()
+        onPauseOrDispose {}
+    }
     return now
 }
 

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -117,8 +118,15 @@ fun NutritionScreen(
     val repo = container.nutrition
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val t = NutritionCalculator.targets(profile)
-    var day by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
-    val today = LocalDate.now().toEpochDay()
+    val clock = com.trenapp.ui.screens.fasting.rememberNow()
+    val today = clock.toLocalDate().toEpochDay()
+    var day by rememberSaveable { mutableLongStateOf(today) }
+    // Наступил новый день, а открыт был «сегодня»: переходим на новый, иначе завтрак запишется во вчера.
+    var knownToday by rememberSaveable { mutableLongStateOf(today) }
+    if (knownToday != today) {
+        if (day == knownToday) day = today
+        knownToday = today
+    }
     val meals by remember(day) { repo.meals(day) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val totals by remember(day) { repo.totals(day) }.collectAsStateWithLifecycle(initialValue = DayTotals())
     val water by remember(day) { repo.water(day) }.collectAsStateWithLifecycle(initialValue = 0)
@@ -130,7 +138,6 @@ fun NutritionScreen(
     val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
     val fastDay = fast.isFastDay(day)
     val plan = rememberMealPlan(day)
-    val clock = com.trenapp.ui.screens.fasting.rememberNow()
     var unfast by remember { mutableStateOf(false) }
     var waterSheet by remember { mutableStateOf(false) }
     var supplementsSheet by remember { mutableStateOf(false) }
