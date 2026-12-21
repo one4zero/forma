@@ -20,6 +20,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -41,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import com.trenapp.ui.components.TonalButton
+import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.ValueLabel
 import com.trenapp.ui.screens.onboarding.OnboardingViewModel
 import com.trenapp.ui.screens.onboarding.daysWord
@@ -66,53 +71,46 @@ fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit) {
         item { ScreenHeader("Профиль", Modifier.padding(start = 4.dp)) }
         item { com.trenapp.ui.screens.training.ProgramOutdatedCard(onRebuilt = onOpenOverview) }
         item {
-            SoftCard {
-                Text(
-                    profile.name.ifBlank { "Без имени" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Palette.Ivory,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "${if (profile.sex == Sex.MALE) "Мужчина" else "Женщина"}, ${profile.age} ${yearsWord(profile.age)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.TextSecondary,
-                )
-                Spacer(Modifier.height(20.dp))
-                Row {
-                    ValueLabel("${profile.heightCm} см", "рост", Modifier.weight(1f))
-                    ValueLabel("${OnboardingViewModel.formatWeight(profile.weightKg)} кг", "вес", Modifier.weight(1f))
-                    ValueLabel("${t.kcal}", "ккал в день", Modifier.weight(1f))
+            SoftCard(padding = PaddingValues(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            profile.name.ifBlank { "Без имени" },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Palette.Ivory,
+                        )
+                        Text(
+                            "${if (profile.sex == Sex.MALE) "Мужчина" else "Женщина"}, ${profile.age} ${yearsWord(profile.age)}, " +
+                                "${profile.heightCm} см, ${OnboardingViewModel.formatWeight(profile.weightKg)} кг",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.TextSecondary,
+                        )
+                    }
+                    TonalButton("Изменить", onEditProfile, icon = Icons.Rounded.Edit, compact = true)
                 }
-                Spacer(Modifier.height(20.dp))
-                TonalButton("Изменить данные и цель", onEditProfile, Modifier.fillMaxWidth(), icon = Icons.Rounded.Edit)
-            }
-        }
-        item {
-            SoftCard(padding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
-                InfoRow("Цель", profile.goal.title)
-                HorizontalDivider(color = Palette.Divider)
-                InfoRow("Опыт", profile.experience.title)
-                HorizontalDivider(color = Palette.Divider)
-                InfoRow("График", "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю")
-                HorizontalDivider(color = Palette.Divider)
-                InfoRow("Схема", ProgramAdvisor.splitName(profile.daysPerWeek))
-                HorizontalDivider(color = Palette.Divider)
-                InfoRow("Активность", profile.activity.title)
-                HorizontalDivider(color = Palette.Divider)
-                InfoRow("Белки, жиры, углеводы", "${t.protein}, ${t.fat} и ${t.carbs} г")
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.padding(end = 8.dp)) {
+                    InfoRow("Цель", profile.goal.title)
+                    HorizontalDivider(color = Palette.Divider)
+                    InfoRow("Опыт", profile.experience.title)
+                    HorizontalDivider(color = Palette.Divider)
+                    InfoRow("График", "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю, ${ProgramAdvisor.splitName(profile.daysPerWeek).lowercase()}")
+                    HorizontalDivider(color = Palette.Divider)
+                    InfoRow("Активность", profile.activity.title)
+                    HorizontalDivider(color = Palette.Divider)
+                    InfoRow("Норма", "${t.kcal} ккал, белки ${t.protein}, жиры ${t.fat}, углеводы ${t.carbs} г")
+                }
             }
         }
         item {
             SoftCard {
                 Text("Отдых между подходами", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                Spacer(Modifier.height(4.dp))
                 Text(
-                    "Для свободных тренировок. В программе отдых задан у каждого упражнения, таймер запускается сам после отмеченного подхода.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Для свободных тренировок: в программе отдых задан у каждого упражнения.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 SegmentedPills(
                     options = restOptions.map(::restLabel),
                     selected = restOptions.indexOf(profile.restTimerSec).coerceAtLeast(0),
@@ -193,23 +191,22 @@ private fun AiExportCard() {
 
     SoftCard {
         Text("Данные для анализа в ИИ", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-        Spacer(Modifier.height(4.dp))
         Text(
-            "Тренировки по подходам, питание со временем приёмов, вода, вес, замеры, спортпит и программа одним файлом. " +
-                "Отправьте его в ChatGPT, Claude или другой чат с ИИ: в начале файла уже написано, что проанализировать.",
-            style = MaterialTheme.typography.bodyMedium,
+            "Тренировки, питание, вес и программа одним файлом для ChatGPT или Claude. Что проанализировать, уже написано в начале файла.",
+            style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         SegmentedPills(
             options = exportPeriods.map { it.second },
             selected = period,
             onSelect = { period = it },
             container = Palette.CardHigh,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TonalButton(
-            "Отправить в чат с ИИ",
+            "Отправить",
             {
                 withText { text ->
                     val file = container.aiExport.writeShareFile(text)
@@ -224,13 +221,12 @@ private fun AiExportCard() {
                     status = "Файл ${file.name}, ${kb(text)}"
                 }
             },
-            Modifier.fillMaxWidth(),
             enabled = !busy,
             icon = Icons.Rounded.Share,
+            compact = true,
         )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TonalButton(
+            Spacer(Modifier.weight(1f))
+            QuietLink(
                 "Сохранить",
                 {
                     withText { text ->
@@ -238,10 +234,8 @@ private fun AiExportCard() {
                         save.launch(container.aiExport.fileName())
                     }
                 },
-                Modifier.weight(1f),
-                enabled = !busy,
             )
-            TonalButton(
+            QuietLink(
                 "Скопировать",
                 {
                     withText { text ->
@@ -254,8 +248,6 @@ private fun AiExportCard() {
                         }
                     }
                 },
-                Modifier.weight(1f),
-                enabled = !busy,
             )
         }
         status?.let {
@@ -321,48 +313,39 @@ private fun BackupCard() {
 
     SoftCard {
         Text("Резервная копия", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-        Spacer(Modifier.height(4.dp))
         Text(
-            "Android сам сохраняет данные приложения в ваш аккаунт Google раз в сутки, если в настройках телефона " +
-                "включено резервное копирование. После переустановки или на новом телефоне с тем же аккаунтом всё вернётся.",
-            style = MaterialTheme.typography.bodyMedium,
+            "Android сам сохраняет данные в аккаунт Google раз в сутки, если резервное копирование включено в настройках телефона. " +
+                "Вручную копию можно сохранить на Google Диск или в любую папку.",
+            style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Копию можно сделать и вручную: в окне сохранения выберите Google Диск или любую папку.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Palette.TextSecondary,
-        )
-        Spacer(Modifier.height(16.dp))
-        TonalButton(
-            "Сохранить копию",
-            { save.launch("FORMA-копия-${java.time.LocalDate.now()}.zip") },
-            Modifier.fillMaxWidth(),
-            enabled = !busy,
-        )
-        Spacer(Modifier.height(8.dp))
-        TonalButton(
-            "Восстановить из копии",
-            { open.launch(arrayOf("application/zip", "application/octet-stream")) },
-            Modifier.fillMaxWidth(),
-            enabled = !busy,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text("Таблица тренировок", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Все подходы одной таблицей CSV: дата, упражнение, вес, повторы, время, отдых, пульс на кардио. Открывается в Excel и Google Таблицах.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Palette.TextSecondary,
-        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TonalButton(
+                "Сохранить копию",
+                { save.launch("FORMA-копия-${java.time.LocalDate.now()}.zip") },
+                enabled = !busy,
+                compact = true,
+            )
+            Spacer(Modifier.weight(1f))
+            QuietLink("Восстановить", { if (!busy) open.launch(arrayOf("application/zip", "application/octet-stream")) })
+        }
         Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = Palette.Divider)
+        Spacer(Modifier.height(12.dp))
+        Text("Таблица тренировок", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(
+            "Все подходы в CSV для Excel и Google Таблиц: вес, повторы, время, отдых, пульс на кардио.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextSecondary,
+        )
+        Spacer(Modifier.height(10.dp))
         TonalButton(
             "Выгрузить тренировки",
             { exportCsv.launch("FORMA-тренировки-${java.time.LocalDate.now()}.csv") },
-            Modifier.fillMaxWidth(),
             enabled = !busy,
             icon = Icons.Rounded.TableChart,
+            compact = true,
         )
         status?.let {
             Spacer(Modifier.height(12.dp))
@@ -404,11 +387,9 @@ private fun SignalsCard() {
 
     SoftCard(padding = PaddingValues(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
         Text("Сигналы на тренировке", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-        Spacer(Modifier.height(4.dp))
         Text(
-            "Когда отдых закончился и когда вышло время планки. Если приложение свёрнуто или экран погашен, придёт уведомление, " +
-                "а идущая тренировка с обратным отсчётом отдыха видна на экране блокировки.",
-            style = MaterialTheme.typography.bodyMedium,
+            "Конец отдыха и времени планки, в том числе при свёрнутом приложении и погашенном экране.",
+            style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(4.dp))
@@ -421,9 +402,31 @@ private fun SignalsCard() {
             SwitchRow("Таймер у камеры", "Капсула с отдыхом, пока FORMA свёрнута", capsule) { on -> scope.launch { container.profileStore.setCapsule(on) } }
             HorizontalDivider(color = Palette.Divider)
         }
-        Spacer(Modifier.height(4.dp))
-        Text("Чтобы сигнал точно пришёл", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.padding(top = 8.dp))
-        SignalChecklist(status)
+        // Когда всё нужное включено, список свёрнут в одну строку.
+        var open by rememberSaveable { mutableStateOf<Boolean?>(null) }
+        val expanded = open ?: !status.essentialOk
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable { open = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Чтобы сигнал точно пришёл", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                Text(
+                    if (status.essentialOk) "Всё нужное включено" else "Есть что включить",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (status.essentialOk) Palette.TextSecondary else Palette.Fat,
+                )
+            }
+            androidx.compose.material3.Icon(
+                if (expanded) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp else androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                contentDescription = if (expanded) "Свернуть" else "Развернуть",
+                tint = Palette.TextHint,
+            )
+        }
+        if (expanded) SignalChecklist(status)
     }
 }
 

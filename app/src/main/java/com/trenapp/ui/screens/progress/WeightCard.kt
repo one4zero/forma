@@ -123,48 +123,56 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
 
     SoftCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Вес тела", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text("Вес тела", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
             if (all.isNotEmpty()) {
                 IconButton(onClick = { historyOpen = true }) {
                     Icon(Icons.Rounded.History, contentDescription = "Все взвешивания", tint = Palette.TextSecondary)
                 }
             }
+            TonalButton("Записать", { logOpen = true }, icon = Icons.Rounded.Add, compact = true)
         }
+        val change = if (all.size >= 2 && shown.size >= 2) shown.last().kg - shown.first().kg else null
+        val pace = if (all.size >= 2 && shown.size >= 2) WeightTrend.kgPerWeek(shown) else null
         Row(verticalAlignment = Alignment.Bottom) {
             Text(formatKg(current), style = MaterialTheme.typography.displaySmall, color = Palette.Ivory)
             Spacer(Modifier.width(6.dp))
-            Text("кг", style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 5.dp))
+            Column(Modifier.padding(bottom = 4.dp)) {
+                Text("кг", style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary)
+                Text(
+                    when {
+                        latest == null -> "из профиля"
+                        latest.epochDay == today -> "сегодня"
+                        latest.epochDay == today - 1 -> "вчера"
+                        else -> LocalDate.ofEpochDay(latest.epochDay).format(shortDate)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Palette.TextHint,
+                )
+            }
             Spacer(Modifier.weight(1f))
-            Text(
-                when {
-                    latest == null -> "из профиля"
-                    latest.epochDay == today -> "сегодня"
-                    latest.epochDay == today - 1 -> "вчера"
-                    else -> LocalDate.ofEpochDay(latest.epochDay).format(shortDate)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextHint,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
+            // Изменение за период и темп — рядом с весом, без отдельных плиток.
+            if (change != null) {
+                val days = (shown.last().epochDay - shown.first().epochDay).toInt()
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 4.dp)) {
+                    Text(
+                        "${signed(change)} кг за $days ${plural(days, "день", "дня", "дней")}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.Ivory,
+                    )
+                    Text(
+                        pace?.let { "${signed(it, 2)} кг в неделю" } ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                    )
+                }
+            }
         }
 
         if (all.size >= 2) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             SegmentedPills(periods, period, { period = it }, container = Palette.CardHigh)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             if (shown.size >= 2) {
-                val change = shown.last().kg - shown.first().kg
-                val days = (shown.last().epochDay - shown.first().epochDay).toInt()
-                val pace = WeightTrend.kgPerWeek(shown)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile(signed(change) + " кг", "за ${days} ${plural(days, "день", "дня", "дней")}", Modifier.weight(1f))
-                    StatTile(
-                        pace?.let { signed(it, 2) + " кг" } ?: "—",
-                        "в неделю в среднем",
-                        Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
                 WeightChart(shown)
                 if (pace != null) {
                     Spacer(Modifier.height(12.dp))
@@ -189,8 +197,6 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
                 color = Palette.TextSecondary,
             )
         }
-        Spacer(Modifier.height(14.dp))
-        TonalButton("Записать вес", { logOpen = true }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
     }
 
     if (logOpen) {

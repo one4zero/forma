@@ -88,7 +88,12 @@ class WorkoutRepository(
 
     val history: Flow<List<SessionSummary>> = dao.observeHistory()
 
-    val lastFinished: Flow<SessionSummary?> = history.map { it.firstOrNull() }
+    val lastFinished: Flow<SessionSummary?> = dao.observeHistory(1).map { it.firstOrNull() }
+
+    /** Первые [limit] тренировок истории, от новых к старым. */
+    fun historyPage(limit: Int): Flow<List<SessionSummary>> = dao.observeHistory(limit)
+
+    val finishedCount: Flow<Int> = dao.observeFinishedCount()
 
     fun finishedStartsSince(from: Long): Flow<List<Long>> = dao.observeFinishedStartsSince(from)
 

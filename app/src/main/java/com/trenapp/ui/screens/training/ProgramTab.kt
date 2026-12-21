@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,9 +44,9 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.ExerciseThumb
 import com.trenapp.ui.components.ExerciseThumbStrip
-import com.trenapp.ui.components.FactPill
+import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.PillButton
-import com.trenapp.ui.components.SectionTitle
+import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.exercisesCount
@@ -92,22 +94,20 @@ fun ProgramTab(onOpenDay: (Long) -> Unit, onOpenWorkout: (Long) -> Unit, onOpenO
                 onOpenOverview = onOpenOverview,
             )
         }
-        item { SectionTitle("Дни программы", Modifier.padding(start = 4.dp)) }
-        items(p.days, key = { it.day.id }) { d ->
-            DayCard(
-                d,
-                frames = { container.exerciseImages.frames(it) },
-                isNext = d.day.dayIndex == p.nextDay?.day?.dayIndex,
-                onClick = { onOpenDay(d.day.id) },
+        item {
+            DaysCard(
+                p,
+                onOpenDay = onOpenDay,
+                onOpenOverview = onOpenOverview,
             )
         }
         item {
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TonalButton("Пересобрать", { rebuild = true }, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TonalButton("Свободная тренировка", {
                     scope.launch { onOpenWorkout(container.workouts.startEmpty()) }
-                }, Modifier.weight(1.4f))
+                }, compact = true)
+                Spacer(Modifier.weight(1f))
+                QuietLink("Пересобрать", { rebuild = true })
             }
         }
     }
@@ -212,58 +212,67 @@ private fun ProgramHeader(
     onOpenOverview: () -> Unit,
 ) {
     val next = p.nextDay
+    val frames = appContainer().exerciseImages
     SoftCard {
-        Text(p.program.name, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-        Spacer(Modifier.height(4.dp))
-        Text(p.program.description, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        if (next != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (unfinishedId != null) "Тренировка идёт" else "Следующая тренировка",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                    )
+                    Text(next.day.name, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                    Text(
+                        "${exercisesCount(next.exercises.size)}, ${aboutMinutes(next.minutes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                if (unfinishedId != null) {
+                    PillButton("Продолжить", { onContinue(unfinishedId) }, compact = true)
+                } else {
+                    PillButton("Начать", { onStart(next) }, compact = true)
+                }
+            }
+            if (next.exercises.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                ExerciseThumbStrip(next.exercises.map { frames.frames(it.exercise.id) }, size = 44.dp)
+            }
+        } else {
+            Text(p.program.name, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        }
         if (p.reentryDaysLeft > 0) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 "Облегчённый режим ещё ${p.reentryDaysLeft} ${daysWord(p.reentryDaysLeft)}: по 2 рабочих подхода и запас 3–4 повтора.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = Palette.Ivory,
             )
         }
-        if (next != null) {
-            Spacer(Modifier.height(20.dp))
-            Text("Следующая тренировка", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-            Text(next.day.name, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
-            Text(
-                "${exercisesCount(next.exercises.size)}, ${aboutMinutes(next.minutes)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.TextSecondary,
-            )
-            Spacer(Modifier.height(16.dp))
-            if (unfinishedId != null) {
-                PillButton("Продолжить тренировку", { onContinue(unfinishedId) }, Modifier.fillMaxWidth())
-            } else {
-                PillButton("Начать тренировку", { onStart(next) }, Modifier.fillMaxWidth())
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        TonalButton("Посмотреть всю программу", onOpenOverview, Modifier.fillMaxWidth(), icon = Icons.Rounded.GridView)
     }
 }
 
+/** Все дни программы одним списком: название, мышцы, длительность. */
 @Composable
-private fun DayCard(d: ProgramDayView, frames: (String) -> List<String>, isNext: Boolean, onClick: () -> Unit) {
-    SoftCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(d.day.name, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            if (isNext) FactPill("Следующая")
+private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview: () -> Unit) {
+    SoftCard(padding = PaddingValues(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(p.program.name, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            }
+            QuietLink("Вся программа", onOpenOverview)
         }
-        Spacer(Modifier.height(4.dp))
-        Text(d.day.focus, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-        if (d.exercises.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            ExerciseThumbStrip(d.exercises.map { frames(it.exercise.id) })
+        p.days.forEachIndexed { i, d ->
+            if (i > 0) HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+            ListRow(
+                title = d.day.name,
+                subtitle = listOf(d.day.focus, "${exercisesCount(d.exercises.size)}, ${aboutMinutes(d.minutes)}")
+                    .filter { it.isNotBlank() }.joinToString("\n"),
+                badge = if (d.day.dayIndex == p.nextDay?.day?.dayIndex) "Следующая" else null,
+                onClick = { onOpenDay(d.day.id) },
+            )
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "${exercisesCount(d.exercises.size)}, ${aboutMinutes(d.minutes)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = Palette.TextSecondary,
-        )
     }
 }
-

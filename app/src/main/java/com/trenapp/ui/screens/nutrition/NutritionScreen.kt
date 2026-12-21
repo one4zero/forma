@@ -32,6 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,6 +140,8 @@ fun NutritionScreen(
         item {
             DiaryCard(
                 meals = meals,
+                day = day,
+                today = today,
                 onAdd = { meal -> onAddFood(meal, day) },
                 onEdit = { editing = it },
             )
@@ -394,51 +399,131 @@ private fun VolumeChip(text: String, onClick: () -> Unit) {
 @Composable
 private fun DiaryCard(
     meals: List<MealEntryEntity>,
+    day: Long,
+    today: Long,
     onAdd: (MealType) -> Unit,
     onEdit: (MealEntryEntity) -> Unit,
 ) {
-    SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
-        val types = MealType.entries.filter { it != MealType.SUPPLEMENTS }
+    // Ручные «свернуть / развернуть» на этот день; без них работает правило из mealCollapsedByDefault.
+    var manual by rememberSaveable(day) { mutableStateOf(mapOf<String, Boolean>()) }
+    val now = java.time.LocalTime.now()
+    val types = MealType.entries.filter { it != MealType.SUPPLEMENTS }
+    val filled = types.filter { t -> meals.any { it.mealType == t.name } }.toSet()
+    SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
         types.forEachIndexed { i, meal ->
             if (i > 0) androidx.compose.material3.HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(end = 12.dp))
             val entries = meals.filter { it.mealType == meal.name }
-            Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(meal.title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                if (entries.isNotEmpty()) {
-                    Text(
-                        "${entries.sumOf { it.kcal }.roundToInt()} ккал",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Palette.TextSecondary,
-                    )
-                }
-                IconButton(onClick = { onAdd(meal) }) {
-                    Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Добавить: ${meal.title.lowercase()}", tint = Palette.Ivory)
-                }
-            }
-            entries.forEach { e ->
+            val collapsed = entries.isNotEmpty() &&
+                (manual[meal.name] ?: mealCollapsedByDefault(meal, day, today, now, filled))
+            Column(Modifier.animateContentSize()) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { onEdit(e) }
-                        .heightIn(min = 44.dp)
-                        .padding(end = 16.dp, bottom = 6.dp),
+                        .heightIn(min = 52.dp)
+                        .then(
+                            if (entries.isNotEmpty()) {
+                                Modifier.clickable(onClickLabel = if (collapsed) "Развернуть" else "Свернуть") {
+                                    manual = manual + (meal.name to !collapsed)
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val amount = if (e.portion.isNotBlank()) "${e.portion}, ${fmt1(e.grams)} г" else "${fmt1(e.grams)} г"
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(meal.title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                            if (entries.isNotEmpty()) {
+                                Icon(
+                                    if (collapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = null,
+                                    tint = Palette.TextHint,
+                                    modifier = Modifier.padding(start = 2.dp).size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (entries.isNotEmpty()) {
                         Text(
-                            e.eatenAt()?.let { "${it.clock()}, $amount" } ?: amount,
-                            style = MaterialTheme.typography.bodySmall,
+                            "${entries.sumOf { it.kcal }.roundToInt()} ккал",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = Palette.TextSecondary,
                         )
                     }
-                    Text("${e.kcal.roundToInt()}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                    IconButton(onClick = { onAdd(meal) }) {
+                        Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Добавить: ${meal.title.lowercase()}", tint = Palette.Ivory)
+                    }
+                }
+                if (collapsed) {
+                    // Сводка свёрнутого приёма на всю ширину, под заголовком.
+                    Text(
+                        mealSummary(entries),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { manual = manual + (meal.name to false) }
+                            .padding(end = 16.dp, bottom = 10.dp),
+                    )
+                }
+                if (!collapsed) {
+                    entries.forEach { e ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onEdit(e) }
+                                .heightIn(min = 44.dp)
+                                .padding(end = 16.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(e.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val amount = if (e.portion.isNotBlank()) "${e.portion}, ${fmt1(e.grams)} г" else "${fmt1(e.grams)} г"
+                                Text(
+                                    e.eatenAt()?.let { "${it.clock()}, $amount" } ?: amount,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.TextSecondary,
+                                )
+                            }
+                            Text("${e.kcal.roundToInt()}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                        }
+                    }
+                    if (entries.isNotEmpty()) Spacer(Modifier.height(4.dp))
                 }
             }
-            if (entries.isNotEmpty()) Spacer(Modifier.height(4.dp))
         }
     }
+}
+
+/**
+ * Свёрнут ли приём пищи, пока его не трогали руками: прошлые дни свёрнуты целиком, сегодня —
+ * приём, время которого вышло или после которого уже ели следующий.
+ */
+internal fun mealCollapsedByDefault(
+    meal: MealType,
+    day: Long,
+    today: Long,
+    now: java.time.LocalTime,
+    filled: Set<MealType>,
+): Boolean {
+    if (day < today) return true
+    if (day > today) return false
+    val order = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER)
+    val idx = order.indexOf(meal)
+    if (idx < 0) return now >= NutritionCoach.mealEnds.getValue(MealType.DINNER) // перекус
+    if (now >= NutritionCoach.mealEnds.getValue(meal)) return true
+    return order.drop(idx + 1).any { it in filled }
+}
+
+/** «3 продукта: белок 45, жиры 20, углеводы 80 г». */
+internal fun mealSummary(entries: List<MealEntryEntity>): String {
+    val n = entries.size
+    val word = com.trenapp.ui.plural(n, "продукт", "продукта", "продуктов")
+    return "$n $word: белок ${entries.sumOf { it.protein }.roundToInt()}, жиры ${entries.sumOf { it.fat }.roundToInt()}, " +
+        "углеводы ${entries.sumOf { it.carbs }.roundToInt()} г"
 }
 
 @Composable

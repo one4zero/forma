@@ -3,18 +3,19 @@ package com.trenapp.ui.screens.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.trenapp.ui.components.ListRow
+import com.trenapp.ui.components.Meter
+import com.trenapp.ui.components.QuietLink
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 import com.trenapp.domain.Schedule
 import com.trenapp.ui.setsCount
 import androidx.compose.foundation.layout.Column
@@ -44,10 +45,7 @@ import com.trenapp.domain.ProgramAdvisor
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.exercisesCount
-import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.components.DayMark
-import com.trenapp.ui.components.CalorieRing
-import com.trenapp.ui.components.ExerciseThumbStrip
 import com.trenapp.ui.components.MiniMacro
 import com.trenapp.ui.components.TipsCard
 import com.trenapp.ui.components.toTip
@@ -120,16 +118,15 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)) {
+            Column(Modifier.padding(start = 4.dp, top = 8.dp)) {
                 Text(
                     if (profile.name.isNotBlank()) "Привет, ${profile.name}" else "Привет",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = Palette.Ivory,
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     today.format(dateFormat).replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                 )
             }
@@ -142,16 +139,24 @@ fun HomeScreen(
             val p = program
             val next = p?.nextDay
             when {
-                running != null -> SoftCard {
-                    Text(if (running.pausedAt != null) "Тренировка на паузе" else "Тренировка идёт", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-                    Text(running.title, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
-                    Spacer(Modifier.height(14.dp))
-                    PillButton("Продолжить тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
+                running != null -> SoftCard(onClick = { onOpenWorkout(running.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (running.pausedAt != null) "Тренировка на паузе" else "Тренировка идёт",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Palette.TextSecondary,
+                            )
+                            Text(running.title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        PillButton("Продолжить", { onOpenWorkout(running.id) }, compact = true)
+                    }
                 }
                 p != null && next != null -> {
                     val days = recent.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
                     val nextDate = Schedule.nextDate(days, p.program.daysPerWeek, today)
-                    SoftCard(onClick = { onOpenDay(next.day.id) }, padding = PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
+                    SoftCard(onClick = { onOpenDay(next.day.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -159,7 +164,7 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Palette.TextSecondary,
                                 )
-                                Text(next.day.name, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
+                                Text(next.day.name, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                                 Text(
                                     "${exercisesCount(next.exercises.size)}, ${aboutMinutes(next.minutes)}",
                                     style = MaterialTheme.typography.bodySmall,
@@ -167,23 +172,12 @@ fun HomeScreen(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Box(
-                                Modifier.size(48.dp).clip(CircleShape).background(Palette.Lime),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = "Посмотреть тренировку и начать",
-                                    tint = Palette.OnLime,
-                                )
-                            }
-                        }
-                        if (next.exercises.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
-                            ExerciseThumbStrip(next.exercises.map { container.exerciseImages.frames(it.exercise.id) }, size = 40.dp)
+                            PillButton("Начать", {
+                                scope.launch { onOpenWorkout(container.workouts.startFromDay(next)) }
+                            }, compact = true)
                         }
                         if (p.reentryDaysLeft > 0) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 "Облегчённый режим: по 2 рабочих подхода и запас 3–4 повтора.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -193,17 +187,17 @@ fun HomeScreen(
                     }
                 }
                 else -> SoftCard {
-                    Text("Программа ещё не собрана", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-                    Spacer(Modifier.height(6.dp))
+                    Text("Программа ещё не собрана", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "Для цели «${profile.goal.short}» подойдёт схема " +
                             "«${ProgramAdvisor.splitName(profile.daysPerWeek)}», ${profile.daysPerWeek} " +
                             "${daysWord(profile.daysPerWeek)} в неделю. Упражнения и подходы подберутся под ваш опыт, " +
                             "потом их можно поменять.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                     PillButton(
                         "Собрать программу",
                         {
@@ -212,46 +206,16 @@ fun HomeScreen(
                                 onOpenOverview()
                             }
                         },
-                        Modifier.fillMaxWidth(),
+                        compact = true,
                     )
                 }
             }
         }
 
-        last?.let { l ->
-            item {
-                val date = Instant.ofEpochMilli(l.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                val minutes = (((l.finishedAt ?: l.startedAt) - l.startedAt - l.pausedMs).coerceAtLeast(0) / 60_000).toInt()
-                Surface(onClick = { onOpenResult(l.id) }, color = Palette.Card, shape = RoundedCornerShape(20.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.History, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Последняя: ${l.title}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Palette.Ivory,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "${Schedule.ago(date, today).replaceFirstChar { it.uppercase() }}, $minutes мин, ${setsCount(l.sets)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Palette.TextSecondary,
-                            )
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Palette.TextHint)
-                    }
-                }
-            }
-        }
-
         item {
-            SoftCard {
-                Row(verticalAlignment = Alignment.Bottom) {
+            // Неделя и последняя тренировка — одна карточка.
+            SoftCard(padding = PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = if (last != null) 4.dp else 14.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(end = 4.dp)) {
                     Text("Эта неделя", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
                     Text(
                         "${starts.size} из ${program?.program?.daysPerWeek ?: profile.daysPerWeek} тренировок",
@@ -259,27 +223,42 @@ fun HomeScreen(
                         color = Palette.TextSecondary,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                WeekStrip(week)
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.padding(end = 4.dp)) { WeekStrip(week) }
+                last?.let { l ->
+                    val date = Instant.ofEpochMilli(l.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val minutes = (((l.finishedAt ?: l.startedAt) - l.startedAt - l.pausedMs).coerceAtLeast(0) / 60_000).toInt()
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(color = Palette.Divider)
+                    ListRow(
+                        title = "Последняя: ${l.title}",
+                        subtitle = "${Schedule.ago(date, today).replaceFirstChar { it.uppercase() }}, $minutes мин, ${setsCount(l.sets)}",
+                        onClick = { onOpenResult(l.id) },
+                        modifier = Modifier.padding(start = 0.dp),
+                    )
+                }
             }
         }
 
         item {
             SoftCard(onClick = onOpenNutrition) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text("Питание", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                    Text("${totals.kcal.roundToInt()} из ${targets.kcal} ккал", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                    val left = targets.kcal - totals.kcal.roundToInt()
+                    Text(
+                        if (left >= 0) "осталось $left ккал" else "сверх нормы ${-left} ккал",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                    )
                 }
+                Spacer(Modifier.height(8.dp))
+                Meter(ratio(totals.kcal, targets.kcal), if (totals.kcal > targets.kcal * 1.1) Palette.Danger else Palette.Ivory, height = 6.dp)
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CalorieRing(totals.kcal.roundToInt(), targets.kcal)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        MiniMacro("Белок", "${totals.protein.roundToInt()} / ${targets.protein} г", ratio(totals.protein, targets.protein), Palette.Protein)
-                        MiniMacro("Жиры", "${totals.fat.roundToInt()} / ${targets.fat} г", ratio(totals.fat, targets.fat), Palette.Fat)
-                        MiniMacro("Углеводы", "${totals.carbs.roundToInt()} / ${targets.carbs} г", ratio(totals.carbs, targets.carbs), Palette.Carbs)
-                        MiniMacro("Вода", "${formatL(water)} / ${formatL(targets.waterMl)} л", ratio(water.toDouble(), targets.waterMl), Palette.Water)
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MiniMacro("Белок", "${totals.protein.roundToInt()}/${targets.protein}", ratio(totals.protein, targets.protein), Palette.Protein, Modifier.weight(1f), stacked = true)
+                    MiniMacro("Жиры", "${totals.fat.roundToInt()}/${targets.fat}", ratio(totals.fat, targets.fat), Palette.Fat, Modifier.weight(1f), stacked = true)
+                    MiniMacro("Углеводы", "${totals.carbs.roundToInt()}/${targets.carbs}", ratio(totals.carbs, targets.carbs), Palette.Carbs, Modifier.weight(1f), stacked = true)
+                    MiniMacro("Вода, л", "${formatL(water)}/${formatL(targets.waterMl)}", ratio(water.toDouble(), targets.waterMl), Palette.Water, Modifier.weight(1f), stacked = true)
                 }
             }
         }
@@ -287,8 +266,18 @@ fun HomeScreen(
             item { TipsCard(null, listOf(nextMeal.toTip())) }
         }
 
-        item { SectionTitle("Советы для вас", Modifier.padding(start = 4.dp)) }
-        item { TipsCard(null, advice.map { it.toTip() }) }
+        if (advice.isNotEmpty()) {
+            item { SectionTitle("Советы", Modifier.padding(start = 4.dp)) }
+            item {
+                var all by rememberSaveable { mutableStateOf(false) }
+                Column {
+                    TipsCard(null, (if (all) advice else advice.take(2)).map { it.toTip() })
+                    if (advice.size > 2) {
+                        QuietLink(if (all) "Свернуть" else "Ещё ${advice.size - 2}", { all = !all }, Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
     }
 }
 

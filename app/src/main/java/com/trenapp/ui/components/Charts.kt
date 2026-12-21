@@ -242,11 +242,17 @@ fun CalorieRing(eaten: Int, target: Int, modifier: Modifier = Modifier, size: Dp
 
 /** Компактная строка макронутриента: название, «сколько из скольки», тонкая полоса. */
 @Composable
-fun MiniMacro(label: String, value: String, fraction: Float, color: Color, modifier: Modifier = Modifier) {
+fun MiniMacro(label: String, value: String, fraction: Float, color: Color, modifier: Modifier = Modifier, stacked: Boolean = false) {
     Column(modifier) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.labelSmall, color = Palette.TextSecondary)
+        if (stacked) {
+            // Узкая колонка: название над значением.
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Palette.TextSecondary, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.labelLarge, color = Palette.Ivory, maxLines = 1)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+                Text(value, style = MaterialTheme.typography.labelSmall, color = Palette.TextSecondary)
+            }
         }
         Spacer(Modifier.height(5.dp))
         Meter(fraction, color, height = 5.dp)

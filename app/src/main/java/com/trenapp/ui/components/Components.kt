@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
@@ -140,6 +141,8 @@ fun PillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    /** Небольшая кнопка внутри карточки, рядом с текстом, а не на всю ширину. */
+    compact: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val scale = pressScale(source)
@@ -150,10 +153,10 @@ fun PillButton(
         shape = CircleShape,
         color = if (enabled) Palette.Lime else Palette.CardHigh,
         contentColor = if (enabled) Palette.OnLime else Palette.TextHint,
-        modifier = modifier.heightIn(min = 50.dp).scale(scale),
+        modifier = modifier.heightIn(min = if (compact) 40.dp else 48.dp).scale(scale),
     ) {
         Row(
-            Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            if (compact) Modifier.padding(horizontal = 16.dp, vertical = 9.dp) else Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -174,6 +177,7 @@ fun TonalButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val scale = pressScale(source)
@@ -184,10 +188,10 @@ fun TonalButton(
         shape = CircleShape,
         color = Palette.CardHighest,
         contentColor = if (enabled) Palette.Ivory else Palette.TextHint,
-        modifier = modifier.heightIn(min = 44.dp).scale(scale),
+        modifier = modifier.heightIn(min = if (compact) 36.dp else 42.dp).scale(scale),
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            if (compact) Modifier.padding(horizontal = 14.dp, vertical = 8.dp) else Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -351,10 +355,10 @@ fun ChoiceCard(
 /** Пара «подпись — значение» для строк профиля. */
 @Composable
 fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.Top) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = Palette.TextSecondary, modifier = Modifier.weight(1f))
+    Row(modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.Top) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         Spacer(Modifier.width(16.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, textAlign = TextAlign.End)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
@@ -436,4 +440,69 @@ fun BrandMark(modifier: Modifier = Modifier, size: Dp = 72.dp) {
         drawArc(Palette.Lime, -86f, 112f, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
         drawCircle(Palette.Ivory, radius = s * 0.1f, center = center)
     }
+}
+
+/**
+ * Строка списка внутри карточки: заголовок, подпись под ним, справа значение и стрелка.
+ * Вся строка — одна цель нажатия.
+ */
+@Composable
+fun ListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailing: String? = null,
+    badge: String? = null,
+    chevron: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f, fill = false))
+                if (badge != null) {
+                    Spacer(Modifier.width(8.dp))
+                    FactPill(badge)
+                }
+            }
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+            }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            Text(trailing, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        }
+        if (chevron && onClick != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Palette.TextHint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Тихая текстовая ссылка: второстепенное действие без кнопки. */
+@Composable
+fun QuietLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.TextSecondary) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = color,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+    )
 }

@@ -184,6 +184,7 @@ One family: **Nunito** variable (self-hosted at `res/font/nunito_variable.ttf`, 
 - **Body** 14 sp Medium, line height 20; **Body small** 12 sp for list subtitles, captions and tip text.
 - **Label** 14 sp Bold for buttons, pills and segments; **Axis** 10 sp in hint colour for chart labels.
 - The scale was reduced one step on 13.12.2026 after feedback that the interface felt too large: smaller type, tighter padding inside cards, the same 12 dp air between cards.
+- A second density pass on 18.12.2026: actions moved inline. A card's action is a compact pill beside its text, not a full-width button under it; lists of days, sessions and settings are rows in one card divided by hairlines; secondary actions are quiet text links; long explanations are one short sentence in body small.
 
 ### Named Rules
 - **Sentence case only.** No uppercase labels and no tracked-out caps anywhere.
@@ -205,8 +206,10 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 ## Components
 
 ### Buttons
-- **Primary pill**: lime fill, 50 dp tall, label in ExtraBold. One per screen. When disabled it drops to Card high with hint text, so it loses the lime.
-- **Tonal pill**: Card highest fill, ivory label, 44 dp, for secondary actions ("Изменить данные и цель").
+- **Primary pill**: lime fill, 48 dp tall, label in ExtraBold. One per screen. When disabled it drops to Card high with hint text, so it loses the lime. The **compact** variant (40 dp, "Начать", "Продолжить") sits at the right of a card's title block.
+- **Tonal pill**: Card highest fill, ivory label, 42 dp, for secondary actions; compact variant 36 dp ("Изменить", "Записать", "Ещё 10").
+- **Quiet link**: secondary-text label with no fill ("Вся программа", "Пересобрать", "Восстановить"). Destructive or rare actions use it, always behind a confirm dialog.
+- **List row**: item title, body-small subtitle, optional fact pill, trailing value and a chevron; the whole row is the target.
 - **Press feedback**: a soft spring to 97 % scale (no bounce) on cards, pills and choice cards. Entrances do not animate.
 
 ### Chips

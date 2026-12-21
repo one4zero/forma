@@ -141,6 +141,18 @@ interface WorkoutDao {
     )
     fun observeHistory(): Flow<List<SessionSummary>>
 
+    /** Последние [limit] завершённых тренировок: история показывается порциями. */
+    @Query(
+        "SELECT s.id, s.title, s.startedAt, s.finishedAt, s.pausedMs, " +
+            "COUNT(ws.id) AS sets, COALESCE(SUM(ws.weight * ws.reps), 0) AS volume " +
+            "FROM workout_sessions s LEFT JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
+            "WHERE s.finishedAt IS NOT NULL GROUP BY s.id ORDER BY s.startedAt DESC LIMIT :limit",
+    )
+    fun observeHistory(limit: Int): Flow<List<SessionSummary>>
+
+    @Query("SELECT COUNT(*) FROM workout_sessions WHERE finishedAt IS NOT NULL")
+    fun observeFinishedCount(): Flow<Int>
+
     @Query("SELECT startedAt FROM workout_sessions WHERE finishedAt IS NOT NULL AND startedAt >= :from")
     fun observeFinishedStartsSince(from: Long): Flow<List<Long>>
 

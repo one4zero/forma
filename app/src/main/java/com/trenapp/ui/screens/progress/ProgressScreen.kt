@@ -23,11 +23,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.trenapp.ui.components.ListRow
+import com.trenapp.ui.components.QuietLink
+import com.trenapp.ui.components.SoftCard
+import com.trenapp.ui.components.TonalButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -47,8 +54,6 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.ScreenHeader
 import com.trenapp.ui.components.SectionTitle
-import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.minutesCount
 import com.trenapp.ui.plural
 import com.trenapp.ui.screens.workout.formatDate
@@ -61,12 +66,26 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
+/** Сколько тренировок истории показано сразу и шаги «показать ещё». */
+private const val FIRST_PAGE = 10
+private val STEPS = listOf(10, 20, 50, 100)
+
+/** Кнопки «Ещё N»: шаги меньше остатка и последняя — ровно на остаток. */
+internal fun moreSteps(remaining: Int): List<Int> {
+    if (remaining <= 0) return emptyList()
+    val below = STEPS.filter { it < remaining }
+    return below + remaining.coerceAtMost(STEPS.last()).takeIf { it !in below }.let { listOfNotNull(it) }
+}
+
 @Composable
 fun ProgressScreen(onOpenSession: (Long) -> Unit) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = emptyList())
-    val history by container.workouts.history.collectAsStateWithLifecycle(initialValue = emptyList())
+    var limit by rememberSaveable { mutableIntStateOf(FIRST_PAGE) }
+    val history by remember(limit) { container.workouts.historyPage(limit) }.collectAsStateWithLifecycle(initialValue = null)
+    val total by container.workouts.finishedCount.collectAsStateWithLifecycle(initialValue = 0)
+    val shown = history.orEmpty()
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -80,10 +99,10 @@ fun ProgressScreen(onOpenSession: (Long) -> Unit) {
             SectionTitle(
                 "Тренировки",
                 Modifier.padding(start = 4.dp),
-                trailing = if (history.isNotEmpty()) "${history.size}" else null,
+                trailing = if (total > 0) "$total" else null,
             )
         }
-        if (history.isEmpty()) {
+        if (total == 0) {
             item {
                 Text(
                     "Здесь появятся завершённые тренировки: дата, длительность, подходы и общий поднятый вес.",
@@ -92,26 +111,48 @@ fun ProgressScreen(onOpenSession: (Long) -> Unit) {
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
+        } else if (shown.isNotEmpty()) {
+            item(key = "history") {
+                SoftCard(padding = PaddingValues(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                    shown.forEachIndexed { i, s ->
+                        if (i > 0) HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+                        SessionRow(s) { onOpenSession(s.id) }
+                    }
+                }
+            }
+            item(key = "more") {
+                val remaining = (total - shown.size).coerceAtLeast(0)
+                Column(Modifier.padding(horizontal = 4.dp)) {
+                    Text(
+                        "Показано ${shown.size} из $total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextHint,
+                    )
+                    if (remaining > 0 || shown.size > FIRST_PAGE) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            moreSteps(remaining).forEach { step ->
+                                TonalButton("Ещё $step", { limit = shown.size + step }, compact = true)
+                            }
+                            if (shown.size > FIRST_PAGE) {
+                                Spacer(Modifier.weight(1f))
+                                QuietLink("Свернуть", { limit = FIRST_PAGE })
+                            }
+                        }
+                    }
+                }
+            }
         }
-        items(history, key = { it.id }) { s -> SessionRow(s) { onOpenSession(s.id) } }
     }
 }
 
 @Composable
 private fun SessionRow(s: SessionSummary, onClick: () -> Unit) {
-    val minutes = (((s.finishedAt ?: s.startedAt) - s.startedAt) / 60_000).toInt()
-    Surface(onClick = onClick, color = Palette.Card, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(s.title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                Text(formatDate(s.startedAt).substringBefore(","), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "${minutesCount(minutes)}, ${setsCount(s.sets)}" + if (s.volume > 0) ", ${formatVolume(s.volume)}" else "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.TextSecondary,
-            )
-        }
-    }
+    val minutes = (((s.finishedAt ?: s.startedAt) - s.startedAt - s.pausedMs).coerceAtLeast(0) / 60_000).toInt()
+    ListRow(
+        title = s.title,
+        subtitle = "${minutesCount(minutes)}, ${setsCount(s.sets)}" + if (s.volume > 0) ", ${formatVolume(s.volume)}" else "",
+        trailing = formatDate(s.startedAt).substringBefore(","),
+        onClick = onClick,
+    )
 }
