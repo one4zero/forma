@@ -276,14 +276,15 @@ fun NutritionScreen(
             e = e,
             food = food,
             onDismiss = { editing = null },
-            onSave = { grams, portion, values, saveToFood, at ->
+            onSave = { grams, portion, values, saveToFood, at, meal ->
                 editing = null
                 scope.launch {
                     val id = e.foodId
                     if (saveToFood && values != null && id != null) repo.saveFoodValues(id, values)
-                    repo.updateEntry(e.id, grams, portion, values, at)
+                    repo.updateEntry(e.id, grams, portion, values, at, meal)
                 }
             },
+            plan = plan,
             onDelete = {
                 editing = null
                 deleting = e

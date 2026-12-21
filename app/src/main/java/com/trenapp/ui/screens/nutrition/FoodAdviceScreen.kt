@@ -194,7 +194,13 @@ fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Uni
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // При крупном шрифте «Другие варианты» уходит на следующую строку, а не сжимает кнопку.
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     TonalButton(
                         "Добавить ${advice.meal.into(todayPlan)}",
                         {
@@ -206,10 +212,7 @@ fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Uni
                         },
                         icon = Icons.Rounded.Add,
                     )
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onOpenAll) {
-                        Text("Другие варианты", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
-                    }
+                    com.trenapp.ui.components.QuietLink("Другие варианты", onOpenAll)
                 }
                 added?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Ivory, modifier = Modifier.padding(top = 4.dp))

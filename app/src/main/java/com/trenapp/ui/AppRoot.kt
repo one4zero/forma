@@ -357,7 +357,20 @@ private fun BottomBar(nav: NavHostController, current: String?) {
                 selected = selected,
                 onClick = { if (!selected) nav.navigateTab(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                label = {
+                    val style = MaterialTheme.typography.labelSmall
+                    val color = androidx.compose.material3.LocalContentColor.current
+                    androidx.compose.foundation.text.BasicText(
+                        tab.label,
+                        style = style,
+                        color = { color },
+                        maxLines = 1,
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            maxFontSize = style.fontSize,
+                        ),
+                    )
+                },
                 // Без капсулы под иконкой: активный раздел — лимонная иконка и светлая подпись.
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = Palette.Lime,

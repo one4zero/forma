@@ -268,10 +268,17 @@ class NutritionRepository(
     }
 
     /**
-     * Сохраняет правку записи: вес, КБЖУ на 100 г и время. Без новых КБЖУ калории
-     * пересчитываются пропорционально весу.
+     * Сохраняет правку записи: вес, КБЖУ на 100 г, время и приём пищи. Без новых КБЖУ калории
+     * пересчитываются пропорционально весу; [meal] null — запись остаётся в своём приёме.
      */
-    suspend fun updateEntry(entryId: Long, grams: Double, portion: String, values: Per100?, at: Long?) {
+    suspend fun updateEntry(
+        entryId: Long,
+        grams: Double,
+        portion: String,
+        values: Per100?,
+        at: Long?,
+        meal: com.trenapp.data.model.MealType? = null,
+    ) {
         val e = diary.getMeal(entryId) ?: return
         if (grams <= 0) return
         val base = values ?: e.per100 ?: return
@@ -288,6 +295,7 @@ class NutritionRepository(
                 waterMl = water.round1(),
                 portion = portion,
                 createdAt = at ?: e.createdAt,
+                mealType = meal?.name ?: e.mealType,
             ),
         )
     }

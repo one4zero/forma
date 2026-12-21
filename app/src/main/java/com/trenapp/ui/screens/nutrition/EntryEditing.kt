@@ -1,6 +1,13 @@
 package com.trenapp.ui.screens.nutrition
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.trenapp.data.model.MealType
+import com.trenapp.domain.MealPlan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -95,6 +103,57 @@ fun TimeRow(time: LocalTime?, onChange: (LocalTime) -> Unit, label: String = "В
                 onChange(it)
             },
         )
+    }
+}
+
+/**
+ * Строка «Приём пищи: Ужин». По нажатию — список приёмов этого дня, чтобы перенести запись,
+ * например из ужина в обед. В пост это сухур, ифтар и поздний ужин.
+ */
+@Composable
+fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    // Спортпит ведётся отдельно; обед в пост не планируется, но запись из него можно вернуть в план.
+    val options = MealType.entries.filter { it != MealType.SUPPLEMENTS && !(plan.fasting && it == MealType.LUNCH && meal != MealType.LUNCH) }
+    // При очень крупном шрифте выбор уходит под подпись, а не ломает её по слогам.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Приём пищи", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.padding(end = 8.dp))
+        Box {
+            Surface(onClick = { open = true }, shape = CircleShape, color = Palette.CardHighest) {
+                Row(
+                    Modifier.heightIn(min = 40.dp).padding(start = 14.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(plan.title(meal), style = MaterialTheme.typography.labelLarge, color = Palette.Ivory)
+                    Icon(
+                        Icons.Rounded.ExpandMore,
+                        contentDescription = "Перенести в другой приём пищи",
+                        tint = Palette.TextSecondary,
+                        modifier = Modifier.padding(start = 2.dp).size(18.dp),
+                    )
+                }
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Palette.CardHigh) {
+                options.forEach { m ->
+                    DropdownMenuItem(
+                        text = { Text(plan.title(m), color = Palette.Ivory) },
+                        trailingIcon = if (m == meal) {
+                            { Icon(Icons.Rounded.Check, contentDescription = "Сейчас здесь", tint = Palette.Ivory) }
+                        } else null,
+                        onClick = {
+                            open = false
+                            onChange(m)
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -333,17 +392,20 @@ fun AmountDialog(
 }
 
 /**
- * Правка записи дневника: вес или штуки, время, КБЖУ. Удаление спрятано в тихую ссылку
- * и спрашивает подтверждение отдельно.
+ * Правка записи дневника: вес или штуки, время, приём пищи, КБЖУ. Удаление спрятано в тихую
+ * ссылку и спрашивает подтверждение отдельно. Без [plan] (запись спортпита) приём пищи не меняется.
  */
 @Composable
 fun EntryEditDialog(
     e: MealEntryEntity,
     food: FoodEntity?,
     onDismiss: () -> Unit,
-    onSave: (grams: Double, portion: String, values: Per100?, saveToFood: Boolean, at: Long?) -> Unit,
+    onSave: (grams: Double, portion: String, values: Per100?, saveToFood: Boolean, at: Long?, meal: MealType?) -> Unit,
     onDelete: () -> Unit,
+    plan: MealPlan? = null,
 ) {
+    val startMeal = MealType.entries.firstOrNull { it.name == e.mealType }
+    var meal by remember(e.id) { mutableStateOf(startMeal) }
     var grams by remember(e.id) { mutableStateOf(fmt1(e.grams)) }
     var time by remember(e.id) { mutableStateOf(e.eatenAt()) }
     var timeTouched by remember(e.id) { mutableStateOf(false) }
@@ -380,6 +442,7 @@ fun EntryEditDialog(
                     if (custom) values else null,
                     custom && saveToFood && food != null,
                     if (timeTouched) time?.let { atTime(e.epochDay, it) } else null,
+                    meal.takeIf { it != startMeal },
                 )
             }
         },
@@ -393,11 +456,16 @@ fun EntryEditDialog(
             GramsField(grams) { grams = it }
             Spacer(Modifier.height(8.dp))
             TimeRow(time, onChange = { time = it; timeTouched = true })
+            val m = meal
+            if (plan != null && m != null && m != MealType.SUPPLEMENTS) {
+                MealRow(m, plan) { meal = it }
+            }
             if (editing) {
                 Spacer(Modifier.height(8.dp))
                 MacroEditor(draft, canRemember = food != null, rememberForFood = saveToFood, onRememberChange = { saveToFood = it })
             }
-            Row {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow {
                 if (!editing) DialogLink("Поправить калории и БЖУ", { editing = true }, Modifier.padding(end = 12.dp))
                 DialogLink("Удалить запись", onDelete)
             }
