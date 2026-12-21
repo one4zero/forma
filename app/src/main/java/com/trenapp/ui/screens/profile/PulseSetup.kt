@@ -100,7 +100,7 @@ fun PulseCard() {
         Spacer(Modifier.height(4.dp))
         Text(
             "Средний и максимальный пульс за ходьбу, бег или велотренажёр. Видны в истории тренировок и попадают в выгрузку.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(4.dp))
@@ -192,7 +192,7 @@ private fun SourceRow(
     live: Int? = null,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = if (active) Palette.Lime else Palette.TextHint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = if (active) Palette.Ivory else Palette.TextHint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

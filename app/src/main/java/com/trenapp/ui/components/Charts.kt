@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -245,9 +246,24 @@ fun CalorieRing(eaten: Int, target: Int, modifier: Modifier = Modifier, size: Dp
 fun MiniMacro(label: String, value: String, fraction: Float, color: Color, modifier: Modifier = Modifier, stacked: Boolean = false) {
     Column(modifier) {
         if (stacked) {
-            // Узкая колонка: название над значением.
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Palette.TextSecondary, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.labelLarge, color = Palette.Ivory, maxLines = 1)
+            // Узкая колонка: название над значением. При крупном шрифте надпись чуть уменьшается, а не обрезается.
+            val small = MaterialTheme.typography.labelSmall
+            val large = MaterialTheme.typography.labelLarge
+            // Высота строки постоянная: уменьшенная надпись не сдвигает шкалу относительно соседних.
+            val labelHeight = with(androidx.compose.ui.platform.LocalDensity.current) { small.lineHeight.toDp() }
+            androidx.compose.foundation.text.BasicText(
+                label,
+                style = small.copy(color = Palette.TextSecondary),
+                maxLines = 1,
+                modifier = Modifier.height(labelHeight).wrapContentHeight(Alignment.Bottom),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = small.fontSize),
+            )
+            androidx.compose.foundation.text.BasicText(
+                value,
+                style = large.copy(color = Palette.Ivory),
+                maxLines = 1,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = large.fontSize),
+            )
         } else {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))

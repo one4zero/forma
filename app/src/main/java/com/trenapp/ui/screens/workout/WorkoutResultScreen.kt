@@ -219,11 +219,14 @@ private fun ResultRow(e: ExerciseResult, onOpen: () -> Unit, onEffort: (com.tren
             .clickable(onClick = onOpen)
             .padding(horizontal = 4.dp, vertical = 6.dp),
     ) {
-        Text(e.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-        if (e.exercise.trackType != TrackType.CARDIO) {
-            Spacer(Modifier.height(6.dp))
-            EffortRow(com.trenapp.domain.Effort.of(e.sets.mapNotNull { it.rpe }.maxOrNull()), onEffort)
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(e.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+            }
+            if (e.exercise.trackType != TrackType.CARDIO) {
+                EffortFaces(com.trenapp.domain.Effort.of(e.sets.mapNotNull { it.rpe }.maxOrNull()), onEffort, Modifier.padding(start = 4.dp))
+            }
         }
     }
 }

@@ -214,7 +214,7 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 
 ### Chips
 - **Filter pill**: Card fill, ivory label; when selected it turns to an ivory fill with ground-colour text. It sits on the ground: inside a Soft card an unselected pill disappears, so pickers inside cards use Card highest fills.
-- **Effort chips** («Легко», «Нормально», «Тяжело»): compact Card-highest pills under a done exercise; the chosen one turns ivory, tapping it again clears it.
+- **Effort faces** («Легко», «Нормально», «Тяжело»): three bare Rounded sentiment icons (very satisfied, satisfied, dissatisfied), 24 dp in 40 dp targets, at the right end of a done exercise row. Unrated, all three are secondary text. After a choice the other two shrink away to the right and the chosen face stays, ivory; tapping it opens the three again (chosen ivory, others hint). No colour emoji and no pills.
 - **Fact pill**: Card high, small label (reps, equipment, mechanic) on the exercise screen.
 
 ### Charts and numbers
@@ -237,9 +237,14 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - The Material 3 `NavigationBar` on Nav bar colour with five Rounded icons, with no indicator capsule. The active item is a lime icon over an ivory label; inactive icons and labels are secondary text.
 
 ### Nutrition day
-- One summary card: the fast line on fast days ("Ифтар в 15:58", time left on the right, a 4 dp ivory meter for the fasting hours), then calories left as a 28 sp figure with "X из Y" on the right, the kcal meter, four stacked macro meters in a row, and the water row: "Вода 0,8 из 2,8 л" over a teal meter, a compact "+250 мл" pill and a "⋯" button. Other volumes, a custom volume, the water calendar and "Убрать последнюю запись" (confirmed) live in a bottom sheet.
+- One summary card: the fast line on fast days ("Ифтар в 15:58", time left on the right, a 4 dp ivory meter for the fasting hours), then calories left as a 28 sp figure with "X из Y" on the right, the kcal meter, four stacked macro meters in a row, and the water row: "Вода 0,8 из 2,8 л" over a teal meter and a "⋯" button; the whole row opens the water sheet. All volumes (250 мл included), a custom volume, the water calendar and "Убрать последнюю запись" (confirmed) live in a bottom sheet.
 - Food search rows: a tap logs a portion, a bare pencil at the right edits the product itself (name, values per 100 g, piece weight, drink; "Убрать из списка" is a quiet confirmed link). "Свой продукт" and "Из JSON" are two compact pills over the list; the product dialog switches "Вручную / JSON" with segmented pills. JSON mode shows a monospace field with the template as placeholder, three quiet links (Шаблон, Копировать, Вставить) and a live line that names what was read or what is wrong.
 - Sports nutrition is the last row of the diary ("Спортпит"), collapsed to a list of names. "+" opens a bottom sheet with the supplement chips and dose panel; an entry shows its time and "до / во время / после тренировки" instead of grams, and kcal only when there are any.
+
+### Workout
+- A set row: the bare set number in secondary text (no circle), the weight and reps fields, and a **set check** at the right: an empty 28 dp ring (1.5 dp, hint colour) in a 44 dp target. Done, it fills ivory and a ground-colour check scales in; the fields drop their fill.
+- A done exercise is one row: thumbnail, name and result in muted text, effort faces at the right; the row opens its sets.
+- "Завершить тренировку" is the last item of the list, a compact pill centred under the supplements: tonal while sets are left, lime once every set is ticked. Nothing is pinned to the bottom except the pause bar while paused and the small rest button.
 
 ### Week strip (signature)
 - Seven circles for Monday to Sunday. Today has a 2 dp ivory ring. A finished day is "punched": an ivory fill with a ground-colour check mark.

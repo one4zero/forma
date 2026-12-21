@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -230,7 +231,13 @@ private fun AiExportCard() {
             container = Palette.CardHigh,
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Кнопка слева, ссылки справа; при крупном шрифте ссылки вместе переносятся на следующую строку, а не по слогам.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
         TonalButton(
             "Отправить",
             {
@@ -251,7 +258,7 @@ private fun AiExportCard() {
             icon = Icons.Rounded.Share,
             compact = true,
         )
-            Spacer(Modifier.weight(1f))
+            Row {
             QuietLink(
                 "Сохранить",
                 {
@@ -262,7 +269,7 @@ private fun AiExportCard() {
                 },
             )
             QuietLink(
-                "Скопировать",
+                "Копировать",
                 {
                     withText { text ->
                         if (text.length > 400_000) {
@@ -275,6 +282,7 @@ private fun AiExportCard() {
                     }
                 },
             )
+            }
         }
         status?.let {
             Spacer(Modifier.height(12.dp))
@@ -423,11 +431,33 @@ private fun SignalsCard() {
         HorizontalDivider(color = Palette.Divider)
         SwitchRow("Вибрация", null, signals.second) { on -> scope.launch { container.profileStore.setVibration(on) } }
         HorizontalDivider(color = Palette.Divider)
+        val context = androidx.compose.ui.platform.LocalContext.current
         if (status.overlay) {
             val capsule by container.profileStore.capsuleOn.collectAsStateWithLifecycle(initialValue = true)
             SwitchRow("Таймер у камеры", "Капсула с отдыхом, пока FORMA свёрнута", capsule) { on -> scope.launch { container.profileStore.setCapsule(on) } }
+            if (capsule) {
+                // Это уведомление шлёт сама система, и приложение убрать его не может: подсказываем, где оно скрывается.
+                Text(
+                    "Пока видна капсула, Android сам пишет «FORMA поверх других приложений». Скрыть: зажмите это уведомление в шторке.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextHint,
+                    modifier = Modifier.padding(end = 56.dp, bottom = 10.dp),
+                )
+            }
             HorizontalDivider(color = Palette.Divider)
         }
+        val liveIcon by container.profileStore.liveIconOn.collectAsStateWithLifecycle(initialValue = true)
+        SwitchRow(
+            "Значок в строке состояния",
+            if (liveIcon) "Пока идёт тренировка, значок FORMA слева вверху" else "Тренировка только в шторке, одной строкой",
+            liveIcon,
+        ) { on ->
+            scope.launch {
+                container.profileStore.setLiveIcon(on)
+                com.trenapp.domain.WorkoutLive.refresh(context)
+            }
+        }
+        HorizontalDivider(color = Palette.Divider)
         // Когда всё нужное включено, список свёрнут в одну строку.
         var open by rememberSaveable { mutableStateOf<Boolean?>(null) }
         val expanded = open ?: !status.essentialOk
@@ -458,17 +488,22 @@ private fun SignalsCard() {
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    // Переключается нажатием на всю строку, а не только на сам переключатель.
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
         androidx.compose.material3.Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = null,
             colors = androidx.compose.material3.SwitchDefaults.colors(
                 checkedThumbColor = Palette.Ground,
                 checkedTrackColor = Palette.Ivory,

@@ -41,6 +41,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SentimentDissatisfied
+import androidx.compose.material.icons.rounded.SentimentSatisfied
+import androidx.compose.material.icons.rounded.SentimentVerySatisfied
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreVert
@@ -73,6 +76,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -226,6 +231,19 @@ fun WorkoutScreen(
         }
     }
 
+    /** «Завершить тренировку»: если что-то не отмечено, сначала спрашиваем. */
+    fun requestFinish() {
+        val current = w ?: return
+        dialog = when {
+            current.doneSets == 0 -> FinishDialog.EMPTY
+            current.doneSets < current.totalSets -> FinishDialog.UNDONE
+            else -> {
+                finishWorkout()
+                FinishDialog.NONE
+            }
+        }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -307,7 +325,7 @@ fun WorkoutScreen(
             LazyColumn(
                 Modifier.fillMaxSize(),
                 // Снизу запас под плавающую кнопку, чтобы последний подход можно было прокрутить выше неё.
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (resting) 96.dp else 16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (resting) 96.dp else 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!signalStatus.essentialOk && !signalRowHidden) {
@@ -448,6 +466,17 @@ fun WorkoutScreen(
                         onOther = onAddFood,
                     )
                 }
+                // В самом конце списка, а не поверх него: до конца тренировки кнопка не мешает.
+                // Лаймовой становится, когда все подходы отмечены.
+                item(key = "finish") {
+                    Box(Modifier.fillMaxWidth().animateItem().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                        if (allDone) {
+                            PillButton("Завершить тренировку", { requestFinish() }, icon = Icons.Rounded.DoneAll, compact = true)
+                        } else {
+                            TonalButton("Завершить тренировку", { requestFinish() }, icon = Icons.Rounded.DoneAll, compact = true)
+                        }
+                    }
+                }
             }
 
             if (resting && r != null) {
@@ -477,9 +506,9 @@ fun WorkoutScreen(
             }
         }
 
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            when {
-                w.isPaused -> PauseBar(
+        if (w.isPaused) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                PauseBar(
                     pausedMs = wall - (w.session.pausedAt ?: wall),
                     onResume = {
                         scope.launch {
@@ -487,21 +516,6 @@ fun WorkoutScreen(
                             timer.resume()
                         }
                     },
-                )
-                else -> PillButton(
-                    "Завершить тренировку",
-                    {
-                        dialog = when {
-                            w.doneSets == 0 -> FinishDialog.EMPTY
-                            w.doneSets < w.totalSets -> FinishDialog.UNDONE
-                            else -> {
-                                finishWorkout()
-                                FinishDialog.NONE
-                            }
-                        }
-                    },
-                    Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.DoneAll,
                 )
             }
         }
@@ -722,7 +736,7 @@ private fun WarmupCard(done: Boolean, startExpanded: Boolean, onDone: () -> Unit
 
 /**
  * Сделанное упражнение одной строкой; по нажатию раскрывается, чтобы поправить подходы.
- * Под строкой — «Как прошло?»: от ответа зависит, сколько прибавить в следующий раз.
+ * Справа — «как прошло» лицами.
  */
 @Composable
 private fun DoneRow(we: WorkoutExercise, onClick: () -> Unit, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
@@ -730,45 +744,78 @@ private fun DoneRow(we: WorkoutExercise, onClick: () -> Unit, onEffort: (Effort?
     val effort = Effort.of(we.sets.filter { it.isDone }.mapNotNull { it.rpe }.maxOrNull())
     val rated = we.exercise.trackType != TrackType.CARDIO
     Surface(onClick = onClick, color = Palette.Card, shape = RoundedCornerShape(16.dp), modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExerciseThumb(container.exerciseImages.frames(we.exercise.id), size = 40.dp, background = Palette.CardHigh)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(summary(we), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Box(Modifier.size(28.dp).background(Palette.CardHighest, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Упражнение сделано", tint = Palette.Ivory, modifier = Modifier.size(16.dp))
-                }
+        Row(Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ExerciseThumb(container.exerciseImages.frames(we.exercise.id), size = 40.dp, background = Palette.CardHigh)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(summary(we), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (rated) {
-                EffortRow(effort, onEffort, Modifier.padding(start = 52.dp, top = 6.dp))
+                // От ответа зависит, сколько прибавить в следующий раз.
+                EffortFaces(effort, onEffort, Modifier.padding(start = 4.dp))
+            } else {
+                Icon(Icons.Rounded.ExpandMore, contentDescription = "Раскрыть подходы", tint = Palette.TextHint, modifier = Modifier.padding(horizontal = 8.dp))
             }
         }
     }
 }
 
-/** «Как прошло? Легко, Нормально, Тяжело»: повторное нажатие снимает отметку. */
+/** Лицо для оценки «как прошло»: от лёгкого к тяжёлому. */
+private fun Effort.face(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
+    Effort.EASY -> Icons.Rounded.SentimentVerySatisfied
+    Effort.OK -> Icons.Rounded.SentimentSatisfied
+    Effort.HARD -> Icons.Rounded.SentimentDissatisfied
+}
+
+/**
+ * «Как прошло?» тремя лицами: легко, нормально, тяжело. Пока оценки нет, видны все три.
+ * После выбора остальные уезжают вправо и остаётся одно; нажатие на него снова раскрывает выбор.
+ * Лица в цветах приложения: серые, выбранное — светлое.
+ */
 @Composable
-fun EffortRow(effort: Effort?, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (effort == null) {
-            Text("Как прошло?", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(end = 2.dp))
-        }
+fun EffortFaces(effort: Effort?, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val expanded = effort == null || open
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         Effort.entries.forEach { e ->
             val selected = e == effort
-            Surface(
-                onClick = { onEffort(if (selected) null else e) },
-                shape = CircleShape,
-                color = if (selected) Palette.Ivory else Palette.CardHigh,
-                contentColor = if (selected) Palette.Ground else Palette.TextSecondary,
+            androidx.compose.animation.AnimatedVisibility(
+                visible = expanded || selected,
+                enter = androidx.compose.animation.expandHorizontally(expandFrom = Alignment.End) + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.End) + androidx.compose.animation.fadeOut(),
             ) {
-                Text(
-                    e.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                val tint by androidx.compose.animation.animateColorAsState(
+                    when {
+                        selected -> Palette.Ivory
+                        effort == null -> Palette.TextSecondary
+                        else -> Palette.TextHint
+                    },
+                    label = "face",
                 )
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) {
+                            if (!expanded) {
+                                open = true
+                            } else {
+                                if (!selected) onEffort(e)
+                                open = false
+                            }
+                        }
+                        .semantics {
+                            contentDescription = when {
+                                !expanded -> "Как прошло: ${e.title.lowercase()}. Изменить"
+                                selected -> "${e.title}, выбрано"
+                                else -> "Как прошло: ${e.title.lowercase()}"
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(e.face(), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                }
             }
         }
     }
@@ -955,12 +1002,13 @@ private fun SetRow(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.size(30.dp).background(Palette.CardHighest, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("$number", style = MaterialTheme.typography.labelMedium, color = Palette.Ivory)
-            }
+            Text(
+                "$number",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (dim) Palette.TextHint else Palette.TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(18.dp),
+            )
             when (track) {
                 TrackType.WEIGHT_REPS, TrackType.BODYWEIGHT_REPS -> {
                     NumberField(
@@ -1045,24 +1093,11 @@ private fun SetRow(
                     )
                 }
             }
-            Surface(
-                onClick = { onToggle(set) },
-                shape = CircleShape,
-                color = if (set.isDone) Palette.Ivory else Palette.CardHighest,
-                modifier = Modifier.size(52.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.Check,
-                        contentDescription = if (set.isDone) "Подход $number сделан, отменить" else "Отметить подход $number",
-                        tint = if (set.isDone) Palette.Ground else Palette.TextHint,
-                    )
-                }
-            }
+            SetCheck(done = set.isDone, number = number, onClick = { onToggle(set) })
         }
         if (track == TrackType.CARDIO) {
             Row(
-                Modifier.padding(start = 38.dp, end = 60.dp),
+                Modifier.padding(start = 26.dp, end = 52.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CardioFields.of(exerciseId).forEach { f ->
@@ -1075,7 +1110,7 @@ private fun SetRow(
                 "Пульс средний ${set.hrAvg}, максимальный ${set.hrMax}",
                 style = MaterialTheme.typography.labelSmall,
                 color = Palette.TextHint,
-                modifier = Modifier.padding(start = 38.dp),
+                modifier = Modifier.padding(start = 26.dp),
             )
         }
         if (set.isDone && set.restSec > 0) {
@@ -1083,8 +1118,47 @@ private fun SetRow(
                 "Отдых после подхода ${restLabel(set.restSec)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = Palette.TextHint,
-                modifier = Modifier.padding(start = 38.dp),
+                modifier = Modifier.padding(start = 26.dp),
             )
+        }
+    }
+}
+
+/**
+ * Отметка подхода: пустое кольцо, по нажатию заливается и в нём проступает галочка.
+ * Кольцо небольшое, а нажимать можно по всему квадрату 44 dp.
+ */
+@Composable
+private fun SetCheck(done: Boolean, number: Int, onClick: () -> Unit) {
+    val fill by androidx.compose.animation.animateColorAsState(
+        if (done) Palette.Ivory else Palette.Ivory.copy(alpha = 0f),
+        androidx.compose.animation.core.tween(160),
+        label = "setFill",
+    )
+    val ring by androidx.compose.animation.animateColorAsState(
+        if (done) Palette.Ivory else Palette.TextHint,
+        androidx.compose.animation.core.tween(160),
+        label = "setRing",
+    )
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .toggleable(value = done, role = Role.Checkbox, onValueChange = { onClick() })
+            .semantics { contentDescription = "Подход $number сделан" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(28.dp).border(1.5.dp, ring, CircleShape).background(fill, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = done,
+                enter = androidx.compose.animation.scaleIn(initialScale = 0.5f) + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut(),
+            ) {
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = Palette.Ground, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

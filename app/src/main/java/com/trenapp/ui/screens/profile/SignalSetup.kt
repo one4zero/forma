@@ -62,7 +62,7 @@ data class SignalStatus(
     val notifications: Boolean,
     /** Канал «конец отдыха» (тот, что сейчас используется) не выключен. */
     val restChannel: Boolean,
-    /** Канал «идёт тренировка» не выключен. */
+    /** Канал «идёт тренировка» (со значком или без) не выключен. */
     val liveChannel: Boolean,
     /**
      * Android 16: можно показывать тренировку как Live Update. null — система старее или оболочка
@@ -75,6 +75,8 @@ data class SignalStatus(
     val overlay: Boolean,
     /** Что человек отметил сам: «battery», «autostart», «lockscreen». */
     val marked: Set<String> = emptySet(),
+    /** Значок в строке состояния включён: уведомление ведёт служба, иначе оно только в шторке. */
+    val liveIcon: Boolean = true,
 ) {
     /** Работа в фоне: по системе или по отметке человека (у vivo и похожих система этого не видит). */
     val batteryOk: Boolean get() = battery || MARK_BATTERY in marked
@@ -93,7 +95,13 @@ data class SignalStatus(
 private val promotionBlocked: Boolean
     get() = Build.MANUFACTURER.lowercase().let { it.contains("vivo") || it.contains("iqoo") }
 
-fun readSignalStatus(context: Context, sound: Boolean, vibration: Boolean, marked: Set<String> = emptySet()): SignalStatus {
+fun readSignalStatus(
+    context: Context,
+    sound: Boolean,
+    vibration: Boolean,
+    marked: Set<String> = emptySet(),
+    liveIcon: Boolean = true,
+): SignalStatus {
     val nm = context.getSystemService(NotificationManager::class.java)
     val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
     fun channelOn(id: String) = nm?.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
@@ -106,11 +114,13 @@ fun readSignalStatus(context: Context, sound: Boolean, vibration: Boolean, marke
     return SignalStatus(
         notifications = enabled,
         restChannel = channelOn(restId),
-        liveChannel = channelOn(WorkoutLive.CHANNEL),
-        promoted = if (enabled && !promotionBlocked) WorkoutLive.canPromote(context) else null,
+        liveChannel = channelOn(if (liveIcon) WorkoutLive.CHANNEL else WorkoutLive.CHANNEL_QUIET),
+        // Без значка тренировка в Live Updates не просится.
+        promoted = if (enabled && liveIcon && !promotionBlocked) WorkoutLive.canPromote(context) else null,
         battery = power?.isIgnoringBatteryOptimizations(context.packageName) ?: true,
         overlay = Settings.canDrawOverlays(context),
         marked = marked,
+        liveIcon = liveIcon,
     )
 }
 
@@ -124,12 +134,13 @@ fun rememberSignalStatus(): SignalStatus {
     val context = LocalContext.current
     val prefs by container.profileStore.signals.collectAsStateWithLifecycle(initialValue = true to true)
     val marked by container.profileStore.signalsMarked.collectAsStateWithLifecycle(initialValue = emptySet())
-    var status by remember { mutableStateOf(readSignalStatus(context, prefs.first, prefs.second, marked)) }
+    val liveIcon by container.profileStore.liveIconOn.collectAsStateWithLifecycle(initialValue = true)
+    var status by remember { mutableStateOf(readSignalStatus(context, prefs.first, prefs.second, marked, liveIcon)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, prefs, marked) {
+    LaunchedEffect(lifecycle, prefs, marked, liveIcon) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                status = readSignalStatus(context, prefs.first, prefs.second, marked)
+                status = readSignalStatus(context, prefs.first, prefs.second, marked, liveIcon)
                 delay(1000)
             }
         }
@@ -274,9 +285,11 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
             Divider()
             CheckRow(
                 ok = false,
-                title = "Тренировка на экране блокировки",
-                text = "Уведомление «Идёт тренировка» выключено",
-                action = "Включить" to { context.openNotificationSettings(WorkoutLive.CHANNEL) },
+                title = if (status.liveIcon) "Тренировка на экране блокировки" else "Тренировка в шторке",
+                text = if (status.liveIcon) "Уведомление «Идёт тренировка» выключено" else "Уведомление «Идёт тренировка, без значка» выключено",
+                action = "Включить" to {
+                    context.openNotificationSettings(if (status.liveIcon) WorkoutLive.CHANNEL else WorkoutLive.CHANNEL_QUIET)
+                },
             )
         }
         status.promoted?.let { promoted ->

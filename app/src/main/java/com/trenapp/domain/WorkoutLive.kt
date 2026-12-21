@@ -25,10 +25,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /** Что показать в живом уведомлении тренировки. Отдельно от Android, чтобы проверять тестами. */
@@ -108,26 +111,48 @@ object LiveText {
     }
 }
 
+
 /**
  * Живое уведомление идущей тренировки: время, отдых с обратным отсчётом, следующий подход.
- * Видно на экране блокировки. На Android 16 просится в «Live Updates»: значок с таймером
- * в строке состояния и крупная карточка на экране блокировки (у vivo — Origin Island).
- * Держится службой переднего плана: так система не выгружает приложение посреди тренировки
- * и сигнал об отдыхе приходит вовремя.
+ *
+ * Обычно его держит служба переднего плана: система не выгружает приложение посреди тренировки,
+ * уведомление видно на экране блокировки, а на Android 16 оно просится в «Live Updates».
+ * У такого уведомления всегда есть значок в строке состояния. Если человек его выключил,
+ * тренировку ведёт само приложение обычным свёрнутым уведомлением, только в шторке
+ * ([QuietLive]); сигнал об отдыхе всё равно приходит по будильнику.
  */
 object WorkoutLive {
     const val CHANNEL = "workout_live"
+    const val CHANNEL_QUIET = "workout_quiet"
     const val ID = 40
+    const val ID_QUIET = 41
     const val ACTION_ADD = "com.trenapp.live.ADD15"
     const val ACTION_SKIP = "com.trenapp.live.SKIP"
     const val EXTRA_OPEN_WORKOUT = "open_workout"
 
     /** Запустить, если идёт тренировка. Можно звать сколько угодно раз. */
     fun start(context: Context) {
-        try {
-            ContextCompat.startForegroundService(context, Intent(context, WorkoutLiveService::class.java))
-        } catch (_: Exception) {
-            // Запуск из фона запрещён (Android 12+): запустим, когда приложение откроют.
+        val app = context.applicationContext as? TrenApp ?: return
+        app.appScope.launch {
+            if (app.container.profileStore.liveIconOn.first()) {
+                QuietLive.stop()
+                try {
+                    ContextCompat.startForegroundService(app, Intent(app, WorkoutLiveService::class.java))
+                } catch (_: Exception) {
+                    // Запуск из фона запрещён (Android 12+): запустим, когда приложение откроют.
+                }
+            } else {
+                app.stopService(Intent(app, WorkoutLiveService::class.java))
+                QuietLive.start(app)
+            }
+        }
+    }
+
+    /** Значок включили или выключили: если тренировка идёт, переводим уведомление на новый способ. */
+    fun refresh(context: Context) {
+        val app = context.applicationContext as? TrenApp ?: return
+        app.appScope.launch {
+            if (app.container.workouts.unfinished.first() != null) start(app)
         }
     }
 
@@ -140,7 +165,13 @@ object WorkoutLive {
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        nm.createNotificationChannel(channel)
+        // Минимальная важность: без значка в строке состояния, в шторке одной строкой.
+        val quiet = NotificationChannel(CHANNEL_QUIET, "Идёт тренировка, без значка", NotificationManager.IMPORTANCE_MIN).apply {
+            description = "То же уведомление, но только в шторке: значка в строке состояния нет"
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        nm.createNotificationChannels(listOf(channel, quiet))
     }
 
     /** Android 16: разрешено ли показывать тренировку как Live Update. null — система старее. */
@@ -149,7 +180,7 @@ object WorkoutLive {
         return context.getSystemService(NotificationManager::class.java)?.canPostPromotedNotifications()
     }
 
-    fun build(context: Context, c: LiveContent?, sessionId: Long?): Notification {
+    fun build(context: Context, c: LiveContent?, sessionId: Long?, quiet: Boolean = false): Notification {
         val open = PendingIntent.getActivity(
             context,
             2,
@@ -158,7 +189,7 @@ object WorkoutLive {
                 .apply { if (sessionId != null) putExtra(EXTRA_OPEN_WORKOUT, sessionId) },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val b = NotificationCompat.Builder(context, CHANNEL)
+        val b = NotificationCompat.Builder(context, if (quiet) CHANNEL_QUIET else CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_forma)
             .setColor(0xFFC5F82A.toInt())
             .setContentTitle(c?.title ?: "Идёт тренировка")
@@ -168,8 +199,12 @@ object WorkoutLive {
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(if (Build.VERSION.SDK_INT >= 31) NotificationCompat.CATEGORY_WORKOUT else NotificationCompat.CATEGORY_PROGRESS)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setRequestPromotedOngoing(true)
+        if (quiet) {
+            b.setPriority(NotificationCompat.PRIORITY_MIN)
+        } else {
+            b.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .setRequestPromotedOngoing(true)
+        }
         if (c == null) return b.build()
         if (c.chronoAt != null) {
             b.setWhen(c.chronoAt).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(c.countDown)
@@ -177,9 +212,9 @@ object WorkoutLive {
             b.setShowWhen(false)
         }
         // Чип у камеры (и остров на vivo, Xiaomi, Samsung) показывает секундомер, если подписи нет.
-        c.chip?.let { b.setShortCriticalText(it) }
+        if (!quiet) c.chip?.let { b.setShortCriticalText(it) }
         if (c.total > 0) {
-            if (Build.VERSION.SDK_INT >= 36) {
+            if (Build.VERSION.SDK_INT >= 36 && !quiet) {
                 b.setStyle(
                     NotificationCompat.ProgressStyle()
                         .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(c.total).setColor(0xFFC5F82A.toInt())))
@@ -202,8 +237,57 @@ object WorkoutLive {
     )
 }
 
-/** Держит живое уведомление, пока идёт тренировка, и сама останавливается после неё. */
+/**
+ * Ведёт уведомление и капсулу у камеры, пока идёт тренировка, и возвращается, когда она закончилась.
+ * Общая часть для службы и для режима без значка.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun followWorkout(context: Context, capsule: WorkoutCapsule, quiet: Boolean) = coroutineScope {
+    val c = (context.applicationContext as TrenApp).container
+    val nm = context.getSystemService(NotificationManager::class.java)
+    val id = if (quiet) WorkoutLive.ID_QUIET else WorkoutLive.ID
+    var last: LiveContent? = null
+    val workout = c.workouts.unfinished
+        .flatMapLatest { s -> if (s == null) flowOf(null) else c.workouts.observe(s.id) }
+        .combine(c.restTimer.state) { w, r -> w to r }
+        .combine(c.restTimer.stopwatch) { (w, r), sw -> Triple(w, r, sw) }
+    // Капсула у камеры: только пока приложение свёрнуто и капсула включена.
+    val capsuleJob = launch {
+        combine(workout, AppVisibility.foreground, c.profileStore.capsuleOn, c.heartRate.bpm) { (w, r, sw), fg, on, bpm ->
+            (if (w != null && on && !fg) CapsuleText.state(w, r, sw) else null) to bpm
+        }.collect { (state, bpm) -> capsule.render(state, bpm) }
+    }
+    try {
+        workout
+            .takeWhile { it.first != null }
+            .collectLatest { (w, r, sw) ->
+                if (w == null) return@collectLatest
+                fun post() {
+                    val content = LiveText.content(w, r, sw, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+                    if (content == last) return
+                    last = content
+                    try {
+                        nm?.notify(id, WorkoutLive.build(context, content, w.session.id, quiet))
+                    } catch (_: SecurityException) {
+                    }
+                }
+                post()
+                // Когда отдых выйдет, уведомление меняется на «Пора: …».
+                if (r != null && r.frozenLeftMs == null) {
+                    val left = r.endsAt - SystemClock.elapsedRealtime()
+                    if (left > 0) {
+                        delay(left + 300)
+                        post()
+                    }
+                }
+            }
+    } finally {
+        capsuleJob.cancel()
+        capsule.hide()
+    }
+}
+
+/** Держит живое уведомление, пока идёт тренировка, и сама останавливается после неё. */
 class WorkoutLiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
@@ -228,49 +312,13 @@ class WorkoutLiveService : Service() {
                 return START_NOT_STICKY
             }
         }
-        if (job == null) job = scope.launch { follow() }
-        return START_STICKY
-    }
-
-    private suspend fun follow() {
-        val c = (application as TrenApp).container
-        val nm = getSystemService(NotificationManager::class.java)
-        var last: LiveContent? = null
-        val workout = c.workouts.unfinished
-            .flatMapLatest { s -> if (s == null) flowOf(null) else c.workouts.observe(s.id) }
-            .combine(c.restTimer.state) { w, r -> w to r }
-            .combine(c.restTimer.stopwatch) { (w, r), sw -> Triple(w, r, sw) }
-        // Капсула у камеры: только пока приложение свёрнуто и капсула включена.
-        scope.launch {
-            combine(workout, AppVisibility.foreground, c.profileStore.capsuleOn, c.heartRate.bpm) { (w, r, sw), fg, on, bpm ->
-                (if (w != null && on && !fg) CapsuleText.state(w, r, sw) else null) to bpm
-            }.collect { (state, bpm) -> capsule.render(state, bpm) }
-        }
-        workout
-            .collectLatest { (w, r, sw) ->
-                if (w == null) {
-                    stop()
-                    return@collectLatest
-                }
-                fun post() {
-                    val content = LiveText.content(w, r, sw, SystemClock.elapsedRealtime(), System.currentTimeMillis())
-                    if (content == last) return
-                    last = content
-                    try {
-                        nm?.notify(WorkoutLive.ID, WorkoutLive.build(this, content, w.session.id))
-                    } catch (_: SecurityException) {
-                    }
-                }
-                post()
-                // Когда отдых выйдет, уведомление меняется на «Пора: …».
-                if (r != null && r.frozenLeftMs == null) {
-                    val left = r.endsAt - SystemClock.elapsedRealtime()
-                    if (left > 0) {
-                        delay(left + 300)
-                        post()
-                    }
-                }
+        if (job == null) {
+            job = scope.launch {
+                followWorkout(this@WorkoutLiveService, capsule, quiet = false)
+                stop()
             }
+        }
+        return START_STICKY
     }
 
     private fun stop() {
@@ -284,6 +332,34 @@ class WorkoutLiveService : Service() {
         capsule.hide()
         scope.cancel()
         super.onDestroy()
+    }
+}
+
+/**
+ * Тренировка без значка в строке состояния: свёрнутое уведомление в шторке, его ведёт само приложение.
+ * Службы переднего плана нет, поэтому значка нет; пока видна капсула у камеры, система считает
+ * приложение заметным и не выгружает его.
+ */
+object QuietLive {
+    private var job: Job? = null
+
+    fun start(app: TrenApp) {
+        if (job?.isActive == true) return
+        WorkoutLive.ensureChannel(app)
+        val capsule = WorkoutCapsule(app)
+        job = app.appScope.launch {
+            try {
+                followWorkout(app, capsule, quiet = true)
+            } finally {
+                capsule.hide()
+                app.getSystemService(NotificationManager::class.java)?.cancel(WorkoutLive.ID_QUIET)
+            }
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
     }
 }
 

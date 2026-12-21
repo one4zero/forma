@@ -67,6 +67,7 @@ class ProfileStore(private val context: Context) {
         val explainedSignals = booleanPreferencesKey("explained_signals")
         val keptProgram = stringPreferencesKey("kept_program_for")
         val capsule = booleanPreferencesKey("capsule_on")
+        val liveIcon = booleanPreferencesKey("live_icon_on")
         val signalsMarked = stringSetPreferencesKey("signals_marked")
         val hrDevice = stringPreferencesKey("hr_device")
         val hrDeviceName = stringPreferencesKey("hr_device_name")
@@ -171,6 +172,13 @@ class ProfileStore(private val context: Context) {
 
     suspend fun setCapsule(on: Boolean) {
         context.dataStore.edit { it[Keys.capsule] = on }
+    }
+
+    /** Значок FORMA в строке состояния, пока идёт тренировка. Без него уведомление остаётся только в шторке. */
+    val liveIconOn: Flow<Boolean> = context.dataStore.data.map { it[Keys.liveIcon] ?: true }
+
+    suspend fun setLiveIcon(on: Boolean) {
+        context.dataStore.edit { it[Keys.liveIcon] = on }
     }
 
     /** Настройки, которые приложение проверить не может (автозапуск, экран блокировки): человек отметил их сам. */

@@ -9,6 +9,7 @@ import com.trenapp.ui.components.TonalButton
 import androidx.compose.material.icons.rounded.MoreHoriz
 import com.trenapp.domain.MealPlan
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -176,7 +177,6 @@ fun NutritionScreen(
                 drinkWater = drinkWater,
                 fast = if (fastDay) com.trenapp.ui.screens.fasting.fastState(fast, LocalDate.ofEpochDay(day), clock) else null,
                 onOpenFasting = onOpenFasting,
-                onAddWater = { ml -> scope.launch { repo.addWater(day, ml) } },
                 onMoreWater = { waterSheet = true },
             )
         }
@@ -293,7 +293,7 @@ fun NutritionScreen(
 }
 
 /**
- * Сводка дня: сколько ккал осталось, четыре нормы в ряд и вода с кнопкой «+250 мл».
+ * Сводка дня: сколько ккал осталось, четыре нормы в ряд и строка воды (объёмы — в меню).
  * В день поста сверху строка поста: сколько до ифтара или до конца сухура.
  */
 @Composable
@@ -304,7 +304,6 @@ private fun SummaryCard(
     drinkWater: Int,
     fast: com.trenapp.ui.screens.fasting.FastState?,
     onOpenFasting: () -> Unit,
-    onAddWater: (Int) -> Unit,
     onMoreWater: () -> Unit,
 ) {
     val kcal = targets.kcal
@@ -347,8 +346,15 @@ private fun SummaryCard(
             }
             androidx.compose.material3.HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(top = 12.dp))
         }
-        // Вода: одна строка, частый объём одной кнопкой, остальное в меню.
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Вода: одна строка; все объёмы, в том числе 250 мл, — в меню за тремя точками.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = "Добавить воду", onClick = onMoreWater),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("Вода", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
@@ -362,10 +368,9 @@ private fun SummaryCard(
                 Spacer(Modifier.height(6.dp))
                 Meter(water / targets.waterMl.toFloat(), Palette.Water, height = 5.dp)
             }
-            Spacer(Modifier.width(12.dp))
-            TonalButton("+250 мл", { onAddWater(250) }, compact = true)
+            Spacer(Modifier.width(8.dp))
             IconButton(onClick = onMoreWater) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = "Другой объём воды", tint = Palette.Ivory)
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = "Добавить воду", tint = Palette.Ivory)
             }
         }
         if (drinkWater > 0) {
