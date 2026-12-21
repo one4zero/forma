@@ -238,11 +238,12 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 
 ### Nutrition day
 - One summary card: the fast line on fast days ("Ифтар в 15:58", time left on the right, a 4 dp ivory meter for the fasting hours), then calories left as a 28 sp figure with "X из Y" on the right, the kcal meter, four stacked macro meters in a row, and the water row: "Вода 0,8 из 2,8 л" over a teal meter, a compact "+250 мл" pill and a "⋯" button. Other volumes, a custom volume, the water calendar and "Убрать последнюю запись" (confirmed) live in a bottom sheet.
+- Food search rows: a tap logs a portion, a bare pencil at the right edits the product itself (name, values per 100 g, piece weight, drink; "Убрать из списка" is a quiet confirmed link). "Свой продукт" and "Из JSON" are two compact pills over the list; the product dialog switches "Вручную / JSON" with segmented pills. JSON mode shows a monospace field with the template as placeholder, three quiet links (Шаблон, Копировать, Вставить) and a live line that names what was read or what is wrong.
 - Sports nutrition is the last row of the diary ("Спортпит"), collapsed to a list of names. "+" opens a bottom sheet with the supplement chips and dose panel; an entry shows its time and "до / во время / после тренировки" instead of grams, and kcal only when there are any.
 
 ### Week strip (signature)
 - Seven circles for Monday to Sunday. Today has a 2 dp ivory ring. A finished day is "punched": an ivory fill with a ground-colour check mark.
-- The same seven circles pick the weekly fasting days: Card highest when off, ivory with ground-colour text when on. The fast-day toggle is a "Пост" pill with a moon next to the Nutrition title: Card with secondary text when off, ivory with ground-colour text on a fast day. Removing the mark asks first.
+- The same seven circles pick the weekly fasting days: Card highest when off, ivory with ground-colour text when on. The fast-day toggle is a "Пост" pill with a moon at the right end of the Nutrition date line (the title row holds the calendar and day arrows): Card with secondary text when off, ivory with ground-colour text on a fast day. Removing the mark asks first.
 
 ### Exercise frames (signature)
 - The start and end images are stacked at one registered scale on a 4:3 Card, so the figure never jumps. "Движение" cross-fades them on a 2.6 s loop; "Начало" and "Конец" pin a frame. With system animations off, the start frame is shown.

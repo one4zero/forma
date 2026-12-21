@@ -141,30 +141,30 @@ fun NutritionScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(Modifier.padding(start = 4.dp, top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Питание", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
-                        Spacer(Modifier.width(12.dp))
-                        com.trenapp.ui.screens.fasting.FastDayPill(fastDay) {
-                            if (fastDay) unfast = true else scope.launch { container.profileStore.setFastDay(day, true) }
-                        }
+            // Заголовок и переход по дням — одна строка, дата и «Пост» — вторая: кнопка поста стоит у дня, к которому относится.
+            Column(Modifier.padding(start = 4.dp, top = 16.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Питание", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onOpenFoodCalendar) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь питания", tint = Palette.Ivory)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(dayTitle(day), style = MaterialTheme.typography.bodyLarge, color = Palette.TextSecondary)
+                    IconButton(onClick = { day -= 1 }) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
+                    }
+                    IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Следующий день",
+                            tint = if (day < today) Palette.Ivory else Palette.CardHighest,
+                        )
+                    }
                 }
-                IconButton(onClick = onOpenFoodCalendar) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь питания", tint = Palette.Ivory)
-                }
-                IconButton(onClick = { day -= 1 }) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
-                }
-                IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Следующий день",
-                        tint = if (day < today) Palette.Ivory else Palette.CardHighest,
-                    )
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(dayTitle(day), style = MaterialTheme.typography.bodyLarge, color = Palette.TextSecondary, modifier = Modifier.weight(1f))
+                    com.trenapp.ui.screens.fasting.FastDayPill(fastDay) {
+                        if (fastDay) unfast = true else scope.launch { container.profileStore.setFastDay(day, true) }
+                    }
+                    Spacer(Modifier.width(4.dp))
                 }
             }
         }

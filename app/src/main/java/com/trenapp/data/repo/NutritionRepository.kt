@@ -145,6 +145,49 @@ class NutritionRepository(
     )
 
     /**
+     * Правка продукта целиком: название, КБЖУ, вес штуки, напиток. Встроенный продукт помечается
+     * изменённым, чтобы обновление базы его не перезаписало. Записи в дневнике не меняются.
+     */
+    suspend fun updateFood(
+        id: Long,
+        name: String,
+        kcal: Double,
+        protein: Double,
+        fat: Double,
+        carbs: Double,
+        fiber: Double,
+        pieceGrams: Double?,
+        isDrink: Boolean,
+    ) {
+        val f = foods.get(id) ?: return
+        val water = when {
+            !isDrink -> 0.0
+            f.waterPer100 > 0 -> f.waterPer100
+            else -> (100.0 - protein - fat - carbs).coerceIn(0.0, 100.0)
+        }
+        foods.update(
+            f.copy(
+                name = name.trim(),
+                kcal = kcal.round1(),
+                protein = protein.round1(),
+                fat = fat.round1(),
+                carbs = carbs.round1(),
+                fiber = fiber.round1(),
+                servingName = if (pieceGrams == null) "" else f.servingName.ifBlank { "1 шт" },
+                servingGrams = pieceGrams ?: 0.0,
+                waterPer100 = water,
+                isEdited = f.isEdited || f.seedKey != null,
+            ),
+        )
+    }
+
+    /** Убирает продукт из списка. Записи в дневнике с ним остаются. */
+    suspend fun archiveFood(id: Long) {
+        val f = foods.get(id) ?: return
+        foods.update(f.copy(isArchived = true))
+    }
+
+    /**
      * @param values КБЖУ на 100 г, если их поправили при добавлении; null — как у продукта
      * @param at когда съели; null — сейчас
      */
