@@ -78,6 +78,8 @@ object Routes {
     const val ADVICE = "food_advice"
     const val EXERCISE_PROGRESS = "exercise_progress/{id}"
     const val FASTING = "fasting"
+    const val SETTINGS = "settings"
+    const val ABOUT = "about"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
     fun calendar(mode: String) = "calendar/$mode"
     fun food(meal: String, day: Long) = "food/$meal/$day"
@@ -307,7 +309,15 @@ private fun MainScaffold() {
                     onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
                     onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
                     onOpenFasting = { nav.navigate(Routes.FASTING) },
+                    onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                    onOpenAbout = { nav.navigate(Routes.ABOUT) },
                 )
+            }
+            composable(Routes.SETTINGS) {
+                com.trenapp.ui.screens.profile.SettingsScreen(onBack = { nav.popBackStack() })
+            }
+            composable(Routes.ABOUT) {
+                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.EDIT_PROFILE) {
                 val container = appContainer()

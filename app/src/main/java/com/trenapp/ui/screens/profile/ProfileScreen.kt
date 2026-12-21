@@ -36,7 +36,6 @@ import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.ProgramAdvisor
 import com.trenapp.ui.appContainer
-import com.trenapp.ui.components.BrandMark
 import com.trenapp.ui.components.InfoRow
 import com.trenapp.ui.components.ScreenHeader
 import com.trenapp.ui.components.SegmentedPills
@@ -47,23 +46,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.components.QuietLink
-import com.trenapp.ui.components.ValueLabel
 import com.trenapp.ui.screens.onboarding.OnboardingViewModel
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-private val restOptions = listOf(60, 90, 120, 180)
-
-private fun restLabel(sec: Int) = if (sec % 60 == 0) "${sec / 60} мин" else "${sec / 60}:${"%02d".format(sec % 60)}"
-
 @Composable
-fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit, onOpenFasting: () -> Unit = {}) {
+fun ProfileScreen(
+    onEditProfile: () -> Unit,
+    onOpenOverview: () -> Unit,
+    onOpenFasting: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+) {
     val container = appContainer()
     val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val t = NutritionCalculator.targets(profile)
-    val scope = rememberCoroutineScope()
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -105,23 +104,6 @@ fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit, onOpenF
             }
         }
         item {
-            SoftCard {
-                Text("Отдых между подходами", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                Text(
-                    "Для свободных тренировок: в программе отдых задан у каждого упражнения.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
-                Spacer(Modifier.height(10.dp))
-                SegmentedPills(
-                    options = restOptions.map(::restLabel),
-                    selected = restOptions.indexOf(profile.restTimerSec).coerceAtLeast(0),
-                    onSelect = { i -> scope.launch { container.profileStore.setRestTimer(restOptions[i]) } },
-                    container = Palette.CardHigh,
-                )
-            }
-        }
-        item {
             SoftCard(padding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
                 val today = java.time.LocalDate.now().toEpochDay()
                 val days = buildList {
@@ -144,24 +126,18 @@ fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit, onOpenF
                     },
                     onClick = onOpenFasting,
                 )
-            }
-        }
-        item { SignalsCard() }
-        item { PulseCard() }
-        item { AiExportCard() }
-        item { BackupCard() }
-        item {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                BrandMark(size = 32.dp)
-                Spacer(Modifier.height(8.dp))
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val version = remember {
-                    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-                }
-                Text("FORMA, версия $version", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
+                HorizontalDivider(Modifier.padding(horizontal = 4.dp), color = Palette.Divider)
+                com.trenapp.ui.components.ListRow(
+                    title = "Настройки",
+                    subtitle = "Сигналы, пульс, отдых, выгрузка и копия данных",
+                    onClick = onOpenSettings,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 4.dp), color = Palette.Divider)
+                com.trenapp.ui.components.ListRow(
+                    title = "О приложении",
+                    subtitle = "FORMA, версия ${rememberVersionName()}",
+                    onClick = onOpenAbout,
+                )
             }
         }
     }
@@ -174,7 +150,7 @@ private val exportPeriods = listOf(30 to "30 дней", 90 to "90 дней", 365
  * системное «Поделиться»: можно сразу выбрать ChatGPT, Claude, Gemini или мессенджер.
  */
 @Composable
-private fun AiExportCard() {
+internal fun AiExportCard() {
     val container = appContainer()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -307,7 +283,7 @@ private fun yearsWord(n: Int): String = when {
  * вручную — в файл, который можно положить на Google Диск.
  */
 @Composable
-private fun BackupCard() {
+internal fun BackupCard() {
     val container = appContainer()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -413,7 +389,7 @@ private fun BackupCard() {
 
 /** Звук и вибрация в конце отдыха и когда вышло время планки. */
 @Composable
-private fun SignalsCard() {
+internal fun SignalsCard() {
     val container = appContainer()
     val signals by container.profileStore.signals.collectAsStateWithLifecycle(initialValue = true to true)
     val scope = rememberCoroutineScope()

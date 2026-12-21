@@ -246,6 +246,10 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - A done exercise is one row: thumbnail, name and result in muted text, effort faces at the right; the row opens its sets.
 - "Завершить тренировку" is the last item of the list, a compact pill centred under the supplements: tonal while sets are left, lime once every set is ticked. Nothing is pinned to the bottom except the pause bar while paused and the small rest button.
 
+### Profile
+- The tab holds only who the user is: the profile card with "Изменить", then one list card at the end: "Пост", "Настройки", "О приложении", each a list row with a chevron.
+- "Настройки" is a second-level screen (back arrow and title, no tab bar): rest between sets, workout signals, heart rate, the AI export and the backup. "О приложении" shows the mark, name and version, two short paragraphs on what the app does and where the data lives, and a "Новые версии" row that opens the releases page.
+
 ### Week strip (signature)
 - Seven circles for Monday to Sunday. Today has a 2 dp ivory ring. A finished day is "punched": an ivory fill with a ground-colour check mark.
 - The same seven circles pick the weekly fasting days: Card highest when off, ivory with ground-colour text when on. The fast-day toggle is a "Пост" pill with a moon at the right end of the Nutrition date line (the title row holds the calendar and day arrows): Card with secondary text when off, ivory with ground-colour text on a fast day. Removing the mark asks first.
