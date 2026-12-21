@@ -73,13 +73,6 @@ fun CooldownCard(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Protein.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.AccessibilityNew, contentDescription = null, tint = Palette.Protein, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Заминка", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                 Text("5–10 минут после последнего подхода", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)

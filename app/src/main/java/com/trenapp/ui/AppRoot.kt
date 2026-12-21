@@ -76,6 +76,9 @@ object Routes {
     const val CALENDAR = "calendar/{mode}"
     const val OVERVIEW = "program_overview"
     const val ADVICE = "food_advice"
+    const val EXERCISE_PROGRESS = "exercise_progress/{id}"
+    const val FASTING = "fasting"
+    fun exerciseProgress(id: String) = "exercise_progress/$id"
     fun calendar(mode: String) = "calendar/$mode"
     fun food(meal: String, day: Long) = "food/$meal/$day"
     fun exercise(id: String) = "exercise/$id"
@@ -151,6 +154,7 @@ private fun MainScaffold() {
                     onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
                     onOpenDay = { nav.navigate(Routes.day(it)) },
                     onOpenResult = { nav.navigate(Routes.result(it, fresh = false)) },
+                    onOpenFasting = { nav.navigate(Routes.FASTING) },
                 )
             }
             composable(Routes.TRAINING) {
@@ -159,7 +163,18 @@ private fun MainScaffold() {
                     onOpenDay = { nav.navigate(Routes.day(it)) },
                     onOpenWorkout = { nav.navigate(Routes.workout(it)) },
                     onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
+                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
                 )
+            }
+            composable(Routes.EXERCISE_PROGRESS, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                com.trenapp.ui.screens.exercises.ExerciseProgressScreen(
+                    exerciseId = entry.arguments?.getString("id").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    onOpenTechnique = { nav.navigate(Routes.exercise(it)) },
+                )
+            }
+            composable(Routes.FASTING) {
+                com.trenapp.ui.screens.fasting.FastingSettingsScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.OVERVIEW) {
                 ProgramOverviewScreen(
@@ -176,6 +191,7 @@ private fun MainScaffold() {
                     onOpenFoodCalendar = { nav.navigate(Routes.calendar(CalendarMode.FOOD.name)) },
                     onOpenSupplementCalendar = { nav.navigate(Routes.calendar(CalendarMode.SUPPLEMENTS.name)) },
                     onOpenAdvice = { nav.navigate(Routes.ADVICE) },
+                    onOpenFasting = { nav.navigate(Routes.FASTING) },
                 )
             }
             composable(Routes.CALENDAR, arguments = listOf(navArgument("mode") { type = NavType.StringType })) { entry ->
@@ -205,7 +221,10 @@ private fun MainScaffold() {
                 com.trenapp.ui.screens.nutrition.FoodAdviceScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.PROGRESS) {
-                ProgressScreen(onOpenSession = { nav.navigate(Routes.result(it, fresh = false)) })
+                ProgressScreen(
+                    onOpenSession = { nav.navigate(Routes.result(it, fresh = false)) },
+                    onOpenExercise = { nav.navigate(Routes.exerciseProgress(it)) },
+                )
             }
             composable(Routes.DAY, arguments = listOf(navArgument("dayId") { type = NavType.LongType })) { entry ->
                 val dayId = entry.arguments?.getLong("dayId") ?: 0L
@@ -254,6 +273,7 @@ private fun MainScaffold() {
                     sessionId = sessionId,
                     onBack = { nav.popBackStack() },
                     onOpenExercise = { nav.navigate(Routes.exercise(it)) },
+                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
                     onAddExercise = { nav.navigate(Routes.pick(PickMode.ADD_WORKOUT, it)) },
                     onAddFood = { meal, day -> nav.navigate(Routes.food(meal.name, day)) },
                     onFinished = { id ->
@@ -275,6 +295,7 @@ private fun MainScaffold() {
                 ),
             ) { entry ->
                 WorkoutResultScreen(
+                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
                     sessionId = entry.arguments?.getLong("sessionId") ?: 0L,
                     justFinished = entry.arguments?.getBoolean("fresh") ?: false,
                     onDone = { nav.popBackStack() },
@@ -285,6 +306,7 @@ private fun MainScaffold() {
                 ProfileScreen(
                     onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
                     onOpenOverview = { nav.navigate(Routes.OVERVIEW) },
+                    onOpenFasting = { nav.navigate(Routes.FASTING) },
                 )
             }
             composable(Routes.EDIT_PROFILE) {
@@ -301,6 +323,7 @@ private fun MainScaffold() {
                 ExerciseDetailScreen(
                     exerciseId = backStack.arguments?.getString("id").orEmpty(),
                     onBack = { nav.popBackStack() },
+                    onOpenProgress = { nav.navigate(Routes.exerciseProgress(it)) },
                 )
             }
         }
@@ -325,10 +348,11 @@ private fun BottomBar(nav: NavHostController, current: String?) {
                 onClick = { if (!selected) nav.navigateTab(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = null) },
                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                // Без капсулы под иконкой: активный раздел — лимонная иконка и светлая подпись.
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Palette.OnLime,
+                    selectedIconColor = Palette.Lime,
                     selectedTextColor = Palette.Ivory,
-                    indicatorColor = Palette.Lime,
+                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                     unselectedIconColor = Palette.TextSecondary,
                     unselectedTextColor = Palette.TextSecondary,
                 ),

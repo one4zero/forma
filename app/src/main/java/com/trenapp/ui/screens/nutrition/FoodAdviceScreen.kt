@@ -70,6 +70,10 @@ import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** «на ужин»; в пост — «на ифтар». */
+fun MealType.forWhat(plan: com.trenapp.domain.MealPlan): String =
+    if (plan.fasting && this in plan.titles) "на " + plan.accusative.getValue(this) else forWhat()
+
 /** «на ужин» */
 fun MealType.forWhat(): String = when (this) {
     MealType.BREAKFAST -> "на завтрак"
@@ -78,6 +82,10 @@ fun MealType.forWhat(): String = when (this) {
     MealType.SNACK -> "на перекус"
     MealType.SUPPLEMENTS -> "из спортпита"
 }
+
+/** «в ужин»; в пост — «в ифтар». */
+fun MealType.into(plan: com.trenapp.domain.MealPlan): String =
+    if (plan.fasting && this in plan.titles) "в " + plan.accusative.getValue(this) else into()
 
 /** «в ужин» */
 fun MealType.into(): String = when (this) {
@@ -104,10 +112,11 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
     val meals by remember(today) { repo.meals(today) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val foods by repo.allFoods.collectAsStateWithLifecycle(initialValue = emptyList())
     val uses by remember(today) { repo.foodUse(today) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val plan = rememberMealPlan(today)
     val p = profile ?: return null
     if (foods.isEmpty()) return null
     val t = NutritionCalculator.targets(p)
-    return remember(t, totals, meals, foods, uses, meal) {
+    return remember(t, totals, meals, foods, uses, meal, plan) {
         FoodAdvisor.advise(
             targets = t,
             left = FoodAdvisor.remaining(t, totals.kcal, totals.protein, totals.fat, totals.carbs),
@@ -120,6 +129,7 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
             eatenFoodIds = meals.mapNotNull { it.foodId }.toSet(),
             now = LocalTime.now(),
             meal = meal,
+            plan = plan,
         )
     }
 }
@@ -133,6 +143,7 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
 @Composable
 fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Unit) {
     val advice = rememberFoodAdvice(null)
+    val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
     val repo = appContainer().nutrition
     val scope = rememberCoroutineScope()
     var variant by rememberSaveable { mutableIntStateOf(0) }
@@ -150,7 +161,7 @@ fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Uni
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 4.dp, end = 4.dp)) {
                 Text(
-                    hint?.title ?: advice?.let { "Что съесть ${it.meal.forWhat()}" } ?: "Подсказки на сегодня",
+                    hint?.title ?: advice?.let { "Что съесть ${it.meal.forWhat(todayPlan)}" } ?: "Подсказки на сегодня",
                     style = MaterialTheme.typography.titleMedium,
                     color = Palette.Ivory,
                 )
@@ -185,12 +196,12 @@ fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Uni
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TonalButton(
-                        "Добавить ${advice.meal.into()}",
+                        "Добавить ${advice.meal.into(todayPlan)}",
                         {
                             val meal = advice.meal
                             scope.launch {
                                 idea.items.forEach { repo.addEntry(LocalDate.now().toEpochDay(), meal, it.food, it.grams, portion = it.pieces) }
-                                added = "Добавлено ${meal.into()}: ${idea.items.size} ${productsWord(idea.items.size)}"
+                                added = "Добавлено ${meal.into(todayPlan)}: ${idea.items.size} ${productsWord(idea.items.size)}"
                             }
                         },
                         icon = Icons.Rounded.Add,
@@ -226,6 +237,7 @@ fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Uni
 fun FoodAdviceScreen(onBack: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<MealType?>(null) }
     val advice = rememberFoodAdvice(chosen)
+    val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
     val container = appContainer()
     val repo = container.nutrition
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
@@ -266,7 +278,7 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
             item { RemainingCard(advice) }
             item {
                 SegmentedPills(
-                    options = AdviceMeals.map { it.title },
+                    options = AdviceMeals.map { todayPlan.title(it) },
                     selected = AdviceMeals.indexOf(advice.meal).coerceAtLeast(0),
                     onSelect = { chosen = AdviceMeals[it] },
                     container = Palette.Card,
@@ -280,7 +292,7 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
             if (advice.ideas.isNotEmpty()) {
                 item {
                     Text(
-                        "Тарелка ${advice.meal.forWhat()}: до ${advice.mealKcal} ккал",
+                        "Тарелка ${advice.meal.forWhat(todayPlan)}: до ${advice.mealKcal} ккал",
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
                         modifier = Modifier.padding(start = 4.dp, top = 8.dp),
@@ -297,7 +309,7 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
                                 idea.items.forEach {
                                     repo.addEntry(LocalDate.now().toEpochDay(), idea.meal, it.food, it.grams, portion = it.pieces)
                                 }
-                                added = "Добавлено ${idea.meal.into()}: ${idea.items.size} ${productsWord(idea.items.size)}. Советы пересчитаны."
+                                added = "Добавлено ${idea.meal.into(todayPlan)}: ${idea.items.size} ${productsWord(idea.items.size)}. Советы пересчитаны."
                             }
                         },
                     )
@@ -320,7 +332,7 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
             }
             item {
                 Text(
-                    "Нажмите на продукт, чтобы поменять порцию и добавить его ${advice.meal.into()}. Это ориентир: " +
+                    "Нажмите на продукт, чтобы поменять порцию и добавить его ${advice.meal.into(todayPlan)}. Это ориентир: " +
                         "любую еду можно заменить похожей по белку и калориям.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
@@ -408,7 +420,7 @@ private fun IdeaCard(idea: MealIdea, title: String, onPick: (FoodPick) -> Unit, 
         Spacer(Modifier.height(6.dp))
         idea.items.forEach { PickRow(it, onClick = { onPick(it) }) }
         Spacer(Modifier.height(10.dp))
-        TonalButton("Добавить ${idea.meal.into()}", onAddAll, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+        TonalButton("Добавить ${idea.meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))}", onAddAll, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
     }
 }
 
@@ -446,7 +458,7 @@ private fun AddPickDialog(pick: FoodPick, meal: MealType, scope: kotlinx.corouti
         food = pick.food,
         day = today,
         initialGrams = pick.grams,
-        confirm = "Добавить ${meal.into()}",
+        confirm = "Добавить ${meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))}",
         onDismiss = onDone,
         onConfirm = { r ->
             onDone()

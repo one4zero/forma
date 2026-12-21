@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.domain.Effort
+import androidx.compose.material.icons.rounded.NightsStay
 import com.trenapp.domain.WorkoutLive
 import androidx.compose.material.icons.rounded.NotificationsOff
 
@@ -118,6 +120,7 @@ fun WorkoutScreen(
     onOpenExercise: (String) -> Unit,
     onAddExercise: (Long) -> Unit,
     onFinished: (Long?) -> Unit,
+    onOpenProgress: (String) -> Unit = {},
     onAddFood: (com.trenapp.data.model.MealType, Long) -> Unit,
 ) {
     val container = appContainer()
@@ -317,6 +320,22 @@ fun WorkoutScreen(
                         )
                     }
                 }
+                if (w.session.fasting) {
+                    item(key = "fasting") {
+                        Row(
+                            Modifier.animateItem().fillMaxWidth().padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.NightsStay, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Тренировка в пост: веса держим, 2–3 повтора в запасе, кардио спокойное. Голова кружится — остановитесь.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Palette.TextSecondary,
+                            )
+                        }
+                    }
+                }
                 item(key = "warmup") {
                     WarmupCard(
                         done = w.session.warmupDone,
@@ -342,6 +361,7 @@ fun WorkoutScreen(
                                 onAddSet = { scope.launch { repo.addSet(sessionId, we) } },
                                 onRemoveLastSet = { we.sets.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
                                 onTechnique = { onOpenExercise(we.exercise.id) },
+                                onProgress = { onOpenProgress(we.exercise.id) },
                                 onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, we.order) } },
                                 onFinishExercise = {},
                                 onCollapse = { opened = opened - we.order },
@@ -350,7 +370,12 @@ fun WorkoutScreen(
                                 modifier = Modifier.animateItem(),
                             )
                         } else {
-                            DoneRow(we, onClick = { opened = opened + we.order }, modifier = Modifier.animateItem())
+                            DoneRow(
+                                we,
+                                onClick = { opened = opened + we.order },
+                                onEffort = { eff -> scope.launch { repo.setEffort(sessionId, we.order, eff) } },
+                                modifier = Modifier.animateItem(),
+                            )
                         }
                     }
                 }
@@ -380,6 +405,7 @@ fun WorkoutScreen(
                         onAddSet = { scope.launch { repo.addSet(sessionId, we) } },
                         onRemoveLastSet = { we.sets.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
                         onTechnique = { onOpenExercise(we.exercise.id) },
+                        onProgress = { onOpenProgress(we.exercise.id) },
                         onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, we.order) } },
                         onFinishExercise = { scope.launch { repo.finishExercise(sessionId, we.order) } },
                         onCollapse = null,
@@ -669,13 +695,6 @@ private fun WarmupCard(done: Boolean, startExpanded: Boolean, onDone: () -> Unit
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Water.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.SelfImprovement, contentDescription = null, tint = Palette.Water, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Разминка", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                 Text("10–12 минут, без усталости", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
@@ -701,20 +720,55 @@ private fun WarmupCard(done: Boolean, startExpanded: Boolean, onDone: () -> Unit
     }
 }
 
-/** Сделанное упражнение одной строкой; по нажатию раскрывается, чтобы поправить подходы. */
+/**
+ * Сделанное упражнение одной строкой; по нажатию раскрывается, чтобы поправить подходы.
+ * Под строкой — «Как прошло?»: от ответа зависит, сколько прибавить в следующий раз.
+ */
 @Composable
-private fun DoneRow(we: WorkoutExercise, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DoneRow(we: WorkoutExercise, onClick: () -> Unit, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
     val container = appContainer()
+    val effort = Effort.of(we.sets.filter { it.isDone }.mapNotNull { it.rpe }.maxOrNull())
+    val rated = we.exercise.trackType != TrackType.CARDIO
     Surface(onClick = onClick, color = Palette.Card, shape = RoundedCornerShape(16.dp), modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ExerciseThumb(container.exerciseImages.frames(we.exercise.id), size = 40.dp, background = Palette.CardHigh)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(summary(we), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExerciseThumb(container.exerciseImages.frames(we.exercise.id), size = 40.dp, background = Palette.CardHigh)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(summary(we), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.size(28.dp).background(Palette.CardHighest, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, contentDescription = "Упражнение сделано", tint = Palette.Ivory, modifier = Modifier.size(16.dp))
+                }
             }
-            Box(Modifier.size(28.dp).background(Palette.CardHighest, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, contentDescription = "Упражнение сделано", tint = Palette.Ivory, modifier = Modifier.size(16.dp))
+            if (rated) {
+                EffortRow(effort, onEffort, Modifier.padding(start = 52.dp, top = 6.dp))
+            }
+        }
+    }
+}
+
+/** «Как прошло? Легко, Нормально, Тяжело»: повторное нажатие снимает отметку. */
+@Composable
+fun EffortRow(effort: Effort?, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (effort == null) {
+            Text("Как прошло?", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(end = 2.dp))
+        }
+        Effort.entries.forEach { e ->
+            val selected = e == effort
+            Surface(
+                onClick = { onEffort(if (selected) null else e) },
+                shape = CircleShape,
+                color = if (selected) Palette.Ivory else Palette.CardHigh,
+                contentColor = if (selected) Palette.Ground else Palette.TextSecondary,
+            ) {
+                Text(
+                    e.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
             }
         }
     }
@@ -751,6 +805,7 @@ private fun ExerciseBlock(
     onAddSet: () -> Unit,
     onRemoveLastSet: () -> Unit,
     onTechnique: () -> Unit,
+    onProgress: () -> Unit,
     onRemoveExercise: () -> Unit,
     onFinishExercise: () -> Unit,
     onCollapse: (() -> Unit)?,
@@ -785,6 +840,7 @@ private fun ExerciseBlock(
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.CardHigh) {
                     DropdownMenuItem(text = { Text("Техника выполнения") }, onClick = { menu = false; onTechnique() })
+                    DropdownMenuItem(text = { Text("Прогресс упражнения") }, onClick = { menu = false; onProgress() })
                     if (we.sets.size > 1) {
                         DropdownMenuItem(text = { Text("Убрать последний подход") }, onClick = { menu = false; onRemoveLastSet() })
                     }

@@ -57,8 +57,9 @@ private val restOptions = listOf(60, 90, 120, 180)
 private fun restLabel(sec: Int) = if (sec % 60 == 0) "${sec / 60} мин" else "${sec / 60}:${"%02d".format(sec % 60)}"
 
 @Composable
-fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit) {
+fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit, onOpenFasting: () -> Unit = {}) {
     val container = appContainer()
+    val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val t = NutritionCalculator.targets(profile)
     val scope = rememberCoroutineScope()
@@ -116,6 +117,31 @@ fun ProfileScreen(onEditProfile: () -> Unit, onOpenOverview: () -> Unit) {
                     selected = restOptions.indexOf(profile.restTimerSec).coerceAtLeast(0),
                     onSelect = { i -> scope.launch { container.profileStore.setRestTimer(restOptions[i]) } },
                     container = Palette.CardHigh,
+                )
+            }
+        }
+        item {
+            SoftCard(padding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+                val today = java.time.LocalDate.now().toEpochDay()
+                val days = buildList {
+                    if (fast.isFastDay(today)) add("сегодня пост")
+                    if (fast.weekdays.isNotEmpty()) {
+                        add(
+                            java.time.DayOfWeek.entries.filter { it in fast.weekdays }.joinToString(", ") {
+                                it.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag("ru"))
+                            },
+                        )
+                    }
+                    fast.periods.firstOrNull { it.end >= today }?.let { add(it.name.ifBlank { "период" }) }
+                }
+                com.trenapp.ui.components.ListRow(
+                    title = "Пост",
+                    subtitle = when {
+                        !fast.anyFasting -> "Сухур и ифтар по вашему городу, еда и тренировки под пост"
+                        days.isEmpty() -> fast.city?.name ?: "Город не выбран"
+                        else -> listOfNotNull(fast.city?.name, days.joinToString(", ")).joinToString(": ")
+                    },
+                    onClick = onOpenFasting,
                 )
             }
         }

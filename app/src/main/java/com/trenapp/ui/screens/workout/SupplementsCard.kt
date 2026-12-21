@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.workout
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
 import com.trenapp.data.repo.atTime
 import com.trenapp.data.repo.eatenAt
 import com.trenapp.ui.screens.nutrition.TimeRow
@@ -166,6 +170,95 @@ fun DaySupplementsCard(
     )
 }
 
+/**
+ * Спортпит из дневника питания: меню снизу экрана с добавками и дозой. После записи меню
+ * закрывается, запись появляется в строке «Спортпит» дневника.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SupplementsSheet(
+    day: Long,
+    onOther: (MealType, Long) -> Unit,
+    onOpenCalendar: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val spans = rememberSessionSpans(day)
+    val isToday = day == LocalDate.now().toEpochDay()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Palette.Card,
+    ) {
+        Column(Modifier.padding(start = 20.dp, end = 12.dp, bottom = 16.dp).navigationBarsPadding()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+                IconButton(onClick = { onDismiss(); onOpenCalendar() }) {
+                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь добавок", tint = Palette.Ivory)
+                }
+            }
+            SupplementsCardBody(
+                title = "",
+                note = null,
+                entries = emptyList(),
+                logDay = day,
+                timingChoices = IntakeTiming.entries,
+                defaultTiming = if (isToday) IntakeLink.suggest(System.currentTimeMillis(), spans) else IntakeTiming.NONE,
+                explicitDefault = false,
+                onOther = { onDismiss(); onOther(MealType.SUPPLEMENTS, day) },
+                onOpenCalendar = null,
+                onEditPortion = null,
+                sessions = spans,
+                modifier = Modifier.padding(end = 8.dp),
+                plain = true,
+                onAdded = onDismiss,
+            )
+        }
+    }
+}
+
+/** Тренировки вокруг дня (с запасом в сутки назад и окно после): по ним видно «до», «во время» или «после». */
+@Composable
+fun rememberSessionSpans(day: Long): List<SessionSpan> {
+    val container = appContainer()
+    val zone = ZoneId.systemDefault()
+    val date = LocalDate.ofEpochDay(day)
+    val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
+    val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    val sessions by remember(day) { container.workouts.sessionsBetween(dayStart - DAY_MS, dayEnd + IntakeLink.WINDOW_MS) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    return remember(sessions) { sessions.map { SessionSpan(it.startedAt, it.finishedAt) } }
+}
+
+/** Правка записи спортпита из дневника: когда принимали, порция, удаление. */
+@Composable
+fun SupplementEntryEditor(
+    e: MealEntryEntity,
+    onEditPortion: (MealEntryEntity) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val repo = appContainer().nutrition
+    val scope = rememberCoroutineScope()
+    val zone = ZoneId.systemDefault()
+    val spans = rememberSessionSpans(e.epochDay)
+    EntryDialog(
+        e = e,
+        current = e.intakeTiming(spans, zone),
+        onEditPortion = { onDismiss(); onEditPortion(e) },
+        onSave = { t, at ->
+            onDismiss()
+            scope.launch {
+                if (t != null) repo.setTiming(e.id, t)
+                if (at != null) repo.setEntryTime(e.id, at)
+            }
+        },
+        onDelete = {
+            onDismiss()
+            scope.launch { repo.deleteEntry(e.id) }
+        },
+        onDismiss = onDismiss,
+    )
+}
+
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 
 /**
@@ -187,6 +280,9 @@ private fun SupplementsCardBody(
     onEditPortion: ((MealEntryEntity) -> Unit)?,
     sessions: List<SessionSpan>,
     modifier: Modifier = Modifier,
+    /** Без карточки и без списка принятого: содержимое меню снизу экрана. */
+    plain: Boolean = false,
+    onAdded: (() -> Unit)? = null,
 ) {
     val container = appContainer()
     val repo = container.nutrition
@@ -195,12 +291,19 @@ private fun SupplementsCardBody(
     var open by rememberSaveable { mutableStateOf<Supplement?>(null) }
     var opened by remember { mutableStateOf<MealEntryEntity?>(null) }
 
-    SoftCard(
-        modifier,
-        padding = if (onOpenCalendar != null) PaddingValues(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp) else PaddingValues(16.dp),
-    ) {
+    val frame: @Composable (@Composable () -> Unit) -> Unit = { content ->
+        if (plain) {
+            Column(modifier) { content() }
+        } else {
+            SoftCard(
+                modifier,
+                padding = if (onOpenCalendar != null) PaddingValues(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp) else PaddingValues(16.dp),
+            ) { content() }
+        }
+    }
+    frame {
         Column(Modifier.padding(end = if (onOpenCalendar != null) 8.dp else 0.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (title.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
                 if (onOpenCalendar != null) {
                     IconButton(onClick = onOpenCalendar) {
@@ -212,7 +315,7 @@ private fun SupplementsCardBody(
                 Spacer(Modifier.height(4.dp))
                 Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (plain) 4.dp else 12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Supplement.entries.forEach { s ->
                     Chip(s.title, selected = open == s) { open = if (open == s) null else s }
@@ -233,11 +336,12 @@ private fun SupplementsCardBody(
                         scope.launch {
                             repo.addDose(logDay, s, dose, timing.takeIf { explicitDefault || touched })
                             container.profileStore.setLastDose(s.name, remembered)
+                            onAdded?.invoke()
                         }
                     }
                 }
             }
-            if (entries.isNotEmpty()) {
+            if (entries.isNotEmpty() && !plain) {
                 Spacer(Modifier.height(12.dp))
                 entries.forEach { (e, timing) ->
                     Row(

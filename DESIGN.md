@@ -135,9 +135,9 @@ components:
   nav-bar:
     backgroundColor: "{colors.nav-bar}"
     textColor: "{colors.text-secondary}"
-  nav-indicator-active:
-    backgroundColor: "{colors.lime}"
-    textColor: "{colors.on-lime}"
+  nav-item-active:
+    textColor: "{colors.ivory}"
+    iconColor: "{colors.lime}"
 ---
 
 # Design System: FORMA
@@ -156,7 +156,7 @@ Key characteristics:
 ## Colors
 
 ### Primary
-- **Lime** `#C5F82A`, used for the primary pill button and the active navigation indicator only. Text on lime is `#1A1714`.
+- **Lime** `#C5F82A`, used for the primary pill button and the active tab icon only. Text on lime is `#1A1714`.
 
 ### Neutral
 - **Ground** `#1A1714`: page background and the window/splash colour.
@@ -213,7 +213,8 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - **Press feedback**: a soft spring to 97 % scale (no bounce) on cards, pills and choice cards. Entrances do not animate.
 
 ### Chips
-- **Filter pill**: Card fill, ivory label; when selected it turns to an ivory fill with ground-colour text.
+- **Filter pill**: Card fill, ivory label; when selected it turns to an ivory fill with ground-colour text. It sits on the ground: inside a Soft card an unselected pill disappears, so pickers inside cards use Card highest fills.
+- **Effort chips** («Легко», «Нормально», «Тяжело»): compact Card-highest pills under a done exercise; the chosen one turns ivory, tapping it again clears it.
 - **Fact pill**: Card high, small label (reps, equipment, mechanic) on the exercise screen.
 
 ### Charts and numbers
@@ -222,6 +223,7 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - **Delta bars**: food per day grows up (over) or down (under) from a dashed norm line; colour follows the ±10 % rule (blue under, ivory in range, orange over). Today is left out until the day ends.
 - **Heatmap calendar**: food days are rounded 12 dp tiles tinted by the same rule, stronger for a bigger gap, with the delta in 9.5 sp under the date.
 - **Weight chart**: ivory 7-day average line over hint-coloured raw dots, an ivory 14 % → transparent fill, three kg gridlines and three date labels. Dragging shows an ivory tooltip with the nearest weigh-in.
+- **Exercise progress chart**: the weight chart's ivory line over the estimated one-rep max per session; deload and fasting sessions are hollow points and stay off the line's trend.
 - **Calorie ring**: 9 dp stroke on Card high, ivory progress, danger red for anything over the norm; the remaining kcal sits in the centre.
 - Lime never appears in a chart: it stays the colour of pressable things.
 
@@ -232,10 +234,15 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - Filled `TextField` on Card, 16 dp radius, no indicator line, label in secondary text, lime cursor. The last field of a form uses `ImeAction.Done`.
 
 ### Navigation
-- The Material 3 `NavigationBar` on Nav bar colour with five Rounded icons. The active item gets a lime pill indicator with an icon in `#1A1714`; inactive icons and labels are secondary text.
+- The Material 3 `NavigationBar` on Nav bar colour with five Rounded icons, with no indicator capsule. The active item is a lime icon over an ivory label; inactive icons and labels are secondary text.
+
+### Nutrition day
+- One summary card: the fast line on fast days ("Ифтар в 15:58", time left on the right, a 4 dp ivory meter for the fasting hours), then calories left as a 28 sp figure with "X из Y" on the right, the kcal meter, four stacked macro meters in a row, and the water row: "Вода 0,8 из 2,8 л" over a teal meter, a compact "+250 мл" pill and a "⋯" button. Other volumes, a custom volume, the water calendar and "Убрать последнюю запись" (confirmed) live in a bottom sheet.
+- Sports nutrition is the last row of the diary ("Спортпит"), collapsed to a list of names. "+" opens a bottom sheet with the supplement chips and dose panel; an entry shows its time and "до / во время / после тренировки" instead of grams, and kcal only when there are any.
 
 ### Week strip (signature)
 - Seven circles for Monday to Sunday. Today has a 2 dp ivory ring. A finished day is "punched": an ivory fill with a ground-colour check mark.
+- The same seven circles pick the weekly fasting days: Card highest when off, ivory with ground-colour text when on. The fast-day toggle is a "Пост" pill with a moon next to the Nutrition title: Card with secondary text when off, ivory with ground-colour text on a fast day. Removing the mark asks first.
 
 ### Exercise frames (signature)
 - The start and end images are stacked at one registered scale on a 4:3 Card, so the figure never jumps. "Движение" cross-fades them on a 2.6 s loop; "Начало" and "Конец" pin a frame. With system animations off, the start frame is shown.
@@ -250,7 +257,8 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 
 ### Don't:
 - Don't put labels above headings (kickers or eyebrows), use uppercase labels, or join meta strings with middle dots.
-- Don't put icons on tinted squares as decoration, or build pages from identical icon+title+text cards. The one exception is the tip row: the tint names the topic (protein blue, calories orange, water teal, sleep violet, training ivory), and the rows sit inside one card, divided by a hairline.
+- Don't put icons on tinted squares, circles or capsules, anywhere: not in tips, warnings, section headers or the tab bar. An icon that carries meaning stands bare, 18 dp, on the first line of its title, like a glyph; tips keep their topic colour this way (protein blue, calories orange, water teal, sleep violet, training ivory). An icon that only decorates a section title is removed. Circles stay only where they are the control or the state itself: stepper buttons, week-strip days.
+- Don't build pages from identical icon+title+text cards.
 - Don't add borders or shadows to cards, or use more than one card radius.
 - Don't colour data, selection or headings lime.
 - Don't use emoji or text glyphs as icons.

@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +75,7 @@ fun WorkoutResultScreen(
     justFinished: Boolean,
     onDone: () -> Unit,
     onAddFood: (com.trenapp.data.model.MealType, Long) -> Unit,
+    onOpenProgress: (String) -> Unit = {},
 ) {
     val container = appContainer()
     var result by remember { mutableStateOf<WorkoutResult?>(null) }
@@ -166,7 +169,31 @@ fun WorkoutResultScreen(
                     }
                 }
             }
-            items(r.exercises) { ResultRow(it) }
+            if (justFinished && r.exercises.any { it.exercise.trackType != TrackType.CARDIO && it.sets.none { s -> s.rpe != null } }) {
+                item {
+                    Text(
+                        "Отметьте, как прошли упражнения: от этого зависит, сколько прибавить в следующий раз.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+            items(r.exercises) { ex ->
+                ResultRow(
+                    ex,
+                    onOpen = { onOpenProgress(ex.exercise.id) },
+                    onEffort = { eff ->
+                        val order = ex.sets.firstOrNull()?.exerciseOrder ?: return@ResultRow
+                        result = r.copy(
+                            exercises = r.exercises.map { x ->
+                                if (x === ex) x.copy(sets = x.sets.map { it.copy(rpe = eff?.rpe) }) else x
+                            },
+                        )
+                        scope.launch { container.workouts.setEffort(sessionId, order, eff) }
+                    },
+                )
+            }
         }
         Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             PillButton(if (justFinished) "Готово" else "Назад", onDone, Modifier.fillMaxWidth())
@@ -175,7 +202,7 @@ fun WorkoutResultScreen(
 }
 
 @Composable
-private fun ResultRow(e: ExerciseResult) {
+private fun ResultRow(e: ExerciseResult, onOpen: () -> Unit, onEffort: (com.trenapp.domain.Effort?) -> Unit) {
     val text = when (e.exercise.trackType) {
         TrackType.CARDIO -> e.sets.joinToString(", ") {
             val params = com.trenapp.domain.CardioFields.describe(it, com.trenapp.domain.CardioFields.of(e.exercise.id))
@@ -185,8 +212,18 @@ private fun ResultRow(e: ExerciseResult) {
         TrackType.BODYWEIGHT_REPS -> Progression.describe(e.sets, bodyweight = true)
         TrackType.WEIGHT_REPS -> Progression.describe(e.sets, bodyweight = false)
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+    ) {
         Text(e.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        if (e.exercise.trackType != TrackType.CARDIO) {
+            Spacer(Modifier.height(6.dp))
+            EffortRow(com.trenapp.domain.Effort.of(e.sets.mapNotNull { it.rpe }.maxOrNull()), onEffort)
+        }
     }
 }

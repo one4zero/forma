@@ -107,6 +107,8 @@ data class WorkoutSessionEntity(
     val pausedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val warmupDone: Boolean = false,
     @ColumnInfo(defaultValue = "0") val cooldownDone: Boolean = false,
+    /** Тренировка началась в часы поста (между рассветом и закатом в день поста). */
+    @ColumnInfo(defaultValue = "0") val fasting: Boolean = false,
 )
 
 @Entity(
@@ -145,6 +147,34 @@ data class WorkoutSetEntity(
     val hrAvg: Int? = null,
     /** Кардио: максимальный пульс за подход. */
     val hrMax: Int? = null,
+    /** Подход облегчён специально (разгрузка): в прогрессию и поиск застоя не идёт. */
+    @ColumnInfo(defaultValue = "0") val deload: Boolean = false,
+)
+
+/**
+ * Шаг при застое в упражнении или лёгкая неделя для всей программы.
+ * [kind] — [com.trenapp.domain.StepKind]. Для лёгкой недели [exerciseId] пустой.
+ */
+@Entity(tableName = "plateau_steps", indices = [Index("exerciseId")])
+data class PlateauStepEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val exerciseId: String? = null,
+    val kind: String,
+    val appliedAt: Long,
+    /** До какого времени действует (лёгкая неделя, блок в другом диапазоне, замена). */
+    val untilAt: Long? = null,
+    /** Шаг закрыт: разгрузка сделана, неделя закончена, диапазон или упражнение вернули. */
+    val closedAt: Long? = null,
+    /** Тренировка, в которой сделана разгрузка упражнения. */
+    val sessionId: Long? = null,
+    /** Упражнение программы, в котором меняли диапазон или упражнение. */
+    val programExerciseId: Long? = null,
+    /** Что было: диапазон «8-12» или id упражнения до замены. */
+    val fromValue: String = "",
+    /** Что стало: диапазон «5-8» или id нового упражнения. */
+    val toValue: String = "",
+    /** Стартовый вес в новом диапазоне, кг. */
+    val weight: Double? = null,
 )
 
 /** Вес тела и замеры, одна запись на день. */

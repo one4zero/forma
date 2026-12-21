@@ -52,6 +52,7 @@ interface ExerciseDao {
         RecipeIngredientEntity::class,
         MealEntryEntity::class,
         WaterEntryEntity::class,
+        PlateauStepEntity::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -63,10 +64,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bodyMetricDao(): BodyMetricDao
     abstract fun foodDao(): FoodDao
     abstract fun diaryDao(): DiaryDao
+    abstract fun plateauDao(): PlateauDao
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 7
+        const val VERSION = 8
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -163,9 +165,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 0.6: застой и разгрузки, тренировки в пост. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN fasting INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE workout_sets ADD COLUMN deload INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(PLATEAU_TABLE)
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_plateau_steps_exerciseId` ON `plateau_steps` (`exerciseId`)")
+            }
+        }
+
+        private const val PLATEAU_TABLE = "CREATE TABLE IF NOT EXISTS `plateau_steps` (" +
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `exerciseId` TEXT, `kind` TEXT NOT NULL, " +
+            "`appliedAt` INTEGER NOT NULL, `untilAt` INTEGER, `closedAt` INTEGER, `sessionId` INTEGER, " +
+            "`programExerciseId` INTEGER, `fromValue` TEXT NOT NULL, `toValue` TEXT NOT NULL, `weight` REAL)"
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 // Без WAL вся база лежит в одном файле: так её целиком забирает резервная копия Android
                 // и ручная копия в файл. Данных мало, скорость не страдает.
                 .setJournalMode(JournalMode.TRUNCATE)

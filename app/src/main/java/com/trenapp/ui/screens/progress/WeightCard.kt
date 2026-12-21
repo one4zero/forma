@@ -245,13 +245,8 @@ private fun PaceNote(v: PaceVerdict, profile: UserProfile) {
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            Modifier.size(32.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(12.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+        Spacer(Modifier.width(10.dp))
         Column {
             Text(
                 "Для цели «${profile.goal.short}»: от ${signed(v.range.start, 2)} до ${signed(v.range.endInclusive, 2)} кг в неделю",

@@ -153,11 +153,12 @@ object FoodAdvisor {
         eatenFoodIds: Set<Long>,
         now: LocalTime,
         meal: MealType? = null,
+        plan: MealPlan = MealPlan.NORMAL,
     ): FoodAdvice {
         val kcalByMeal = eaten.mapValues { it.value.kcal }
-        val upcoming = NutritionCoach.upcoming(targets.kcal, kcalByMeal, now)
+        val upcoming = NutritionCoach.upcoming(targets.kcal, kcalByMeal, now, plan)
         val target = meal ?: upcoming.firstOrNull() ?: MealType.SNACK
-        val need = if (target !in NutritionCoach.shares) {
+        val need = if (target !in plan.shares) {
             val kcal = minOf(left.kcal.coerceAtLeast(0.0), maxOf(250.0, targets.kcal * 0.15), 600.0)
             val k = if (left.kcal > 0) kcal / left.kcal else 0.0
             Remaining(kcal, left.protein.coerceAtLeast(0.0) * maxOf(k, 0.5), left.fat.coerceAtLeast(0.0) * k, left.carbs.coerceAtLeast(0.0) * k)
@@ -165,7 +166,7 @@ object FoodAdvisor {
             // Остаток делится между этим приёмом и другими, что ещё впереди.
             val meals = (upcoming + target).distinct()
             fun part(left: Double, get: (Eaten) -> Double) =
-                NutritionCoach.share(target, meals, left, eaten.mapValues { get(it.value) })
+                NutritionCoach.share(target, meals, left, eaten.mapValues { get(it.value) }, plan)
             Remaining(
                 kcal = part(left.kcal) { it.kcal },
                 protein = part(left.protein) { it.protein }.coerceAtLeast(minOf(left.protein.coerceAtLeast(0.0), 20.0)),

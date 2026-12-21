@@ -77,6 +77,7 @@ fun HomeScreen(
     onOpenOverview: () -> Unit,
     onOpenDay: (Long) -> Unit,
     onOpenResult: (Long) -> Unit,
+    onOpenFasting: () -> Unit = {},
 ) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
@@ -91,12 +92,20 @@ fun HomeScreen(
         .collectAsStateWithLifecycle(initialValue = com.trenapp.data.db.DayTotals())
     val water by remember(todayEpoch) { container.nutrition.water(todayEpoch) }.collectAsStateWithLifecycle(initialValue = 0)
     val meals by remember(todayEpoch) { container.nutrition.meals(todayEpoch) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
+    val fastToday = fast.isFastDay(todayEpoch)
+    val plan = com.trenapp.ui.screens.nutrition.rememberMealPlan(todayEpoch)
+    val clock = com.trenapp.ui.screens.fasting.rememberNow()
+    val deloadWeek by container.plateau.activeWeek.collectAsStateWithLifecycle(initialValue = null)
+    val hiddenTips by container.profileStore.hiddenTips.collectAsStateWithLifecycle(initialValue = emptySet())
+    val stalls by container.plateau.stalls.collectAsStateWithLifecycle(initialValue = emptyList())
     // Одна подсказка «что дальше»: сколько оставить на следующий приём пищи.
     val nextMeal = if (meals.isEmpty()) null else com.trenapp.domain.NutritionCoach.nextMeal(
         targets,
         meals.groupBy { m -> com.trenapp.data.model.MealType.entries.firstOrNull { it.name == m.mealType } ?: com.trenapp.data.model.MealType.SNACK }
             .mapValues { (_, list) -> com.trenapp.domain.MealIntake(list.sumOf { it.kcal }, list.sumOf { it.protein }) },
         java.time.LocalTime.now(),
+        plan,
     )
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weekStartMs = remember(monday) { monday.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
@@ -118,21 +127,43 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.padding(start = 4.dp, top = 8.dp)) {
-                Text(
-                    if (profile.name.isNotBlank()) "Привет, ${profile.name}" else "Привет",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Palette.Ivory,
-                )
-                Text(
-                    today.format(dateFormat).replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
-            }
+            // Заголовок главной — сегодняшняя дата, без приветствия.
+            Text(
+                today.format(dateFormat).replaceFirstChar { it.uppercase() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = Palette.Ivory,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+            )
         }
 
         item { com.trenapp.ui.screens.training.ProgramOutdatedCard(onRebuilt = onOpenOverview) }
+
+        if (fastToday) {
+            item(key = "fast") {
+                com.trenapp.ui.components.SoftCard(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                    com.trenapp.ui.screens.fasting.FastLine(
+                        com.trenapp.ui.screens.fasting.fastState(fast, today, clock),
+                        onClick = if (fast.city == null) onOpenFasting else onOpenNutrition,
+                    )
+                }
+            }
+        }
+        val weekStep = deloadWeek
+        if (weekStep != null || stalls.isNotEmpty()) {
+            item(key = "plateau") {
+                com.trenapp.ui.components.SoftCard(padding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+                    com.trenapp.ui.components.ListRow(
+                        title = if (weekStep != null) {
+                            "Лёгкая неделя до ${com.trenapp.ui.screens.training.dayMonth((weekStep.untilAt ?: 0) - 1)}"
+                        } else {
+                            "Прогресс встал: ${stalls.first().exercise.name}" + if (stalls.size > 1) " и ещё ${stalls.size - 1}" else ""
+                        },
+                        subtitle = if (weekStep != null) "Веса на 10 % ниже и подходов меньше" else "Что попробовать, во вкладке «Тренировки»",
+                        onClick = onOpenTraining,
+                    )
+                }
+            }
+        }
 
         item {
             val running = unfinished
@@ -254,10 +285,11 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
                 Meter(ratio(totals.kcal, targets.kcal), if (totals.kcal > targets.kcal * 1.1) Palette.Danger else Palette.Ivory, height = 6.dp)
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MiniMacro("Белок", "${totals.protein.roundToInt()}/${targets.protein}", ratio(totals.protein, targets.protein), Palette.Protein, Modifier.weight(1f), stacked = true)
                     MiniMacro("Жиры", "${totals.fat.roundToInt()}/${targets.fat}", ratio(totals.fat, targets.fat), Palette.Fat, Modifier.weight(1f), stacked = true)
                     MiniMacro("Углеводы", "${totals.carbs.roundToInt()}/${targets.carbs}", ratio(totals.carbs, targets.carbs), Palette.Carbs, Modifier.weight(1f), stacked = true)
+                    MiniMacro("Клетчатка", "${totals.fiber.roundToInt()}/${targets.fiber}", ratio(totals.fiber, targets.fiber), Palette.Fiber, Modifier.weight(1f), stacked = true)
                     MiniMacro("Вода, л", "${formatL(water)}/${formatL(targets.waterMl)}", ratio(water.toDouble(), targets.waterMl), Palette.Water, Modifier.weight(1f), stacked = true)
                 }
             }
@@ -266,17 +298,32 @@ fun HomeScreen(
             item { TipsCard(null, listOf(nextMeal.toTip())) }
         }
 
-        if (advice.isNotEmpty()) {
+        val shownAdvice = advice.filter { com.trenapp.ui.components.tipKey(it.title) !in hiddenTips }
+        val hiddenCount = advice.size - shownAdvice.size
+        val restore: () -> Unit = { scope.launch { container.profileStore.showHiddenTips() } }
+        if (shownAdvice.isNotEmpty()) {
             item { SectionTitle("Советы", Modifier.padding(start = 4.dp)) }
             item {
                 var all by rememberSaveable { mutableStateOf(false) }
                 Column {
-                    TipsCard(null, (if (all) advice else advice.take(2)).map { it.toTip() })
-                    if (advice.size > 2) {
-                        QuietLink(if (all) "Свернуть" else "Ещё ${advice.size - 2}", { all = !all }, Modifier.padding(start = 8.dp))
+                    TipsCard(
+                        null,
+                        (if (all) shownAdvice else shownAdvice.take(2)).map { it.toTip() },
+                        onHide = { tip -> scope.launch { container.profileStore.hideTip(com.trenapp.ui.components.tipKey(tip.title)) } },
+                    )
+                    if (shownAdvice.size > 2 || hiddenCount > 0) {
+                        Row(Modifier.padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (shownAdvice.size > 2) {
+                                QuietLink(if (all) "Свернуть" else "Ещё ${shownAdvice.size - 2}", { all = !all })
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (hiddenCount > 0) QuietLink("Скрытые: $hiddenCount", restore, color = Palette.TextHint)
+                        }
                     }
                 }
             }
+        } else if (hiddenCount > 0) {
+            item { QuietLink("Скрытые советы: $hiddenCount", restore, Modifier.padding(start = 8.dp), color = Palette.TextHint) }
         }
     }
 }

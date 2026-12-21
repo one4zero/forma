@@ -46,10 +46,11 @@ import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.theme.Palette
 
 @Composable
-fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
+fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress: (String) -> Unit = {}) {
     val container = appContainer()
     val flow = remember(exerciseId) { container.exercises.exercise(exerciseId) }
     val exercise by flow.collectAsStateWithLifecycle(initialValue = null)
+    val history by remember(exerciseId) { container.plateau.history(exerciseId) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val frames = remember(exerciseId) { container.exerciseImages.frames(exerciseId) }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
@@ -74,6 +75,22 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Facts(e)
+            if (history.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                SoftCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+                    val last = history.last()
+                    com.trenapp.ui.components.ListRow(
+                        title = "Ваш прогресс",
+                        subtitle = "${history.size} ${com.trenapp.domain.ruPlural(history.size, "тренировка", "тренировки", "тренировок")}, последняя: " +
+                            when (e.trackType) {
+                                com.trenapp.data.model.TrackType.CARDIO -> "${last.sets.sumOf { it.durationSec } / 60} мин"
+                                com.trenapp.data.model.TrackType.TIME -> last.sets.joinToString(", ") { "${it.durationSec} сек" }
+                                else -> com.trenapp.domain.Progression.describe(last.sets, e.trackType == com.trenapp.data.model.TrackType.BODYWEIGHT_REPS)
+                            },
+                        onClick = { onOpenProgress(e.id) },
+                    )
+                }
+            }
             Spacer(Modifier.height(20.dp))
             ExerciseFrames(frames)
             Spacer(Modifier.height(12.dp))
@@ -114,13 +131,8 @@ private fun Facts(e: Exercise) {
 private fun Cautions(items: List<String>) {
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Fat.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Palette.Fat, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.width(12.dp))
+            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Palette.Fat, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
             Text("Осторожно", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         }
         items.forEach { c ->

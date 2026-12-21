@@ -26,7 +26,7 @@ class CsvExport(private val app: Application, private val db: AppDatabase) {
             val header = listOf(
                 "Дата", "Начало", "Тренировка", "Длительность, мин", "Пауза, мин", "Упражнение", "Подход",
                 "Вес, кг", "Повторы", "Время, сек", "Скорость, км/ч", "Наклон, %", "Уровень", "Дистанция, км",
-                "Отдых после, сек", "Объём, кг", "Пульс средний", "Пульс макс.",
+                "Отдых после, сек", "Объём, кг", "Пульс средний", "Пульс макс.", "Как прошло", "Разгрузка", "Пост",
             )
             val out = StringBuilder("﻿")
             out.append(header.joinToString(";")).append("\r\n")
@@ -54,6 +54,9 @@ class CsvExport(private val app: Application, private val db: AppDatabase) {
                     if (r.weight > 0 && r.reps > 0) num(r.weight * r.reps) else "",
                     r.hrAvg?.toString().orEmpty(),
                     r.hrMax?.toString().orEmpty(),
+                    com.trenapp.domain.Effort.of(r.rpe)?.title?.lowercase().orEmpty(),
+                    if (r.deload) "да" else "",
+                    if (r.fasting) "да" else "",
                 )
                 out.append(cells.joinToString(";") { cell(it) }).append("\r\n")
             }

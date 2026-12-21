@@ -55,13 +55,31 @@ import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 
 @Composable
-fun ProgramTab(onOpenDay: (Long) -> Unit, onOpenWorkout: (Long) -> Unit, onOpenOverview: () -> Unit) {
+fun ProgramTab(
+    onOpenDay: (Long) -> Unit,
+    onOpenWorkout: (Long) -> Unit,
+    onOpenOverview: () -> Unit,
+    onOpenProgress: (String) -> Unit = {},
+) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val program by container.programs.active.collectAsStateWithLifecycle(initialValue = null)
     val unfinished by container.workouts.unfinished.collectAsStateWithLifecycle(initialValue = null)
+    val stalls by container.plateau.stalls.collectAsStateWithLifecycle(initialValue = emptyList())
+    val week by container.plateau.activeWeek.collectAsStateWithLifecycle(initialValue = null)
+    val weekReason by container.plateau.weekSuggestion.collectAsStateWithLifecycle(initialValue = null)
+    val returns by container.plateau.returns.collectAsStateWithLifecycle(initialValue = emptyList())
+    val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
+    val now = com.trenapp.ui.screens.fasting.rememberNow(60_000)
     val scope = rememberCoroutineScope()
     var rebuild by remember { mutableStateOf(false) }
+    val fastNote = if (fast.isFastDay(now.toLocalDate().toEpochDay())) {
+        fast.times(now.toLocalDate())?.let { t ->
+            if (now.toLocalTime() < t.iftar.plusMinutes(150)) "Сегодня пост. " + com.trenapp.domain.FastingAdvice.workoutTiming(t) + "." else null
+        } ?: "Сегодня пост: тренировка без отказа, веса держим, кардио спокойное."
+    } else {
+        null
+    }
 
     val p = program
     if (p == null) {
@@ -92,7 +110,34 @@ fun ProgramTab(onOpenDay: (Long) -> Unit, onOpenWorkout: (Long) -> Unit, onOpenO
                 },
                 onContinue = { id -> onOpenWorkout(id) },
                 onOpenOverview = onOpenOverview,
+                note = fastNote,
             )
+        }
+        if (week != null || weekReason != null) {
+            item(key = "week") {
+                DeloadWeekCard(
+                    active = week,
+                    reason = weekReason,
+                    onStart = { scope.launch { container.plateau.startWeek() } },
+                    onSkip = { scope.launch { container.plateau.skipWeek() } },
+                    onEnd = { s -> scope.launch { container.plateau.endWeek(s) } },
+                )
+            }
+        }
+        if (stalls.isNotEmpty() && week == null) {
+            item(key = "stalls") {
+                StallsCard(
+                    stalls,
+                    onApply = { s -> scope.launch { container.plateau.apply(s) } },
+                    onHold = { s -> scope.launch { container.plateau.apply(s, com.trenapp.domain.StepKind.HOLD) } },
+                    onOpen = onOpenProgress,
+                )
+            }
+        }
+        if (returns.isNotEmpty()) {
+            item(key = "returns") {
+                ReturnsCard(returns, onDecide = { r, revert -> scope.launch { container.plateau.finishReturn(r, revert) } })
+            }
         }
         item {
             DaysCard(
@@ -210,6 +255,7 @@ private fun ProgramHeader(
     onStart: (ProgramDayView) -> Unit,
     onContinue: (Long) -> Unit,
     onOpenOverview: () -> Unit,
+    note: String? = null,
 ) {
     val next = p.nextDay
     val frames = appContainer().exerciseImages
@@ -250,6 +296,10 @@ private fun ProgramHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.Ivory,
             )
+        }
+        if (note != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.Ivory)
         }
     }
 }

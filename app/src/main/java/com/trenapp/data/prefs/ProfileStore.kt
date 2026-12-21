@@ -1,5 +1,10 @@
 package com.trenapp.data.prefs
 
+import com.trenapp.domain.City
+import com.trenapp.domain.FajrMethod
+import com.trenapp.domain.FastPeriod
+import com.trenapp.domain.FastSettings
+import java.time.DayOfWeek
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -65,6 +70,100 @@ class ProfileStore(private val context: Context) {
         val signalsMarked = stringSetPreferencesKey("signals_marked")
         val hrDevice = stringPreferencesKey("hr_device")
         val hrDeviceName = stringPreferencesKey("hr_device_name")
+        val fastCity = stringPreferencesKey("fast_city")
+        val fastLat = doublePreferencesKey("fast_lat")
+        val fastLon = doublePreferencesKey("fast_lon")
+        val fastMethod = stringPreferencesKey("fast_method")
+        val fastSuhoorOffset = intPreferencesKey("fast_suhoor_offset")
+        val fastIftarOffset = intPreferencesKey("fast_iftar_offset")
+        val fastWeekdays = stringSetPreferencesKey("fast_weekdays")
+        val fastPeriods = stringSetPreferencesKey("fast_periods")
+        val fastOn = stringSetPreferencesKey("fast_days_on")
+        val fastOff = stringSetPreferencesKey("fast_days_off")
+        val hiddenTips = stringSetPreferencesKey("hidden_tips")
+    }
+
+    /** Советы на главной, которые прочитали и скрыли (ключ — [com.trenapp.ui.components.tipKey]). */
+    val hiddenTips: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenTips].orEmpty() }
+
+    suspend fun hideTip(key: String) {
+        context.dataStore.edit { it[Keys.hiddenTips] = it[Keys.hiddenTips].orEmpty() + key }
+    }
+
+    suspend fun showHiddenTips() {
+        context.dataStore.edit { it.remove(Keys.hiddenTips) }
+    }
+
+    /** Пост: дни и как считать время сухура и ифтара. */
+    val fastSettings: Flow<FastSettings> = context.dataStore.data.map { p ->
+        val name = p[Keys.fastCity]
+        val lat = p[Keys.fastLat]
+        val lon = p[Keys.fastLon]
+        FastSettings(
+            city = if (name != null && lat != null && lon != null) City(name, lat, lon) else null,
+            method = enumOr(p[Keys.fastMethod], FajrMethod.DUM_RF),
+            suhoorOffsetMin = p[Keys.fastSuhoorOffset] ?: 0,
+            iftarOffsetMin = p[Keys.fastIftarOffset] ?: 0,
+            weekdays = p[Keys.fastWeekdays].orEmpty().mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 1..7 }?.let(DayOfWeek::of) }.toSet(),
+            periods = p[Keys.fastPeriods].orEmpty().mapNotNull(FastPeriod::decode).sortedBy { it.start },
+            daysOn = p[Keys.fastOn].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
+            daysOff = p[Keys.fastOff].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
+        )
+    }
+
+    suspend fun setFastCity(city: City?) {
+        context.dataStore.edit {
+            if (city == null) {
+                it.remove(Keys.fastCity)
+                it.remove(Keys.fastLat)
+                it.remove(Keys.fastLon)
+            } else {
+                it[Keys.fastCity] = city.name
+                it[Keys.fastLat] = city.lat
+                it[Keys.fastLon] = city.lon
+            }
+        }
+    }
+
+    suspend fun setFastMethod(method: FajrMethod) {
+        context.dataStore.edit { it[Keys.fastMethod] = method.name }
+    }
+
+    suspend fun setFastOffsets(suhoor: Int, iftar: Int) {
+        context.dataStore.edit {
+            it[Keys.fastSuhoorOffset] = suhoor
+            it[Keys.fastIftarOffset] = iftar
+        }
+    }
+
+    suspend fun setFastWeekdays(days: Set<DayOfWeek>) {
+        context.dataStore.edit { it[Keys.fastWeekdays] = days.map { d -> d.value.toString() }.toSet() }
+    }
+
+    suspend fun addFastPeriod(period: FastPeriod) {
+        context.dataStore.edit { it[Keys.fastPeriods] = it[Keys.fastPeriods].orEmpty() + period.encode() }
+    }
+
+    suspend fun removeFastPeriod(period: FastPeriod) {
+        context.dataStore.edit { p ->
+            p[Keys.fastPeriods] = p[Keys.fastPeriods].orEmpty().filterNot { FastPeriod.decode(it) == period }.toSet()
+        }
+    }
+
+    /** Отметить день постом или снять отметку, даже если день входит в расписание. */
+    suspend fun setFastDay(epochDay: Long, fasting: Boolean) {
+        val d = epochDay.toString()
+        context.dataStore.edit { p ->
+            val on = p[Keys.fastOn].orEmpty()
+            val off = p[Keys.fastOff].orEmpty()
+            if (fasting) {
+                p[Keys.fastOn] = on + d
+                p[Keys.fastOff] = off - d
+            } else {
+                p[Keys.fastOn] = on - d
+                p[Keys.fastOff] = off + d
+            }
+        }
     }
 
     /** Капсула с таймером у камеры, пока приложение свёрнуто. */

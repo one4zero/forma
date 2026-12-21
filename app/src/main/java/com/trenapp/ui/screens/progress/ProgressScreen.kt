@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.progress
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,8 +79,9 @@ internal fun moreSteps(remaining: Int): List<Int> {
 }
 
 @Composable
-fun ProgressScreen(onOpenSession: (Long) -> Unit) {
+fun ProgressScreen(onOpenSession: (Long) -> Unit, onOpenExercise: (String) -> Unit = {}) {
     val container = appContainer()
+    val insights by container.plateau.insights.collectAsStateWithLifecycle(initialValue = emptyList())
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = emptyList())
     var limit by rememberSaveable { mutableIntStateOf(FIRST_PAGE) }
@@ -94,6 +96,10 @@ fun ProgressScreen(onOpenSession: (Long) -> Unit) {
     ) {
         item { ScreenHeader("Прогресс", Modifier.padding(start = 4.dp)) }
         item { WeightCard(profile, weights) }
+        val strength = insights.filter { it.status.trend != com.trenapp.domain.Trend.NEW }
+        if (strength.isNotEmpty()) {
+            item(key = "strength") { StrengthCard(strength, onOpenExercise) }
+        }
         item { ActivityCalendar(initialMode = CalendarMode.TRAINING, onOpenSession = onOpenSession) }
         item {
             SectionTitle(
@@ -156,3 +162,53 @@ private fun SessionRow(s: SessionSummary, onClick: () -> Unit) {
         onClick = onClick,
     )
 }
+
+/** Сила по упражнениям: что растёт, что держится, где встало. */
+@Composable
+private fun StrengthCard(items: List<com.trenapp.data.repo.ExerciseInsight>, onOpen: (String) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val shown = if (all) items else items.take(5)
+    val rising = items.count { it.status.trend == com.trenapp.domain.Trend.RISING }
+    SoftCard(
+        Modifier.animateContentSize(),
+        padding = PaddingValues(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+    ) {
+        Row(Modifier.padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Сила", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text(
+                "растёт в $rising из ${items.size}",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.TextSecondary,
+            )
+        }
+        shown.forEachIndexed { i, x ->
+            if (i > 0) HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+            ListRow(
+                title = x.exercise.name,
+                subtitle = strengthLine(x),
+                onClick = { onOpen(x.exercise.id) },
+            )
+        }
+        if (items.size > 5) {
+            QuietLink(if (all) "Свернуть" else "Все упражнения: ${items.size}", { all = !all })
+        }
+    }
+}
+
+private fun strengthLine(x: com.trenapp.data.repo.ExerciseInsight): String {
+    val st = x.status
+    val last = x.sessions.lastOrNull { it.regular }?.sets.orEmpty()
+    val now = when (x.exercise.trackType) {
+        com.trenapp.data.model.TrackType.TIME -> last.maxOfOrNull { it.durationSec }?.let { "$it сек" }
+        else -> if (last.isEmpty()) null else com.trenapp.domain.Progression.describe(last, x.exercise.trackType == com.trenapp.data.model.TrackType.BODYWEIGHT_REPS)
+    }
+    val trend = when (st.trend) {
+        com.trenapp.domain.Trend.RISING -> "Растёт"
+        com.trenapp.domain.Trend.HOLDING -> "Держится"
+        com.trenapp.domain.Trend.STALLED -> "Встал: ${st.without} ${com.trenapp.domain.ruPlural(st.without, "тренировка", "тренировки", "тренировок")} без роста"
+        com.trenapp.domain.Trend.DECLINING -> "Падает"
+        com.trenapp.domain.Trend.NEW -> "Мало данных"
+    }
+    return listOfNotNull(trend, now).joinToString(": ").let { if (st.trend == com.trenapp.domain.Trend.STALLED && now != null) "$trend\n$now" else it }
+}
+

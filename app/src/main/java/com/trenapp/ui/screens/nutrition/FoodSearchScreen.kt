@@ -80,7 +80,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
         }
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-            Text(meal.title, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
+            Text(rememberMealPlan(day).title(meal), style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
             Text(dayTitle(day), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         }
         TextField(

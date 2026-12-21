@@ -208,11 +208,48 @@ interface WorkoutDao {
     @Query(
         "SELECT s.id AS sessionId, s.title, s.startedAt, s.finishedAt, s.pausedMs, ws.exerciseId, e.name AS exerciseName, " +
             "ws.exerciseOrder, ws.setIndex, ws.weight, ws.reps, ws.durationSec, ws.distanceM, ws.speedKmh, ws.incline, " +
-            "ws.level, ws.restSec, ws.completedAt, ws.hrAvg, ws.hrMax, e.equipment FROM workout_sets ws " +
+            "ws.level, ws.restSec, ws.completedAt, ws.hrAvg, ws.hrMax, e.equipment, ws.rpe, ws.deload, s.fasting FROM workout_sets ws " +
             "JOIN workout_sessions s ON s.id = ws.sessionId LEFT JOIN exercises e ON e.id = ws.exerciseId " +
             "WHERE ws.isDone = 1 AND s.finishedAt IS NOT NULL ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
     )
     suspend fun exportRows(): List<ExportRow>
+
+    /**
+     * Рабочие подходы упражнения из последних [limit] завершённых тренировок (кроме [excludeSession]),
+     * от старых к новым: для прогрессии и поиска застоя.
+     */
+    @Query(
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+            "JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.exerciseId = :exerciseId AND ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL " +
+            "AND s.id IN (SELECT s2.id FROM workout_sessions s2 JOIN workout_sets w2 ON w2.sessionId = s2.id " +
+            "WHERE w2.exerciseId = :exerciseId AND w2.isDone = 1 AND s2.finishedAt IS NOT NULL AND s2.id != :excludeSession " +
+            "GROUP BY s2.id ORDER BY s2.startedAt DESC LIMIT :limit) " +
+            "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
+    )
+    suspend fun recentExerciseSets(exerciseId: String, excludeSession: Long, limit: Int): List<ExerciseSetRow>
+
+    /** Вся история упражнения: экран прогресса. */
+    @Query(
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+            "JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.exerciseId = :exerciseId AND ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL " +
+            "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
+    )
+    fun observeExerciseSets(exerciseId: String): Flow<List<ExerciseSetRow>>
+
+    /** Рабочие подходы всех упражнений с [from]: застой и обзор силы. */
+    @Query(
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+            "JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL AND s.startedAt >= :from " +
+            "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
+    )
+    fun observeSetsSince(from: Long): Flow<List<ExerciseSetRow>>
+
+    /** «Как прошло» упражнение: ощущение пишется в rpe всех его сделанных подходов в тренировке. */
+    @Query("UPDATE workout_sets SET rpe = :rpe WHERE sessionId = :sessionId AND exerciseOrder = :order AND isDone = 1")
+    suspend fun setEffort(sessionId: Long, order: Int, rpe: Double?)
 
     /** Завершённые тренировки с [from]: для выгрузки данных. */
     @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL AND startedAt >= :from ORDER BY startedAt")
@@ -224,6 +261,34 @@ interface WorkoutDao {
             "WHERE ws.isDone = 1 AND s.finishedAt IS NOT NULL AND s.startedAt >= :from ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
     )
     suspend fun doneSetsSince(from: Long): List<WorkoutSetEntity>
+}
+
+/** Подход вместе с датой и условиями тренировки. */
+data class ExerciseSetRow(
+    @androidx.room.Embedded val set: WorkoutSetEntity,
+    val startedAt: Long,
+    val sessionFasting: Boolean,
+)
+
+@Dao
+interface PlateauDao {
+    @Query("SELECT * FROM plateau_steps ORDER BY appliedAt")
+    fun observeAll(): Flow<List<PlateauStepEntity>>
+
+    @Query("SELECT * FROM plateau_steps ORDER BY appliedAt")
+    suspend fun getAll(): List<PlateauStepEntity>
+
+    @Insert
+    suspend fun insert(step: PlateauStepEntity): Long
+
+    @Update
+    suspend fun update(step: PlateauStepEntity)
+
+    @Query("UPDATE plateau_steps SET closedAt = :at WHERE sessionId = :sessionId AND closedAt IS NULL")
+    suspend fun closeForSession(sessionId: Long, at: Long)
+
+    @Query("UPDATE plateau_steps SET sessionId = NULL WHERE sessionId = :sessionId AND closedAt IS NULL")
+    suspend fun releaseSession(sessionId: Long)
 }
 
 data class ExportRow(
@@ -248,6 +313,9 @@ data class ExportRow(
     val hrAvg: Int?,
     val hrMax: Int?,
     val equipment: String?,
+    val rpe: Double? = null,
+    val deload: Boolean = false,
+    val fasting: Boolean = false,
 )
 
 @Dao

@@ -45,6 +45,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         val fromDay = days?.let { today.minusDays(it.toLong() - 1) } ?: LocalDate.ofEpochDay(0)
         val fromMs = fromDay.atStartOfDay(zone).toInstant().toEpochMilli()
         val profile = store.profile.first()
+        val fast = store.fastSettings.first()
         val workouts = db.workoutDao()
         val sessions = workouts.finishedSince(fromMs)
         val sets = workouts.doneSetsSince(fromMs).groupBy { it.sessionId }
@@ -66,7 +67,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             program(this, tracked)
             body(this, body)
             workouts(this, sessions, sets, tracked)
-            nutrition(this, meals, water, profile)
+            nutrition(this, meals, water, profile, fast, fromDay, today)
             supplements(this, meals, spans)
         }
     }
@@ -112,6 +113,9 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine("- Подход записан как «вес × повторы». «Отдых» — сколько секунд реально отдыхал после подхода.")
         out.appendLine("- Длительность тренировки — без пауз. Разминочные подходы не записываются.")
         out.appendLine("- «Пульс 128/151» у кардио — средний и максимальный пульс за подход, уд/мин (с часов или нагрудного датчика).")
+        out.appendLine("- «Легко», «нормально», «тяжело» после упражнения — как оно прошло по моим ощущениям.")
+        out.appendLine("- «Разгрузка» — упражнение специально сделано легче (минус 10 % веса); «лёгкая неделя» — так всю неделю.")
+        out.appendLine("- «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката.")
         out.appendLine("- Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом.")
         out.appendLine("- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель.")
         out.appendLine()
@@ -246,6 +250,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                 if (s.pausedMs >= 60_000) add("пауза ${s.pausedMs / 60_000} мин")
                 add("разминка ${if (s.warmupDone) "да" else "нет"}")
                 add("заминка ${if (s.cooldownDone) "да" else "нет"}")
+                if (s.fasting) add("в пост")
             }
             out.appendLine(extra.joinToString(", ").replaceFirstChar { it.uppercase() } + ".")
             if (s.note.isNotBlank()) out.appendLine("Заметка: ${s.note}")
@@ -263,7 +268,14 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                     TrackType.CARDIO -> done.joinToString(", ") { cardio(it) }
                 }
                 val rests = done.map { it.restSec }.filter { it > 0 }
-                out.appendLine("- $name: $line" + if (rests.isNotEmpty()) ". Отдых: ${rests.joinToString(", ")} с" else "")
+                val notes = listOfNotNull(
+                    "разгрузка".takeIf { done.any { it.deload } },
+                    com.trenapp.domain.Effort.of(done.mapNotNull { it.rpe }.maxOrNull())?.title?.lowercase(),
+                )
+                out.appendLine(
+                    "- $name: $line" + (if (rests.isNotEmpty()) ". Отдых: ${rests.joinToString(", ")} с" else "") +
+                        (if (notes.isNotEmpty()) ". " + notes.joinToString(", ").replaceFirstChar { it.uppercase() } else ""),
+                )
             }
             if (volume > 0) out.appendLine("Тоннаж: ${volume.roundToInt()} кг.")
             out.appendLine()
@@ -284,9 +296,23 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         meals: List<MealEntryEntity>,
         water: List<com.trenapp.data.db.WaterEntryEntity>,
         p: UserProfile,
+        fast: com.trenapp.domain.FastSettings,
+        from: LocalDate,
+        to: LocalDate,
     ) {
         out.appendLine("## Питание по дням")
         out.appendLine()
+        val firstDay = maxOf(from.toEpochDay(), (meals.minOfOrNull { it.epochDay } ?: to.toEpochDay()))
+        val fastDays = (firstDay..to.toEpochDay()).filter { fast.isFastDay(it) }
+        if (fastDays.isNotEmpty()) {
+            out.appendLine(
+                "Дни поста (без еды и воды от рассвета до заката): " +
+                    fastDays.joinToString(", ") { LocalDate.ofEpochDay(it).format(date) } +
+                    (fast.city?.let { " Время считается для города ${it.name}." } ?: "") +
+                    " В эти дни «Завтрак» в дневнике — сухур, «Ужин» — ифтар, «Перекус» — поздний ужин.",
+            )
+            out.appendLine()
+        }
         val byDay = meals.groupBy { it.epochDay }
         val waterByDay = water.groupBy { it.epochDay }.mapValues { (_, l) -> l.sumOf { it.ml } }
         val days = (byDay.keys + waterByDay.keys).sorted()

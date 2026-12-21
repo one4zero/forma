@@ -12,6 +12,26 @@ data class Suggestion(
     val message: String,
 )
 
+/** Обстоятельства, которые меняют обычную прогрессию. */
+data class ProgressionContext(
+    /** Как прошло упражнение в прошлый раз. */
+    val effort: Effort? = null,
+    /** Подходы тренировки перед прошлой: чтобы «тяжело» не держало вес бесконечно. */
+    val previous: List<WorkoutSetEntity> = emptyList(),
+    /** Последней была разгрузка: прогрессия идёт от тренировки до неё. */
+    val afterDeload: Boolean = false,
+    /** Прошлая обычная тренировка была в пост. */
+    val lastFasting: Boolean = false,
+    /** Сегодня тренировка в пост. */
+    val fastingNow: Boolean = false,
+    /** Сегодня разгрузка: одного упражнения или вся лёгкая неделя. */
+    val deload: DeloadKind? = null,
+    /** Первая тренировка в новом диапазоне повторов: стартовый вес. */
+    val rangeStart: Double? = null,
+)
+
+enum class DeloadKind { EXERCISE, WEEK }
+
 /**
  * Двойная прогрессия. Работаем в диапазоне повторов (например 8–12):
  * пока не во всех подходах сделан верх диапазона, вес тот же и цель — на повтор больше.
@@ -29,12 +49,18 @@ object Progression {
         reentry: Boolean,
         /** Ориентир по весу тела и опыту для первого раза ([StartingWeights]). */
         start: Double? = null,
+        ctx: ProgressionContext = ProgressionContext(),
     ): Suggestion {
         val count = sets.coerceAtLeast(1)
         if (exercise.trackType == TrackType.CARDIO) {
             val lastSet = last.maxByOrNull { it.durationSec }
             val lastMin = lastSet?.let { (it.durationSec + 30) / 60 }
             val params = lastSet?.let { CardioFields.describe(it, CardioFields.of(exercise.id)) }.orEmpty()
+            if (ctx.fastingNow) {
+                // В пост без воды долгое кардио обезвоживает: спокойно и коротко.
+                val minutes = minOf(lastMin ?: repsMin, FAST_CARDIO_MIN)
+                return Suggestion(null, List(count) { minutes }, "Пост: спокойный темп, не дольше $FAST_CARDIO_MIN минут")
+            }
             return Suggestion(
                 weight = null,
                 reps = List(count) { lastMin ?: repsMin },
@@ -49,13 +75,19 @@ object Progression {
             val best = last.maxOfOrNull { it.durationSec }
             val target = when {
                 best == null -> repsMin
+                ctx.fastingNow || ctx.deload != null -> best.coerceAtMost(repsMax)
                 best >= repsMax -> repsMax
+                ctx.effort == Effort.HARD -> best
                 else -> (best + 5).coerceAtMost(repsMax)
             }
             return Suggestion(
                 weight = null,
                 reps = List(count) { target },
-                message = if (best == null) "Держите ровную линию тела" else "В прошлый раз $best сек, цель $target сек",
+                message = when {
+                    best == null -> "Держите ровную линию тела"
+                    ctx.fastingNow -> "Пост: держим $target сек, без отказа"
+                    else -> "В прошлый раз $best сек, цель $target сек"
+                },
             )
         }
 
@@ -97,7 +129,21 @@ object Progression {
 
         val bodyweight = exercise.trackType == TrackType.BODYWEIGHT_REPS
         val top = last.maxOf { it.weight }
-        val summary = ("В прошлый раз: " + describe(last, bodyweight)).removeSuffix(".")
+        val step = exercise.weightStep.takeIf { it > 0 } ?: 2.5
+        val summary = ((if (ctx.afterDeload) "До разгрузки: " else "В прошлый раз: ") + describe(last, bodyweight)).removeSuffix(".")
+
+        ctx.rangeStart?.takeIf { it > 0 }?.let { w ->
+            return Suggestion(w, List(count) { repsMin }, "Новый диапазон $repsMin–$repsMax: начните с ${formatKg(w)} кг")
+        }
+        ctx.deload?.let { kind ->
+            val title = if (kind == DeloadKind.WEEK) "Лёгкая неделя" else "Разгрузка"
+            if (top <= 0) {
+                val reps = (last.map { it.reps }.average().toInt() - 3).coerceAtLeast(repsMin.coerceAtMost(5))
+                return Suggestion(top, List(count) { reps }, "$title: $reps повторов, на 3 меньше обычного, без отказа")
+            }
+            val w = Plateau.deloadWeight(top, step)
+            return Suggestion(w, List(count) { repsMin }, "$title: ${formatKg(w)} кг вместо ${formatKg(top)}, без отказа. Потом снова ${formatKg(top)} кг")
+        }
         if (!bodyweight && top == 0.0) {
             // Вес не записали: прибавлять не от чего, иначе подсказка предложит 2,5 кг на штангу.
             return Suggestion(
@@ -113,6 +159,33 @@ object Progression {
         // После перерыва вес тоже растёт, если верх диапазона взят: так он и возвращается
         // постепенно. Меньше подходов и запас повторов задаются отдельно.
         val reserve = if (reentry) ", без отказа" else ""
+        val sameReps = List(count) { i -> (lastReps.getOrNull(i) ?: lastReps.last()).coerceIn(repsMin, repsMax) }
+
+        // Пост: сил и воды меньше, прибавлять не время. Держим вес и повторы с запасом.
+        if (ctx.fastingNow && !mostlyBelowMin) {
+            return Suggestion(top, sameReps, "$summary. Пост: держим ${if (top > 0) formatKg(top) + " кг" else "результат"}, 2–3 повтора в запасе")
+        }
+        // Недобор в пост — не повод снижать вес.
+        if (ctx.lastFasting && mostlyBelowMin) {
+            return Suggestion(top, List(count) { repsMin }, "$summary. Это было в пост: вес оставляем, доберите до $repsMin повторов")
+        }
+        val heldBefore = ctx.previous.isNotEmpty() && ctx.previous.maxOf { it.weight } == top &&
+            ctx.previous.filter { it.weight == top }.all { it.reps >= repsMax }
+        when (ctx.effort) {
+            Effort.EASY -> if (allAtMax && top > 0 && !bodyweight) {
+                val next = top + 2 * step
+                return Suggestion(next, List(count) { repsMin }, "$summary. Было легко: сразу ${formatKg(next)} кг на $repsMin+ повторов$reserve")
+            } else if (!allAtMax && !mostlyBelowMin) {
+                val reps = List(count) { i -> ((lastReps.getOrNull(i) ?: lastReps.last()) + 2).coerceIn(repsMin, repsMax) }
+                return Suggestion(top, reps, "$summary. Было легко: на 2 повтора больше")
+            }
+            Effort.HARD -> if (allAtMax && !heldBefore) {
+                return Suggestion(top, List(count) { repsMax }, "$summary. Верх взят, но было тяжело: закрепите ${if (top > 0) formatKg(top) + " кг" else "результат"} ещё раз")
+            } else if (!allAtMax && !mostlyBelowMin) {
+                return Suggestion(top, sameReps, "$summary. Было тяжело: повторите результат чисто, без отказа")
+            }
+            else -> Unit
+        }
 
         return when {
             allAtMax -> {
@@ -123,7 +196,6 @@ object Progression {
                         message = "$summary. Верх диапазона взят: добавьте отягощение 2,5 кг или замедлите опускание",
                     )
                 } else {
-                    val step = exercise.weightStep.takeIf { it > 0 } ?: 2.5
                     val next = top + step
                     Suggestion(
                         weight = next,
@@ -133,7 +205,6 @@ object Progression {
                 }
             }
             mostlyBelowMin -> {
-                val step = exercise.weightStep.takeIf { it > 0 } ?: 2.5
                 val avg = lastReps.average()
                 val down = when {
                     top <= 0 || !lastReps.all { it < repsMin } -> top
@@ -175,6 +246,9 @@ object Progression {
             sets.joinToString(", ") { "${formatKg(it.weight)}×${it.reps}" }
         }
     }
+
+    /** Кардио в пост: не дольше, минут. */
+    const val FAST_CARDIO_MIN = 20
 
     private fun roundTo(value: Double, step: Double): Double {
         if (step <= 0) return value

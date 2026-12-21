@@ -1,0 +1,231 @@
+package com.trenapp.data.repo
+
+import com.trenapp.data.db.ExerciseDao
+import com.trenapp.data.db.PlateauDao
+import com.trenapp.data.db.PlateauStepEntity
+import com.trenapp.data.db.ProgramDao
+import com.trenapp.data.db.ProgramExerciseEntity
+import com.trenapp.data.db.WorkoutDao
+import com.trenapp.data.model.TrackType
+import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
+import com.trenapp.domain.ExerciseSession
+import com.trenapp.domain.ExerciseStatus
+import com.trenapp.domain.Plateau
+import com.trenapp.domain.PlateauAdvice
+import com.trenapp.domain.StepKind
+import com.trenapp.domain.Trend
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** Упражнение с его состоянием и тем, что предложить при застое. */
+data class ExerciseInsight(
+    val exercise: Exercise,
+    val status: ExerciseStatus,
+    val sessions: List<ExerciseSession>,
+    /** Упражнение из активной программы: шаги «диапазон» и «замена» меняют его там. */
+    val programItem: ProgramExerciseEntity?,
+    /** Цель с дефицитом калорий: удержание силы — уже хороший результат. */
+    val deficit: Boolean,
+    val advice: PlateauAdvice?,
+) {
+    val stalled: Boolean get() = status.trend == Trend.STALLED || status.trend == Trend.DECLINING
+}
+
+/** Возврат после блока в другом диапазоне или после замены упражнения. */
+data class ReturnItem(val step: PlateauStepEntity, val exercise: Exercise?, val back: Exercise?)
+
+/**
+ * Застой и разгрузки: состояние каждого упражнения, шаги лестницы и лёгкая неделя для всей программы.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlateauRepository(
+    private val workoutDao: WorkoutDao,
+    private val dao: PlateauDao,
+    private val programDao: ProgramDao,
+    private val exerciseDao: ExerciseDao,
+    private val programs: ProgramRepository,
+    private val store: ProfileStore,
+) {
+    val steps: Flow<List<PlateauStepEntity>> = dao.observeAll()
+
+    private val exercisesById: Flow<Map<String, Exercise>> =
+        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }
+
+    private val programItems: Flow<List<ProgramExerciseEntity>> = programDao.observeActive().flatMapLatest { p ->
+        if (p == null) flowOf(emptyList()) else programDao.observeProgramExercises(p.id)
+    }
+
+    /** Все упражнения с тренировками за 16 недель: от застоя к росту. */
+    val insights: Flow<List<ExerciseInsight>> = combine(
+        workoutDao.observeSetsSince(System.currentTimeMillis() - 16 * Plateau.WEEK),
+        steps,
+        exercisesById,
+        programItems,
+        store.profile,
+    ) { rows, steps, byId, items, profile ->
+        val now = System.currentTimeMillis()
+        val deficit = Plateau.inDeficit(profile.goal)
+        val inProgram = items.map { it.exerciseId }.toSet()
+        rows.groupBy { it.set.exerciseId }.mapNotNull { (id, list) ->
+            val e = byId[id] ?: return@mapNotNull null
+            if (e.trackType == TrackType.CARDIO) return@mapNotNull null
+            val sessions = ExerciseSession.group(list)
+            val status = Plateau.status(e.trackType, sessions, Plateau.since(id, steps), Plateau.threshold(profile.goal), now)
+            val item = items.firstOrNull { it.exerciseId == id }
+            val advice = if (status.trend == Trend.STALLED || status.trend == Trend.DECLINING) {
+                advise(e, sessions, status, item, steps, byId.values.toList(), inProgram, now)
+            } else {
+                null
+            }
+            ExerciseInsight(e, status, sessions, item, deficit, advice)
+        }.sortedWith(
+            compareBy<ExerciseInsight> {
+                when (it.status.trend) {
+                    Trend.DECLINING -> 0
+                    Trend.STALLED -> 1
+                    Trend.RISING -> 2
+                    Trend.HOLDING -> 3
+                    Trend.NEW -> 4
+                }
+            }.thenByDescending { it.sessions.lastOrNull()?.startedAt ?: 0L },
+        )
+    }
+
+    /** Застой в упражнениях: сначала те, что в программе. */
+    val stalls: Flow<List<ExerciseInsight>> = insights.map { list ->
+        list.filter { it.stalled }.sortedByDescending { it.programItem != null }
+    }
+
+    val activeWeek: Flow<PlateauStepEntity?> = steps.map { Plateau.activeWeek(it) }
+
+    /** Пора ли лёгкая неделя для всей программы: причина или null. */
+    val weekSuggestion: Flow<String?> = combine(
+        insights,
+        steps,
+        workoutDao.observeFinishedStartsSince(System.currentTimeMillis() - 20 * Plateau.WEEK),
+        programDao.observeActive(),
+    ) { insights, steps, starts, program ->
+        if (program == null || Plateau.activeWeek(steps) != null) return@combine null
+        // Пока идёт возвращение после перерыва, нагрузка и так снижена.
+        if (reentryDaysLeft(program) > 0) return@combine null
+        val stalled = insights.count { it.stalled && it.programItem != null }
+        Plateau.weekDue(stalled, starts, steps)
+    }
+
+    /** Блоки в другом диапазоне и замены, срок которых вышел. */
+    val returns: Flow<List<ReturnItem>> = combine(steps, exercisesById) { steps, byId ->
+        Plateau.dueReturns(steps).map { s ->
+            when (s.kind) {
+                StepKind.VARIANT.name -> ReturnItem(s, byId[s.toValue], byId[s.fromValue])
+                else -> ReturnItem(s, byId[s.exerciseId], null)
+            }
+        }
+    }
+
+    /** История одного упражнения, от старых тренировок к новым. */
+    fun history(exerciseId: String): Flow<List<ExerciseSession>> =
+        workoutDao.observeExerciseSets(exerciseId).map { ExerciseSession.group(it) }
+
+    fun insight(exerciseId: String): Flow<ExerciseInsight?> = insights.map { list -> list.firstOrNull { it.exercise.id == exerciseId } }
+
+    private fun advise(
+        e: Exercise,
+        sessions: List<ExerciseSession>,
+        status: ExerciseStatus,
+        item: ProgramExerciseEntity?,
+        steps: List<PlateauStepEntity>,
+        all: List<Exercise>,
+        inProgram: Set<String>,
+        now: Long,
+    ): PlateauAdvice {
+        val variant = Plateau.variantFor(e, all.filter { !it.isCustom || it.id == e.id }, inProgram)
+        val kind = Plateau.nextStep(e, steps.filter { it.exerciseId == e.id || it.kind == StepKind.WEEK.name }, item != null, variant, now)
+        val step = e.weightStep.takeIf { it > 0 } ?: 2.5
+        val last = sessions.lastOrNull { it.regular }?.let { Plateau.performance(e.trackType, it.sets) }
+        return when (kind) {
+            StepKind.RANGE -> {
+                val (min, max) = Plateau.altRange(item?.repsMin ?: e.repsMin, item?.repsMax ?: e.repsMax, e.mechanic)
+                PlateauAdvice(kind, min to max, Plateau.weightForRange(last?.e1rm ?: status.best?.e1rm ?: 0.0, min, step))
+            }
+            StepKind.VARIANT -> PlateauAdvice(kind, variant = variant)
+            else -> PlateauAdvice(StepKind.DELOAD, weight = last?.let { Plateau.deloadWeight(it.top, step) })
+        }
+    }
+
+    /** Применить шаг лестницы к упражнению. */
+    suspend fun apply(insight: ExerciseInsight, kind: StepKind = insight.advice?.kind ?: StepKind.DELOAD) {
+        val now = System.currentTimeMillis()
+        val e = insight.exercise
+        val item = insight.programItem
+        when (kind) {
+            StepKind.RANGE -> {
+                val pe = item ?: return
+                val range = insight.advice?.range ?: return
+                programs.setReps(pe.id, range.first, range.second)
+                dao.insert(
+                    PlateauStepEntity(
+                        exerciseId = e.id, kind = kind.name, appliedAt = now, untilAt = now + 5 * Plateau.WEEK,
+                        programExerciseId = pe.id, fromValue = "${pe.repsMin}-${pe.repsMax}", toValue = "${range.first}-${range.second}",
+                        weight = insight.advice.weight,
+                    ),
+                )
+            }
+            StepKind.VARIANT -> {
+                val pe = item ?: return
+                val v = insight.advice?.variant ?: return
+                programs.replaceExercise(pe.id, v.id, store.profile.first())
+                dao.insert(
+                    PlateauStepEntity(
+                        exerciseId = e.id, kind = kind.name, appliedAt = now, untilAt = now + 6 * Plateau.WEEK,
+                        programExerciseId = pe.id, fromValue = e.id, toValue = v.id,
+                    ),
+                )
+            }
+            StepKind.HOLD -> dao.insert(PlateauStepEntity(exerciseId = e.id, kind = kind.name, appliedAt = now, closedAt = now))
+            else -> dao.insert(PlateauStepEntity(exerciseId = e.id, kind = StepKind.DELOAD.name, appliedAt = now))
+        }
+    }
+
+    /** Лёгкая неделя для всей программы: 7 дней веса −10 % и меньше подходов. */
+    suspend fun startWeek() {
+        val now = System.currentTimeMillis()
+        dao.insert(PlateauStepEntity(kind = StepKind.WEEK.name, appliedAt = now, untilAt = now + 7 * Plateau.DAY))
+    }
+
+    suspend fun endWeek(step: PlateauStepEntity) = dao.update(step.copy(closedAt = System.currentTimeMillis()))
+
+    /** «Не сейчас»: две недели не напоминать. */
+    suspend fun skipWeek() {
+        val now = System.currentTimeMillis()
+        dao.insert(PlateauStepEntity(kind = StepKind.WEEK_SKIP.name, appliedAt = now, closedAt = now))
+    }
+
+    /** Вернуть прежний диапазон или упражнение ([revert]) либо оставить как есть. */
+    suspend fun finishReturn(item: ReturnItem, revert: Boolean) {
+        val s = item.step
+        if (revert) {
+            val pe = s.programExerciseId?.let { programDao.getProgramExercise(it) }
+            if (pe != null) {
+                when (s.kind) {
+                    StepKind.RANGE.name -> {
+                        val parts = s.fromValue.split("-").mapNotNull { it.toIntOrNull() }
+                        if (parts.size == 2) programs.setReps(pe.id, parts[0], parts[1])
+                    }
+                    StepKind.VARIANT.name -> if (pe.exerciseId == s.toValue) {
+                        programs.replaceExercise(pe.id, s.fromValue, store.profile.first())
+                    }
+                }
+            }
+        }
+        dao.update(s.copy(closedAt = System.currentTimeMillis()))
+    }
+
+    /** Отменить назначенную, но ещё не сделанную разгрузку. */
+    suspend fun cancel(step: PlateauStepEntity) = dao.update(step.copy(closedAt = System.currentTimeMillis()))
+}

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +59,12 @@ import com.trenapp.ui.theme.Palette
 /** Совет для списка: значок в цветном круге показывает тему, текст раскрывается по нажатию. */
 data class Tip(val icon: ImageVector, val tint: Color, val title: String, val text: String)
 
+/**
+ * Ключ скрытого совета: заголовок без цифр. Совет «Белок 187 г в день» не вернётся, когда норма
+ * станет 188 г, а другой совет — появится.
+ */
+fun tipKey(title: String): String = title.filter { !it.isDigit() }.replace(Regex("\\s+"), " ").trim()
+
 fun Advice.toTip(): Tip {
     val (icon, tint) = when (topic) {
         AdviceTopic.PROTEIN -> Icons.Rounded.Restaurant to Palette.Protein
@@ -98,7 +105,7 @@ fun CoachHint.toTip(): Tip {
 
 /** Несколько советов одной карточкой, строки разделены тонкой линией. */
 @Composable
-fun TipsCard(title: String?, tips: List<Tip>, modifier: Modifier = Modifier) {
+fun TipsCard(title: String?, tips: List<Tip>, modifier: Modifier = Modifier, onHide: ((Tip) -> Unit)? = null) {
     SoftCard(modifier, padding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) {
         if (title != null) {
             Text(
@@ -110,16 +117,17 @@ fun TipsCard(title: String?, tips: List<Tip>, modifier: Modifier = Modifier) {
         }
         tips.forEachIndexed { i, tip ->
             if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp, end = 16.dp), thickness = 1.dp, color = Palette.Divider)
-            TipRow(tip)
+            TipRow(tip, onHide = onHide?.let { hide -> { hide(tip) } })
         }
     }
 }
 
 @Composable
-fun TipRow(tip: Tip, modifier: Modifier = Modifier) {
+fun TipRow(tip: Tip, modifier: Modifier = Modifier, onHide: (() -> Unit)? = null) {
     var expanded by rememberSaveable(tip.title) { mutableStateOf(false) }
     var overflows by remember(tip.text) { mutableStateOf(false) }
-    val canExpand = overflows || expanded
+    // Скрываемый совет раскрывается всегда: внизу полного текста — «Понятно, скрыть».
+    val canExpand = overflows || expanded || onHide != null
     Row(
         modifier
             .fillMaxWidth()
@@ -128,13 +136,9 @@ fun TipRow(tip: Tip, modifier: Modifier = Modifier) {
             .animateContentSize(),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(tip.tint.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(tip.icon, contentDescription = null, tint = tip.tint, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(12.dp))
+        // Знак без подложки, на строке заголовка: цвет говорит, о чём совет.
+        Icon(tip.icon, contentDescription = null, tint = tip.tint, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(tip.title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
             Spacer(Modifier.height(2.dp))
@@ -146,6 +150,9 @@ fun TipRow(tip: Tip, modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
             )
+            if (expanded && onHide != null) {
+                QuietLink("Понятно, скрыть", onHide, Modifier.padding(top = 2.dp).offset(x = (-6).dp))
+            }
         }
         if (canExpand) {
             Icon(

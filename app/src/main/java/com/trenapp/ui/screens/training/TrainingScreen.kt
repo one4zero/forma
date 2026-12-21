@@ -77,6 +77,7 @@ fun TrainingScreen(
     onOpenDay: (Long) -> Unit,
     onOpenWorkout: (Long) -> Unit,
     onOpenOverview: () -> Unit,
+    onOpenProgress: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -86,7 +87,7 @@ fun TrainingScreen(
             Spacer(Modifier.height(16.dp))
         }
         when (tab) {
-            0 -> ProgramTab(onOpenDay = onOpenDay, onOpenWorkout = onOpenWorkout, onOpenOverview = onOpenOverview)
+            0 -> ProgramTab(onOpenDay = onOpenDay, onOpenWorkout = onOpenWorkout, onOpenOverview = onOpenOverview, onOpenProgress = onOpenProgress)
             else -> ExerciseLibrary(onSelect = onOpenExercise)
         }
     }
