@@ -82,6 +82,7 @@ class ProfileStore(private val context: Context) {
         val fastOn = stringSetPreferencesKey("fast_days_on")
         val fastOff = stringSetPreferencesKey("fast_days_off")
         val hiddenTips = stringSetPreferencesKey("hidden_tips")
+        val goalsReached = stringSetPreferencesKey("goals_reached")
     }
 
     /** Советы на главной, которые прочитали и скрыли (ключ — [com.trenapp.ui.components.tipKey]). */
@@ -93,6 +94,15 @@ class ProfileStore(private val context: Context) {
 
     suspend fun showHiddenTips() {
         context.dataStore.edit { it.remove(Keys.hiddenTips) }
+    }
+
+    /** Нормы дня, достижение которых уже отмечено всплеском: он бывает один раз, а не при каждом открытии. */
+    suspend fun goalsReached(epochDay: Long): Set<String> =
+        context.dataStore.data.first()[Keys.goalsReached].orEmpty().filter { it.startsWith("$epochDay:") }.map { it.substringAfter(':') }.toSet()
+
+    /** Хранится только один день: прошлые больше не нужны. */
+    suspend fun setGoalsReached(epochDay: Long, goals: Set<String>) {
+        context.dataStore.edit { it[Keys.goalsReached] = goals.map { g -> "$epochDay:$g" }.toSet() }
     }
 
     /** Пост: дни и как считать время сухура и ифтара. */

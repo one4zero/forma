@@ -43,11 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.DateRangePickerState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,11 +89,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -582,59 +575,14 @@ private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDi
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PeriodDialog(onPick: (FastPeriod) -> Unit, onDismiss: () -> Unit) {
-    val state = remember {
-        DateRangePickerState(locale = ru)
-    }
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            val a = state.selectedStartDateMillis
-            val b = state.selectedEndDateMillis ?: a
-            TextButton(
-                onClick = {
-                    if (a != null && b != null) {
-                        val d1 = Instant.ofEpochMilli(a).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                        val d2 = Instant.ofEpochMilli(b).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                        onPick(FastPeriod(minOf(d1, d2), maxOf(d1, d2), "Пост"))
-                    }
-                },
-                enabled = a != null,
-            ) { Text("Добавить", color = if (a != null) Palette.Lime else Palette.TextHint) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Palette.TextSecondary) } },
-        colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
-    ) {
-        DateRangePicker(
-            state = state,
-            showModeToggle = false,
-            title = {
-                Text(
-                    "Дни поста",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Palette.TextSecondary,
-                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                )
-            },
-            headline = {
-                val a = state.selectedStartDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                val b = state.selectedEndDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                Text(
-                    when {
-                        a == null -> "Первый день"
-                        b == null -> "${a.format(dayMonth)} — последний день"
-                        else -> "${a.format(dayMonth)} — ${b.format(dayMonth)}"
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Palette.Ivory,
-                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                )
-            },
-            modifier = Modifier.heightIn(max = 520.dp),
-        )
-    }
+    com.trenapp.ui.components.DateRangeDialog(
+        title = "Дни поста",
+        confirm = "Добавить",
+        onPick = { from, to -> onPick(FastPeriod(from, to, "Пост")) },
+        onDismiss = onDismiss,
+    )
 }
 
 /** Кнопка «Пост» у даты: включает или снимает пост на выбранный день. Включена — светлая. */

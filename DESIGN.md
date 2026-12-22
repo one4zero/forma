@@ -240,6 +240,8 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - One summary card: the fast line on fast days ("Ифтар в 15:58", time left on the right, a 4 dp ivory meter for the fasting hours), then calories left as a 28 sp figure with "X из Y" on the right, the kcal meter, four stacked macro meters in a row, and the water row: "Вода 0,8 из 2,8 л" over a teal meter and a "⋯" button; the whole row opens the water sheet. All volumes (250 мл included), a custom volume, the water calendar and "Убрать последнюю запись" (confirmed) live in a bottom sheet.
 - Food search rows: a tap logs a portion, a bare pencil at the right edits the product itself (name, values per 100 g, piece weight, drink; "Убрать из списка" is a quiet confirmed link). "Свой продукт" and "Из JSON" are two compact pills over the list; the product dialog switches "Вручную / JSON" with segmented pills. JSON mode shows a monospace field with the template as placeholder, three quiet links (Шаблон, Копировать, Вставить) and a live line that names what was read or what is wrong.
 - The entry dialog: grams (or pieces), "Во сколько" with a clock pill, and "Приём пищи" with a pill and a small chevron that opens a menu of that day's meals (on a fast day: Сухур, Ифтар, Поздний ужин; the current one has a check). At a large font the pill drops under its label instead of breaking it. Quiet links ("Поправить калории и БЖУ", "Удалить запись") wrap as whole words.
+- **Diary tabs** under the summary: filter pills, "Все" pinned at the left, the meals of that day scrolling beside it (fast day: Сухур, Ифтар, Поздний ужин). Today opens on the meal whose time it is, other days on "Все". A meal tab shows its entries open; the advice card below builds a plate for the open tab while that meal is still ahead.
+- **Goal burst**: when water, protein, fibre or calories reach the day's norm, an ivory glint runs along that meter and small drops of its colour leap off and fade, 1.5 s, once a day per goal, with a confirm haptic. Water also keeps a teal check beside the figure. No confetti, no dialog. With system animations off only the check remains.
 - Sports nutrition is the last row of the diary ("Спортпит"), collapsed to a list of names. "+" opens a bottom sheet with the supplement chips and dose panel; an entry shows its time and "до / во время / после тренировки" instead of grams, and kcal only when there are any.
 
 ### Workout
@@ -250,6 +252,9 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 ### Profile
 - The tab holds only who the user is: the profile card with "Изменить", then one list card at the end: "Пост", "Настройки", "О приложении", each a list row with a chevron.
 - "Настройки" is a second-level screen (back arrow and title, no tab bar): rest between sets, workout signals, heart rate, the AI export and the backup. "О приложении" shows the mark, name and version, two short paragraphs on what the app does and where the data lives, and a "Новые версии" row that opens the releases page.
+
+### Averages under the calendar
+- A second card, "В среднем", follows the calendar's mode (training, food, water, supplements): pills Неделя, Месяц, 3 месяца, Всё время, Свой период (a date range dialog; the pill then shows the dates). One figure in headline size with a delta pill against the norm, meters below, and a hint line naming the dates and how many days had records. Food and water leave out the unfinished today; days without food are "not logged", never zero.
 
 ### Week strip (signature)
 - Seven circles for Monday to Sunday. Today has a 2 dp ivory ring. A finished day is "punched": an ivory fill with a ground-colour check mark.

@@ -95,7 +95,7 @@ internal fun IntakeFilter(kinds: List<IntakeKind>, selected: String, onSelect: (
 }
 
 @Composable
-private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
+internal fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,

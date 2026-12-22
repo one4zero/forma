@@ -379,7 +379,14 @@ data class SessionStamp(val id: Long, val title: String, val startedAt: Long, va
 
 data class DayWater(val epochDay: Long, val ml: Int)
 
-data class DayKcal(val epochDay: Long, val kcal: Double, val protein: Double)
+data class DayKcal(
+    val epochDay: Long,
+    val kcal: Double,
+    val protein: Double,
+    val fat: Double = 0.0,
+    val carbs: Double = 0.0,
+    val fiber: Double = 0.0,
+)
 
 /** Итог за день: калории и БЖУ. */
 data class DayTotals(
@@ -432,10 +439,15 @@ interface DiaryDao {
     )
     suspend fun backfillFiber()
 
-    /** Калории и белок по дням периода (дни без записей не попадают). */
+    /**
+     * Калории, БЖУ и клетчатка по дням периода. Дни без еды не попадают: если записан один креатин,
+     * это не «съедено 0 ккал», а день, в который еду не записывали.
+     */
     @Query(
-        "SELECT epochDay, SUM(kcal) AS kcal, SUM(protein) AS protein FROM meal_entries " +
-            "WHERE epochDay BETWEEN :from AND :to GROUP BY epochDay",
+        "SELECT epochDay, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(fat) AS fat, SUM(carbs) AS carbs, " +
+            "SUM(fiber) AS fiber FROM meal_entries " +
+            "WHERE epochDay BETWEEN :from AND :to GROUP BY epochDay " +
+            "HAVING SUM(CASE WHEN mealType != 'SUPPLEMENTS' THEN kcal ELSE 0 END) >= 1",
     )
     fun observeKcalByDay(from: Long, to: Long): Flow<List<DayKcal>>
 

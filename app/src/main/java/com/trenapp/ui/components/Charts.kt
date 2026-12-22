@@ -271,6 +271,6 @@ fun MiniMacro(label: String, value: String, fraction: Float, color: Color, modif
             }
         }
         Spacer(Modifier.height(5.dp))
-        Meter(fraction, color, height = 5.dp)
+        Meter(fraction, color, height = 5.dp, animated = stacked)
     }
 }

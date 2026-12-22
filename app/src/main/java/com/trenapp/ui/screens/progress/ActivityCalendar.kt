@@ -94,8 +94,7 @@ private const val STREAK_LOOKBACK_DAYS = 400L
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 
-/** Отклонение от нормы калорий, которое ещё считается «в норме». */
-private const val KCAL_TOLERANCE = 0.10
+private const val KCAL_TOLERANCE = com.trenapp.domain.PeriodStats.KCAL_TOLERANCE
 
 /** Примерно столько килокалорий в килограмме жира. */
 private const val KCAL_PER_KG_FAT = 7700.0
@@ -186,7 +185,8 @@ fun ActivityCalendar(
     val intakeDays = shownIntakes.map { it.day }.toSet()
     val intakesByDay = intakes.groupBy { it.day }
 
-    SoftCard(modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    SoftCard {
         if (showModeSwitch) {
             SegmentedPills(CalendarMode.entries.map { it.title }, modeIndex, { modeIndex = it }, container = Palette.CardHigh)
             Spacer(Modifier.height(12.dp))
@@ -387,6 +387,8 @@ fun ActivityCalendar(
             }
         }
     }
+    PeriodStatsCard(mode, targets, planPerWeek = profile.daysPerWeek)
+    }
 }
 
 @Composable
@@ -410,7 +412,7 @@ private fun Legend(items: List<Pair<Color, String>>) {
 }
 
 /** Цвет разницы с нормой: в пределах 10% светлый, меньше — голубой, больше — оранжевый. */
-private fun kcalColor(delta: Float?, target: Int, unfinished: Boolean = false): Color = when {
+internal fun kcalColor(delta: Float?, target: Int, unfinished: Boolean = false): Color = when {
     delta == null -> Palette.TextHint
     unfinished -> Palette.TextHint
     abs(delta) <= target * KCAL_TOLERANCE -> Palette.Ivory
@@ -494,9 +496,9 @@ private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int) {
 }
 
 /** 12345 -> «12 345» с узким неразрывным пробелом. */
-private fun formatThousands(n: Int): String = "%,d".format(ru, n).replace(' ', ' ').replace(',', ' ')
+internal fun formatThousands(n: Int): String = "%,d".format(ru, n).replace(' ', ' ').replace(',', ' ')
 
-private fun formatLiters(ml: Int): String = "%.1f".format(ru, ml / 1000.0) + " л"
+internal fun formatLiters(ml: Int): String = "%.1f".format(ru, ml / 1000.0) + " л"
 
 @Composable
 private fun WaterSummary(waterByDay: Map<Long, Int>, target: Int) {
@@ -609,7 +611,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun ValueWithDelta(value: String, delta: String, deltaColor: Color) {
+internal fun ValueWithDelta(value: String, delta: String, deltaColor: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
         Spacer(Modifier.width(10.dp))

@@ -206,7 +206,7 @@ fun TonalButton(
 
 /** Полоса заполнения на мягкой дорожке. */
 @Composable
-fun Meter(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 8.dp) {
+fun Meter(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 8.dp, animated: Boolean = false) {
     Box(
         modifier
             .fillMaxWidth()
@@ -214,7 +214,12 @@ fun Meter(progress: Float, color: Color, modifier: Modifier = Modifier, height: 
             .clip(CircleShape)
             .background(Palette.CardHighest),
     ) {
-        val p = progress.coerceIn(0f, 1f)
+        val target = progress.coerceIn(0f, 1f)
+        val p = if (animated) {
+            androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(500), label = "meter").value
+        } else {
+            target
+        }
         if (p > 0f) {
             Box(
                 Modifier
@@ -297,7 +302,7 @@ fun SegmentedPills(
                             style = style.copy(color = androidx.compose.material3.LocalContentColor.current, textAlign = TextAlign.Center),
                             maxLines = 1,
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                                minFontSize = 10.sp,
+                                minFontSize = 8.sp,
                                 maxFontSize = style.fontSize,
                                 stepSize = 0.5.sp,
                             ),

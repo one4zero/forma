@@ -139,14 +139,15 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
  * и остальные подсказки дня одной карточкой.
  * @param hint подсказка про следующий приём пищи; null — после ужина или день без плана
  * @param others подсказки про вчера, воду и клетчатку
+ * @param meal для какого приёма собрать тарелку; null — следующий по времени
  */
 @Composable
-fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Unit) {
-    val advice = rememberFoodAdvice(null)
+fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Unit, meal: MealType? = null) {
+    val advice = rememberFoodAdvice(meal)
     val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
     val repo = appContainer().nutrition
     val scope = rememberCoroutineScope()
-    var variant by rememberSaveable { mutableIntStateOf(0) }
+    var variant by rememberSaveable(meal) { mutableIntStateOf(0) }
     var added by remember { mutableStateOf<String?>(null) }
     var picked by remember { mutableStateOf<FoodPick?>(null) }
     LaunchedEffect(added) {

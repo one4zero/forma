@@ -20,6 +20,10 @@ data class MealPlan(
 ) {
     fun title(m: MealType): String = titles[m] ?: m.title
 
+    /** Приём пищи, чьё время сейчас: до конца сухура — сухур, потом ифтар. null — время всех приёмов вышло. */
+    fun current(now: LocalTime): MealType? =
+        MealType.entries.firstOrNull { m -> m in shares && ends[m]?.let { now < it } == true }
+
     companion object {
         val NORMAL = MealPlan(
             shares = mapOf(MealType.BREAKFAST to 0.25, MealType.LUNCH to 0.40, MealType.DINNER to 0.35),

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import com.trenapp.domain.MealPlan
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,15 +65,21 @@ import com.trenapp.data.model.MealType
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.eatenAt
 import com.trenapp.domain.CoachKind
+import com.trenapp.domain.DayGoal
+import com.trenapp.domain.DayGoals
 import com.trenapp.domain.MealIntake
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.NutritionCoach
 import com.trenapp.domain.NutritionTargets
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
+import com.trenapp.ui.components.FilterPill
+import com.trenapp.ui.components.GOAL_BURST_MS
+import com.trenapp.ui.components.goalBurst
 import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -142,6 +150,15 @@ fun NutritionScreen(
     var waterSheet by remember { mutableStateOf(false) }
     var supplementsSheet by remember { mutableStateOf(false) }
     var supplementEditing by remember { mutableStateOf<MealEntryEntity?>(null) }
+    val burst = rememberGoalBurst(today)
+    // Вкладка: пока её не выбрали, сегодня открыт приём, чьё время сейчас (в пост — сухур, ифтар или поздний ужин),
+    // в другие дни — «Все».
+    var pickedTab by rememberSaveable(day) { mutableStateOf<String?>(null) }
+    val tabs = diaryTabs(plan, meals)
+    val autoTab = if (day == today) plan.current(clock.toLocalTime()) else null
+    val tab: MealType? = if (pickedTab == null) autoTab else tabs.firstOrNull { it?.name == pickedTab }
+    val addTo: (MealType) -> Unit = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) }
+    val edit: (MealEntryEntity) -> Unit = { e -> if (e.mealType == MealType.SUPPLEMENTS.name) supplementEditing = e else editing = e }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -185,17 +202,18 @@ fun NutritionScreen(
                 fast = if (fastDay) com.trenapp.ui.screens.fasting.fastState(fast, LocalDate.ofEpochDay(day), clock) else null,
                 onOpenFasting = onOpenFasting,
                 onMoreWater = { waterSheet = true },
+                burst = if (day == today) burst else emptySet(),
             )
         }
         item {
-            DiaryCard(
-                meals = meals,
-                day = day,
-                today = today,
-                plan = plan,
-                onAdd = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) },
-                onEdit = { e -> if (e.mealType == MealType.SUPPLEMENTS.name) supplementEditing = e else editing = e },
-            )
+            DiaryTabs(tabs, tab, plan) { pickedTab = it?.name ?: ALL_TAB }
+        }
+        item {
+            if (tab == null) {
+                DiaryCard(meals = meals, day = day, today = today, plan = plan, onAdd = addTo, onEdit = edit)
+            } else {
+                MealCard(tab, meals.filter { it.mealType == tab.name }, day, plan, onAdd = { addTo(tab) }, onEdit = edit)
+            }
         }
         if (day == today) {
             val now = java.time.LocalTime.now()
@@ -211,9 +229,13 @@ fun NutritionScreen(
                 fiber = totals.fiber,
                 plan = plan,
             )
+            // Открыта вкладка приёма, который ещё впереди: тарелка — для него, а не для ближайшего.
+            val next = NutritionCoach.upcoming(t.kcal, byMeal.mapValues { it.value.kcal }, now, plan).firstOrNull()
+            val adviceFor = tab?.takeIf { m -> m != next && m != MealType.SUPPLEMENTS && now < (plan.ends[m] ?: java.time.LocalTime.MAX) }
             item {
                 NextMealCard(
-                    hint = hints.firstOrNull { it.kind == CoachKind.MEAL },
+                    meal = adviceFor,
+                    hint = hints.firstOrNull { it.kind == CoachKind.MEAL }.takeIf { adviceFor == null },
                     others = hints.filter { it.kind != CoachKind.MEAL },
                     onOpenAll = onOpenAdvice,
                 )
@@ -313,6 +335,8 @@ private fun SummaryCard(
     fast: com.trenapp.ui.screens.fasting.FastState?,
     onOpenFasting: () -> Unit,
     onMoreWater: () -> Unit,
+    /** Нормы, достигнутые только что: на их шкалах играет всплеск. */
+    burst: Set<DayGoal> = emptySet(),
 ) {
     val kcal = targets.kcal
     val eaten = t.kcal.roundToInt()
@@ -344,41 +368,68 @@ private fun SummaryCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Meter(eaten / kcal.toFloat(), if (left < 0) Palette.Danger else Palette.Ivory, height = 8.dp)
+            Meter(
+                eaten / kcal.toFloat(),
+                if (left < 0) Palette.Danger else Palette.Ivory,
+                Modifier.goalBurst(DayGoal.KCAL in burst, Palette.Ivory),
+                height = 8.dp,
+                animated = true,
+            )
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MiniMacro("Белок", "${t.protein.roundToInt()}/${targets.protein} г", ratio(t.protein, targets.protein), Palette.Protein, Modifier.weight(1f), stacked = true)
+                MiniMacro("Белок", "${t.protein.roundToInt()}/${targets.protein} г", ratio(t.protein, targets.protein), Palette.Protein, Modifier.weight(1f).goalBurst(DayGoal.PROTEIN in burst, Palette.Protein), stacked = true)
                 MiniMacro("Жиры", "${t.fat.roundToInt()}/${targets.fat} г", ratio(t.fat, targets.fat), Palette.Fat, Modifier.weight(1f), stacked = true)
                 MiniMacro("Углеводы", "${t.carbs.roundToInt()}/${targets.carbs} г", ratio(t.carbs, targets.carbs), Palette.Carbs, Modifier.weight(1f), stacked = true)
-                MiniMacro("Клетчатка", "${t.fiber.roundToInt()}/${targets.fiber} г", ratio(t.fiber, targets.fiber), Palette.Fiber, Modifier.weight(1f), stacked = true)
+                MiniMacro("Клетчатка", "${t.fiber.roundToInt()}/${targets.fiber} г", ratio(t.fiber, targets.fiber), Palette.Fiber, Modifier.weight(1f).goalBurst(DayGoal.FIBER in burst, Palette.Fiber), stacked = true)
             }
             androidx.compose.material3.HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(top = 12.dp))
         }
         // Вода: одна строка; все объёмы, в том числе 250 мл, — в меню за тремя точками.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClickLabel = "Добавить воду", onClick = onMoreWater),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Вода", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "${fmt1(water / 1000.0)} из ${fmt1(targets.waterMl / 1000.0)} л",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.TextSecondary,
+        val waterDone = water >= targets.waterMl
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            // Нажатие лежит отдельным слоем со своей обрезкой: иначе она срезала бы капли всплеска.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Добавить воду", onClick = onMoreWater),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Вода", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${fmt1(water / 1000.0)} из ${fmt1(targets.waterMl / 1000.0)} л",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.TextSecondary,
+                        )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = waterDone,
+                            enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.45f, 400f)) + androidx.compose.animation.fadeIn(),
+                            exit = androidx.compose.animation.fadeOut(),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = "Норма выпита",
+                                tint = Palette.Water,
+                                modifier = Modifier.padding(start = 6.dp).size(18.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Meter(
+                        water / targets.waterMl.toFloat(),
+                        Palette.Water,
+                        Modifier.goalBurst(DayGoal.WATER in burst, Palette.Water, strength = 1.5f),
+                        height = 5.dp,
+                        animated = true,
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Meter(water / targets.waterMl.toFloat(), Palette.Water, height = 5.dp)
-            }
-            Spacer(Modifier.width(8.dp))
-            IconButton(onClick = onMoreWater) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = "Добавить воду", tint = Palette.Ivory)
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = onMoreWater) {
+                    Icon(Icons.Rounded.MoreHoriz, contentDescription = "Добавить воду", tint = Palette.Ivory)
+                }
             }
         }
         if (drinkWater > 0) {
@@ -512,7 +563,158 @@ private fun VolumeChip(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Дневник дня: все приёмы пищи одной карточкой. Пустой приём — одна строка с «+». */
+/** Вкладка «Все» в сохранённом состоянии. */
+private const val ALL_TAB = "ALL"
+
+/** Вкладки дневника: «Все» (null) и приёмы этого дня. В пост обед есть, только если в него что-то записали. */
+internal fun diaryTabs(plan: MealPlan, meals: List<MealEntryEntity>): List<MealType?> = listOf(null) + diaryMeals(plan, meals)
+
+internal fun diaryMeals(plan: MealPlan, meals: List<MealEntryEntity>): List<MealType> =
+    MealType.entries.filter { t -> !(plan.fasting && t == MealType.LUNCH && meals.none { it.mealType == t.name }) }
+
+private fun diaryTitle(meal: MealType, plan: MealPlan): String = if (meal == MealType.SUPPLEMENTS) "Спортпит" else plan.title(meal)
+
+/**
+ * Следит за нормами сегодняшнего дня и возвращает те, что достигнуты только что. Уже отмеченные помнит
+ * хранилище: еду добавляют на другом экране, а повторять всплеск при каждом возвращении незачем.
+ */
+@Composable
+private fun rememberGoalBurst(today: Long): Set<DayGoal> {
+    val container = appContainer()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var burst by remember { mutableStateOf<Set<DayGoal>>(emptySet()) }
+    LaunchedEffect(today) {
+        val store = container.profileStore
+        kotlinx.coroutines.flow.combine(store.profile, container.nutrition.totals(today), container.nutrition.water(today)) { p, t, w ->
+            DayGoals.reached(NutritionCalculator.targets(p), t.kcal, t.protein, t.fiber, w)
+        }.distinctUntilChanged().collect { reached ->
+            val before = store.goalsReached(today)
+            val names = reached.map { it.name }.toSet()
+            if (names == before) return@collect
+            store.setGoalsReached(today, names)
+            val fresh = reached.filter { it.name !in before }.toSet()
+            if (fresh.isEmpty()) return@collect
+            // Меню воды или экран продукта сначала закрываются, иначе всплеска не видно.
+            kotlinx.coroutines.delay(450)
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+            burst = fresh
+            kotlinx.coroutines.delay(GOAL_BURST_MS + 200L)
+            burst = emptySet()
+        }
+    }
+    return burst
+}
+
+/** Вкладки дневника: «Все» закреплена слева, приёмы пищи прокручиваются вбок, выбранный всегда виден. */
+@Composable
+private fun DiaryTabs(tabs: List<MealType?>, selected: MealType?, plan: MealPlan, onSelect: (MealType?) -> Unit) {
+    val meals = tabs.filterNotNull()
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val index = meals.indexOf(selected)
+    LaunchedEffect(index) { state.animateScrollToItem((index - 1).coerceAtLeast(0)) }
+    Row(
+        // Поле страницы справа — 16 dp: ряд выходит за него, чтобы не обрываться раньше края экрана.
+        Modifier.layout { measurable, constraints ->
+            val extra = 16.dp.roundToPx()
+            val width = constraints.maxWidth + extra
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(0, 0) }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterPill("Все", selected == null, { onSelect(null) })
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.foundation.lazy.LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 16.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            items(meals, key = { it.name }) { m -> FilterPill(diaryTitle(m, plan), m == selected, { onSelect(m) }) }
+        }
+    }
+}
+
+/** Один приём пищи на своей вкладке: всё записанное сразу раскрыто. */
+@Composable
+private fun MealCard(
+    meal: MealType,
+    entries: List<MealEntryEntity>,
+    day: Long,
+    plan: MealPlan,
+    onAdd: () -> Unit,
+    onEdit: (MealEntryEntity) -> Unit,
+) {
+    val title = diaryTitle(meal, plan)
+    SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
+        Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                if (entries.isNotEmpty() && meal != MealType.SUPPLEMENTS) {
+                    Text(mealSummary(entries), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                }
+            }
+            if (entries.sumOf { it.kcal } >= 1) {
+                Text(
+                    "${entries.sumOf { it.kcal }.roundToInt()} ккал",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.TextSecondary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            IconButton(onClick = onAdd) {
+                Icon(Icons.Rounded.AddCircleOutline, contentDescription = "Добавить: ${title.lowercase()}", tint = Palette.Ivory)
+            }
+        }
+        if (entries.isEmpty()) {
+            Text(
+                "Пока ничего не записано",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.TextSecondary,
+                modifier = Modifier.clickable(onClick = onAdd).fillMaxWidth().padding(end = 16.dp, bottom = 10.dp),
+            )
+        } else {
+            Spacer(Modifier.height(6.dp))
+            DiaryEntries(meal, entries, day, onEdit)
+        }
+    }
+}
+
+/** Записи приёма пищи: название, время и количество, справа калории. */
+@Composable
+private fun DiaryEntries(meal: MealType, entries: List<MealEntryEntity>, day: Long, onEdit: (MealEntryEntity) -> Unit) {
+    val spans = if (meal == MealType.SUPPLEMENTS) com.trenapp.ui.screens.workout.rememberSessionSpans(day) else emptyList()
+    entries.forEach { e ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { onEdit(e) }
+                .heightIn(min = 44.dp)
+                .padding(end = 16.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(e.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Спортпит: когда принимали относительно тренировки, а не граммы порошка с водой.
+                val amount = when {
+                    meal == MealType.SUPPLEMENTS -> e.intakeTiming(spans).title
+                    e.portion.isNotBlank() -> "${e.portion}, ${fmt1(e.grams)} г"
+                    else -> "${fmt1(e.grams)} г"
+                }
+                Text(
+                    e.eatenAt()?.let { "${it.clock()}, $amount" } ?: amount,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                )
+            }
+            if (meal != MealType.SUPPLEMENTS || e.kcal >= 1) {
+                Text("${e.kcal.roundToInt()}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+            }
+        }
+    }
+}
+
+/** Вкладка «Все»: приёмы пищи одной карточкой. Пустой приём — одна строка с «+». */
 @Composable
 private fun DiaryCard(
     meals: List<MealEntryEntity>,
@@ -525,11 +727,8 @@ private fun DiaryCard(
     // Ручные «свернуть / развернуть» на этот день; без них работает правило из mealCollapsedByDefault.
     var manual by rememberSaveable(day) { mutableStateOf(mapOf<String, Boolean>()) }
     val now = java.time.LocalTime.now()
-    // В пост обед не планируется: показываем его, только если в нём что-то записано.
     // Спортпит — последняя строка дневника.
-    val types = MealType.entries.filter { t ->
-        !(plan.fasting && t == MealType.LUNCH && meals.none { it.mealType == t.name })
-    }
+    val types = diaryMeals(plan, meals)
     val filled = types.filter { t -> meals.any { it.mealType == t.name } }.toSet()
     SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
         types.forEachIndexed { i, meal ->
@@ -537,7 +736,7 @@ private fun DiaryCard(
             val entries = meals.filter { it.mealType == meal.name }
             val collapsed = entries.isNotEmpty() &&
                 (manual[meal.name] ?: (meal == MealType.SUPPLEMENTS || mealCollapsedByDefault(meal, day, today, now, filled, plan)))
-            val title = if (meal == MealType.SUPPLEMENTS) "Спортпит" else plan.title(meal)
+            val title = diaryTitle(meal, plan)
             Column(Modifier.animateContentSize()) {
                 Row(
                     Modifier
@@ -593,35 +792,7 @@ private fun DiaryCard(
                     )
                 }
                 if (!collapsed) {
-                    val spans = if (meal == MealType.SUPPLEMENTS) com.trenapp.ui.screens.workout.rememberSessionSpans(day) else emptyList()
-                    entries.forEach { e ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onEdit(e) }
-                                .heightIn(min = 44.dp)
-                                .padding(end = 16.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(e.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                // Спортпит: когда принимали относительно тренировки, а не граммы порошка с водой.
-                                val amount = when {
-                                    meal == MealType.SUPPLEMENTS -> e.intakeTiming(spans).title
-                                    e.portion.isNotBlank() -> "${e.portion}, ${fmt1(e.grams)} г"
-                                    else -> "${fmt1(e.grams)} г"
-                                }
-                                Text(
-                                    e.eatenAt()?.let { "${it.clock()}, $amount" } ?: amount,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Palette.TextSecondary,
-                                )
-                            }
-                            if (meal != MealType.SUPPLEMENTS || e.kcal >= 1) {
-                                Text("${e.kcal.roundToInt()}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                            }
-                        }
-                    }
+                    DiaryEntries(meal, entries, day, onEdit)
                     if (entries.isNotEmpty()) Spacer(Modifier.height(4.dp))
                 }
             }
