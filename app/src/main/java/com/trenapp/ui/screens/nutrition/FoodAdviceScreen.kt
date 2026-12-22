@@ -1,10 +1,11 @@
 package com.trenapp.ui.screens.nutrition
 
-import androidx.compose.material3.HorizontalDivider
 import com.trenapp.ui.components.toTip
 import com.trenapp.ui.components.TipsCard
-import com.trenapp.ui.components.TipRow
 import com.trenapp.domain.CoachHint
+import com.trenapp.domain.CoachKind
+import com.trenapp.domain.MealIntake
+import com.trenapp.domain.NutritionCoach
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,17 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.DayTotals
 import com.trenapp.data.model.MealType
-import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.FoodAdvice
 import com.trenapp.domain.FoodAdvisor
 import com.trenapp.domain.FoodPick
@@ -134,112 +131,40 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
     }
 }
 
-/**
- * Карточка в «Питании»: сколько оставить на следующий приём пищи, готовая тарелка под это
- * и остальные подсказки дня одной карточкой.
- * @param hint подсказка про следующий приём пищи; null — после ужина или день без плана
- * @param others подсказки про вчера, воду и клетчатку
- * @param meal для какого приёма собрать тарелку; null — следующий по времени
- */
+/** Подсказки дня: чем учесть вчерашний день, не отстают ли вода и клетчатка. */
 @Composable
-fun NextMealCard(hint: CoachHint?, others: List<CoachHint>, onOpenAll: () -> Unit, meal: MealType? = null) {
-    val advice = rememberFoodAdvice(meal)
-    val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
-    val repo = appContainer().nutrition
-    val scope = rememberCoroutineScope()
-    var variant by rememberSaveable(meal) { mutableIntStateOf(0) }
-    var added by remember { mutableStateOf<String?>(null) }
-    var picked by remember { mutableStateOf<FoodPick?>(null) }
-    LaunchedEffect(added) {
-        if (added != null) {
-            delay(5_000)
-            added = null
-        }
-    }
-    val idea = advice?.ideas?.getOrNull(variant % advice.ideas.size.coerceAtLeast(1))
-    if (hint == null && idea == null && others.isEmpty()) return
-    SoftCard(padding = PaddingValues(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = 4.dp, end = 4.dp)) {
-                Text(
-                    hint?.title ?: advice?.let { "Что съесть ${it.meal.forWhat(todayPlan)}" } ?: "Подсказки на сегодня",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Palette.Ivory,
-                )
-                hint?.let {
-                    Spacer(Modifier.height(2.dp))
-                    Text(it.text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-                }
-            }
-            if (idea != null && advice.ideas.size > 1) {
-                IconButton(onClick = { variant++ }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Другой вариант тарелки", tint = Palette.Ivory)
-                }
-            }
-        }
-        Column(Modifier.padding(end = 12.dp)) {
-            if (idea != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Например: ${idea.kcal.roundToInt()} ккал, белок ${idea.protein.roundToInt()} г",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Palette.TextSecondary,
-                )
-                idea.items.forEach { PickRow(it, onClick = { picked = it }) }
-                val short = advice.mealKcal - idea.kcal.roundToInt()
-                if (short > 150) {
-                    Text(
-                        "Ещё около ${(short / 10) * 10} ккал можно добрать перекусом.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.TextHint,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                // При крупном шрифте «Другие варианты» уходит на следующую строку, а не сжимает кнопку.
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TonalButton(
-                        "Добавить ${advice.meal.into(todayPlan)}",
-                        {
-                            val meal = advice.meal
-                            scope.launch {
-                                idea.items.forEach { repo.addEntry(LocalDate.now().toEpochDay(), meal, it.food, it.grams, portion = it.pieces) }
-                                added = "Добавлено ${meal.into(todayPlan)}: ${idea.items.size} ${productsWord(idea.items.size)}"
-                            }
-                        },
-                        icon = Icons.Rounded.Add,
-                    )
-                    com.trenapp.ui.components.QuietLink("Другие варианты", onOpenAll)
-                }
-                added?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Ivory, modifier = Modifier.padding(top = 4.dp))
-                }
-            } else if (advice != null) {
-                TextButton(onClick = onOpenAll, contentPadding = PaddingValues(0.dp)) {
-                    Text("Что можно съесть", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
-                }
-            }
-        }
-        if (others.isNotEmpty()) {
-            Column(Modifier.padding(end = 12.dp)) {
-                HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(vertical = 6.dp))
-            }
-            others.forEach { TipRow(it.toTip(), Modifier.padding(end = 12.dp)) }
-        }
-    }
-    picked?.let { pick ->
-        advice?.let { AddPickDialog(pick, it.meal, scope) { picked = null } }
-    }
+private fun rememberDayHints(): List<CoachHint> {
+    val container = appContainer()
+    val repo = container.nutrition
+    val today = LocalDate.now().toEpochDay()
+    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
+    val meals by remember(today) { repo.meals(today) }.collectAsStateWithLifecycle(initialValue = null)
+    val water by remember(today) { repo.water(today) }.collectAsStateWithLifecycle(initialValue = null)
+    val yesterday by remember(today) { repo.totals(today - 1) }.collectAsStateWithLifecycle(initialValue = DayTotals())
+    val plan = rememberMealPlan(today)
+    val p = profile ?: return emptyList()
+    val eaten = meals ?: return emptyList()
+    return NutritionCoach.hints(
+        targets = NutritionCalculator.targets(p),
+        goal = p.goal,
+        meals = eaten.groupBy { m -> MealType.entries.firstOrNull { it.name == m.mealType } ?: MealType.SNACK }
+            .mapValues { (_, list) -> MealIntake(list.sumOf { it.kcal }, list.sumOf { it.protein }) },
+        yesterday = yesterday.takeIf { it.kcal > 0 }?.let { MealIntake(it.kcal, it.protein) },
+        waterMl = water ?: return emptyList(),
+        now = LocalTime.now(),
+        fiber = eaten.sumOf { it.fiber },
+        plan = plan,
+    ).filter { it.kind != CoachKind.MEAL }
 }
 
-/** Раздел «Что съесть»: остаток на сегодня, готовые тарелки и продукты по отдельности. */
+/**
+ * Раздел «Что съесть»: остаток на сегодня, готовые тарелки, продукты по отдельности и подсказки дня.
+ * @param startMeal для какого приёма открыть; null — следующий по времени
+ */
 @Composable
-fun FoodAdviceScreen(onBack: () -> Unit) {
-    var chosen by rememberSaveable { mutableStateOf<MealType?>(null) }
+fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
+    var chosen by rememberSaveable { mutableStateOf(startMeal) }
+    val dayHints = rememberDayHints()
     val advice = rememberFoodAdvice(chosen)
     val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
     val container = appContainer()
@@ -343,6 +268,9 @@ fun FoodAdviceScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                 )
             }
+            if (dayHints.isNotEmpty()) {
+                item(key = "hints") { TipsCard("Подсказки на сегодня", dayHints.map { it.toTip() }) }
+            }
             item {
                 profile?.let { p ->
                     TipsCard(
@@ -406,7 +334,7 @@ private fun LeftValue(v: Double, label: String, color: Color, modifier: Modifier
                 maxLines = 1,
             )
         }
-        Text(if (n >= 0) label else "$label сверх", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
 }
 

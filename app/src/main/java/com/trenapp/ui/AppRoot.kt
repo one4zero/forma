@@ -76,7 +76,7 @@ object Routes {
     const val FOOD = "food/{meal}/{day}"
     const val CALENDAR = "calendar/{mode}"
     const val OVERVIEW = "program_overview"
-    const val ADVICE = "food_advice"
+    const val ADVICE = "food_advice?meal={meal}"
     const val EXERCISE_PROGRESS = "exercise_progress/{id}"
     const val FASTING = "fasting"
     const val SETTINGS = "settings"
@@ -85,6 +85,7 @@ object Routes {
     fun calendar(mode: String) = "calendar/$mode"
     fun food(meal: String, day: Long) = "food/$meal/$day"
     fun exercise(id: String) = "exercise/$id"
+    fun advice(meal: String?) = "food_advice" + (meal?.let { "?meal=$it" } ?: "")
     fun day(id: Long) = "day/$id"
     fun pick(mode: String, target: Long, part: String? = null) = "pick/$mode/$target" + (part?.let { "?part=$it" } ?: "")
     fun workout(id: Long) = "workout/$id"
@@ -197,7 +198,7 @@ private fun MainScaffold() {
                     onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER.name)) },
                     onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD.name)) },
                     onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS.name)) },
-                    onOpenAdvice = { nav.open(Routes.ADVICE) },
+                    onOpenAdvice = { nav.open(Routes.advice(it?.name)) },
                     onOpenFasting = { nav.open(Routes.FASTING) },
                 )
             }
@@ -224,8 +225,14 @@ private fun MainScaffold() {
                     onAdded = { nav.popBackStack(Routes.FOOD, inclusive = true) },
                 )
             }
-            composable(Routes.ADVICE) {
-                com.trenapp.ui.screens.nutrition.FoodAdviceScreen(onBack = { nav.back() })
+            composable(
+                Routes.ADVICE,
+                arguments = listOf(navArgument("meal") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                com.trenapp.ui.screens.nutrition.FoodAdviceScreen(
+                    onBack = { nav.back() },
+                    startMeal = MealType.entries.firstOrNull { it.name == entry.arguments?.getString("meal") },
+                )
             }
             composable(Routes.PROGRESS) {
                 ProgressScreen(

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,12 +65,9 @@ import com.trenapp.data.db.MealEntryEntity
 import com.trenapp.data.model.MealType
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.eatenAt
-import com.trenapp.domain.CoachKind
 import com.trenapp.domain.DayGoal
 import com.trenapp.domain.DayGoals
-import com.trenapp.domain.MealIntake
 import com.trenapp.domain.NutritionCalculator
-import com.trenapp.domain.NutritionCoach
 import com.trenapp.domain.NutritionTargets
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
@@ -119,7 +117,7 @@ fun NutritionScreen(
     onOpenWaterCalendar: () -> Unit,
     onOpenFoodCalendar: () -> Unit,
     onOpenSupplementCalendar: () -> Unit,
-    onOpenAdvice: () -> Unit,
+    onOpenAdvice: (MealType?) -> Unit,
     onOpenFasting: () -> Unit = {},
 ) {
     val container = appContainer()
@@ -139,7 +137,6 @@ fun NutritionScreen(
     val totals by remember(day) { repo.totals(day) }.collectAsStateWithLifecycle(initialValue = DayTotals())
     val water by remember(day) { repo.water(day) }.collectAsStateWithLifecycle(initialValue = 0)
     val drinkWater by remember(day) { repo.drinkWater(day) }.collectAsStateWithLifecycle(initialValue = 0)
-    val yesterdayTotals by remember(day) { repo.totals(day - 1) }.collectAsStateWithLifecycle(initialValue = DayTotals())
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<MealEntryEntity?>(null) }
     var deleting by remember { mutableStateOf<MealEntryEntity?>(null) }
@@ -216,28 +213,15 @@ fun NutritionScreen(
             }
         }
         if (day == today) {
-            val now = java.time.LocalTime.now()
-            val byMeal = meals.groupBy { m -> MealType.entries.firstOrNull { it.name == m.mealType } ?: MealType.SNACK }
-                .mapValues { (_, list) -> MealIntake(list.sumOf { it.kcal }, list.sumOf { it.protein }) }
-            val hints = NutritionCoach.hints(
-                targets = t,
-                goal = profile.goal,
-                meals = byMeal,
-                yesterday = yesterdayTotals.takeIf { it.kcal > 0 }?.let { MealIntake(it.kcal, it.protein) },
-                waterMl = water,
-                now = now,
-                fiber = totals.fiber,
-                plan = plan,
-            )
-            // Открыта вкладка приёма, который ещё впереди: тарелка — для него, а не для ближайшего.
-            val next = NutritionCoach.upcoming(t.kcal, byMeal.mapValues { it.value.kcal }, now, plan).firstOrNull()
-            val adviceFor = tab?.takeIf { m -> m != next && m != MealType.SUPPLEMENTS && now < (plan.ends[m] ?: java.time.LocalTime.MAX) }
+            // Тарелка и подсказки — на отдельном экране: в дневнике только кнопка. Экран открывается на приёме
+            // с этой вкладки, если его время ещё не вышло, иначе на ближайшем.
+            val adviceFor = tab?.takeIf { m -> m != MealType.SUPPLEMENTS && clock.toLocalTime() < (plan.ends[m] ?: java.time.LocalTime.MAX) }
             item {
-                NextMealCard(
-                    meal = adviceFor,
-                    hint = hints.firstOrNull { it.kind == CoachKind.MEAL }.takeIf { adviceFor == null },
-                    others = hints.filter { it.kind != CoachKind.MEAL },
-                    onOpenAll = onOpenAdvice,
+                TonalButton(
+                    if (adviceFor == null) "Что съесть" else "Что съесть ${adviceFor.forWhat(plan)}",
+                    { onOpenAdvice(adviceFor) },
+                    icon = Icons.Rounded.Restaurant,
+                    compact = true,
                 )
             }
         }
