@@ -254,6 +254,13 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - The tab holds only who the user is: the profile card with "Изменить", then one list card at the end: "Пост", "Настройки", "О приложении", each a list row with a chevron.
 - "Настройки" is a second-level screen (back arrow and title, no tab bar): rest between sets, workout signals, heart rate, the AI export and the backup. "О приложении" shows the mark, name and version, two short paragraphs on what the app does and where the data lives, and a "Новые версии" row that opens the releases page.
 
+### Motivation
+- **Muscle map**: our own drawn figure, front and back, CardHigh body with muscles from `MuscleRest` (no load) to ivory (10 sets a week). Not lime: it is data, not an action. A tapped muscle gets an orange outline and one line under the figure with its sets.
+- **Streak** counts weeks, not days, and is one quiet line under the week strip on Home. **Month goal** is a title, "12 из 16" and a 6 dp meter in the same card; it appears on Home only once set.
+- **Achievements** are text rows in group cards: unlocked in ivory with the date, locked in secondary text with a thin meter. No badges, medals, icons or points.
+- **Strength level** is a fact pill on the strength rows and a card with a meter on the exercise progress screen.
+- **Month card** (1080 × 1350 image): ground fill, month as the headline, four figures at the left, the muscle map at the right, up to three rows under a hairline.
+
 ### Averages under the calendar
 - A second card, "В среднем", follows the calendar's mode (training, food, water, supplements): pills Неделя, Месяц, 3 месяца, Всё время, Свой период (a date range dialog; the pill then shows the dates). One figure in headline size with a delta pill against the norm, meters below, and a hint line naming the dates and how many days had records. Food and water leave out the unfinished today; days without food are "not logged", never zero.
 

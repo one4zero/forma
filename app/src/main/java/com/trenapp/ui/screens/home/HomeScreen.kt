@@ -115,6 +115,8 @@ fun HomeScreen(
     val recentFrom = remember(todayEpoch) { today.minusDays(21).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     val recent by remember(recentFrom) { container.workouts.finishedStartsSince(recentFrom) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val streak by container.motivation.streak.collectAsStateWithLifecycle(initialValue = null)
+    val monthGoal by remember(todayEpoch) { container.motivation.goal(todayEpoch) }.collectAsStateWithLifecycle(initialValue = null)
     val last by container.workouts.lastFinished.collectAsStateWithLifecycle(initialValue = null)
     val week = dayLabels.mapIndexed { i, label ->
         val dow = DayOfWeek.of(i + 1)
@@ -256,6 +258,13 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.padding(end = 4.dp)) { WeekStrip(week) }
+                streak?.let { com.trenapp.ui.screens.motivation.streakText(it, today) }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 10.dp))
+                }
+                monthGoal?.let {
+                    Spacer(Modifier.height(10.dp))
+                    com.trenapp.ui.screens.motivation.GoalLine(it, Modifier.padding(end = 4.dp, bottom = 6.dp))
+                }
                 last?.let { l ->
                     val date = Instant.ofEpochMilli(l.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
                     val minutes = (((l.finishedAt ?: l.startedAt) - l.startedAt - l.pausedMs).coerceAtLeast(0) / 60_000).toInt()

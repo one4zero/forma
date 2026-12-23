@@ -81,6 +81,8 @@ object Routes {
     const val FASTING = "fasting"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
+    const val ACHIEVEMENTS = "achievements"
+    const val MONTH_REPORT = "month_report"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
     fun calendar(mode: String) = "calendar/$mode"
     fun food(meal: String, day: Long) = "food/$meal/$day"
@@ -238,7 +240,15 @@ private fun MainScaffold() {
                 ProgressScreen(
                     onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
                     onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
+                    onOpenAchievements = { nav.open(Routes.ACHIEVEMENTS) },
+                    onOpenReport = { nav.open(Routes.MONTH_REPORT) },
                 )
+            }
+            composable(Routes.ACHIEVEMENTS) {
+                com.trenapp.ui.screens.motivation.AchievementsScreen(onBack = { nav.back() })
+            }
+            composable(Routes.MONTH_REPORT) {
+                com.trenapp.ui.screens.motivation.MonthReportScreen(onBack = { nav.back() })
             }
             composable(Routes.DAY, arguments = listOf(navArgument("dayId") { type = NavType.LongType })) { entry ->
                 val dayId = entry.arguments?.getLong("dayId") ?: 0L

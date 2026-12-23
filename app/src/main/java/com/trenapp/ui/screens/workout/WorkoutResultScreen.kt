@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import com.trenapp.domain.Cooldown
 import kotlinx.coroutines.launch
@@ -81,6 +82,14 @@ fun WorkoutResultScreen(
     var result by remember { mutableStateOf<WorkoutResult?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(sessionId) { result = container.workouts.result(sessionId) }
+    var fresh by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var achievements by remember { mutableStateOf<List<com.trenapp.domain.Achievement>>(emptyList()) }
+    LaunchedEffect(sessionId) {
+        if (!justFinished) return@LaunchedEffect
+        // Новые запоминаем: после поворота или возврата на экран карточка должна остаться.
+        fresh = fresh + container.motivation.freshAchievements().map { it.id }
+        achievements = container.motivation.achievements().filter { it.id in fresh }
+    }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
         val r = result ?: return@Column
@@ -124,6 +133,9 @@ fun WorkoutResultScreen(
                         )
                     }
                 }
+            }
+            if (achievements.isNotEmpty()) {
+                item(key = "fresh") { com.trenapp.ui.screens.motivation.FreshAchievementsCard(achievements) }
             }
             if (justFinished) {
                 item {

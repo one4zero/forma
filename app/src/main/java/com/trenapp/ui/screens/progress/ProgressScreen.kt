@@ -79,7 +79,12 @@ internal fun moreSteps(remaining: Int): List<Int> {
 }
 
 @Composable
-fun ProgressScreen(onOpenSession: (Long) -> Unit, onOpenExercise: (String) -> Unit = {}) {
+fun ProgressScreen(
+    onOpenSession: (Long) -> Unit,
+    onOpenExercise: (String) -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
+    onOpenReport: () -> Unit = {},
+) {
     val container = appContainer()
     val insights by container.plateau.insights.collectAsStateWithLifecycle(initialValue = emptyList())
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
@@ -96,9 +101,11 @@ fun ProgressScreen(onOpenSession: (Long) -> Unit, onOpenExercise: (String) -> Un
     ) {
         item { ScreenHeader("Прогресс", Modifier.padding(start = 4.dp)) }
         item { WeightCard(profile, weights) }
+        item(key = "motivation") { com.trenapp.ui.screens.motivation.MotivationCard(onOpenAchievements, onOpenReport) }
+        item(key = "muscles") { com.trenapp.ui.screens.motivation.MuscleCard() }
         val strength = insights.filter { it.status.trend != com.trenapp.domain.Trend.NEW }
         if (strength.isNotEmpty()) {
-            item(key = "strength") { StrengthCard(strength, onOpenExercise) }
+            item(key = "strength") { StrengthCard(strength, profile, onOpenExercise) }
         }
         item { ActivityCalendar(initialMode = CalendarMode.TRAINING, onOpenSession = onOpenSession) }
         item {
@@ -165,7 +172,7 @@ private fun SessionRow(s: SessionSummary, onClick: () -> Unit) {
 
 /** Сила по упражнениям: что растёт, что держится, где встало. */
 @Composable
-private fun StrengthCard(items: List<com.trenapp.data.repo.ExerciseInsight>, onOpen: (String) -> Unit) {
+private fun StrengthCard(items: List<com.trenapp.data.repo.ExerciseInsight>, profile: UserProfile, onOpen: (String) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
     val shown = if (all) items else items.take(5)
     val rising = items.count { it.status.trend == com.trenapp.domain.Trend.RISING }
@@ -186,6 +193,9 @@ private fun StrengthCard(items: List<com.trenapp.data.repo.ExerciseInsight>, onO
             ListRow(
                 title = x.exercise.name,
                 subtitle = strengthLine(x),
+                badge = com.trenapp.domain.StrengthLevels.standing(
+                    x.exercise, x.sessions.flatMap { s -> s.sets.map { it.weight to it.reps } }, profile.weightKg, profile.sex,
+                )?.level?.title,
                 onClick = { onOpen(x.exercise.id) },
             )
         }

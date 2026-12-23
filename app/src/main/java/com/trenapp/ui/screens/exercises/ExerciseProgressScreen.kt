@@ -133,6 +133,7 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
                 onHold = { i -> scope.launch { container.plateau.apply(i, StepKind.HOLD) } },
                 onCancel = { s -> scope.launch { container.plateau.cancel(s) } },
             )
+            LevelCard(e, list)
             val points = remember(list) { chartPoints(e, list) }
             if (points.size >= 2) ChartCard(e, points)
             RecordsCard(e, list)
@@ -200,6 +201,38 @@ private fun StatusCard(
                 onCancel(pending)
             },
             onDismiss = { confirmCancel = false },
+        )
+    }
+}
+
+/** Уровень силы относительно веса тела и сколько до следующего; для упражнений без нормативов карточки нет. */
+@Composable
+private fun LevelCard(e: Exercise, sessions: List<ExerciseSession>) {
+    val profile = appContainer().profileStore.profile.collectAsStateWithLifecycle(initialValue = null).value ?: return
+    // Как и застой, по последним 16 неделям: уровень — про сегодняшнюю силу, а не про давний рекорд.
+    val from = System.currentTimeMillis() - 16 * Plateau.WEEK
+    val sets = sessions.filter { it.startedAt >= from }.flatMap { s -> s.sets.map { it.weight to it.reps } }
+    val s = com.trenapp.domain.StrengthLevels.standing(e, sets, profile.weightKg, profile.sex) ?: return
+    fun amount(v: Double) = if (s.reps) "${v.roundToInt()} повт." else "${kotlin.math.ceil(v - 1e-9).toInt()} кг"
+    SoftCard {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("Уровень силы", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text(s.level?.title ?: "Начало", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        }
+        Spacer(Modifier.height(10.dp))
+        com.trenapp.ui.components.Meter(s.fraction, Palette.Ivory, height = 6.dp)
+        Spacer(Modifier.height(8.dp))
+        val now = if (s.reps) "Лучший подход ${s.value.roundToInt()} повт." else "Расчётный максимум ${s.value.toInt()} кг"
+        val next = s.next
+        Text(
+            if (next == null) "$now. Выше уровней нет." else "$now, для уровня «${s.nextLevel?.title}» нужно ${amount(next)}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextSecondary,
+        )
+        Text(
+            if (s.reps) "Ориентир по таблицам strengthlevel.com." else "Относительно веса тела ${formatKg(profile.weightKg)} кг, ориентир по таблицам strengthlevel.com.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextHint,
         )
     }
 }

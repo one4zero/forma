@@ -260,11 +260,11 @@ fun FactPill(text: String, modifier: Modifier = Modifier) {
 
 /** Фильтр-пилюля: выбранная светлая, лайм остаётся только у действий. */
 @Composable
-fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.Card) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (selected) Palette.Ivory else Palette.Card,
+        color = if (selected) Palette.Ivory else container,
         contentColor = if (selected) Palette.Ground else Palette.Ivory,
         modifier = modifier.heightIn(min = 36.dp),
     ) {

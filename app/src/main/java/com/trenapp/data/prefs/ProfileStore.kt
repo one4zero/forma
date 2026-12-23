@@ -83,6 +83,10 @@ class ProfileStore(private val context: Context) {
         val fastOff = stringSetPreferencesKey("fast_days_off")
         val hiddenTips = stringSetPreferencesKey("hidden_tips")
         val goalsReached = stringSetPreferencesKey("goals_reached")
+        val monthGoal = stringPreferencesKey("month_goal")
+        val monthGoalCheered = stringPreferencesKey("month_goal_cheered")
+        val planHistory = stringSetPreferencesKey("plan_history")
+        val achievementsSeen = stringSetPreferencesKey("achievements_seen")
     }
 
     /** Советы на главной, которые прочитали и скрыли (ключ — [com.trenapp.ui.components.tipKey]). */
@@ -103,6 +107,47 @@ class ProfileStore(private val context: Context) {
     /** Хранится только один день: прошлые больше не нужны. */
     suspend fun setGoalsReached(epochDay: Long, goals: Set<String>) {
         context.dataStore.edit { it[Keys.goalsReached] = goals.map { g -> "$epochDay:$g" }.toSet() }
+    }
+
+    /** Цель месяца; null — не поставлена. */
+    val monthGoal: Flow<com.trenapp.domain.MonthGoal?> = context.dataStore.data.map { com.trenapp.domain.MonthGoal.decode(it[Keys.monthGoal]) }
+
+    suspend fun setMonthGoal(goal: com.trenapp.domain.MonthGoal?) {
+        context.dataStore.edit { p -> if (goal == null) p.remove(Keys.monthGoal) else p[Keys.monthGoal] = goal.encode() }
+    }
+
+    /** Возвращает true один раз на каждую достигнутую цель каждого месяца ([key]). */
+    suspend fun cheerMonthGoal(key: String): Boolean {
+        var fresh = false
+        context.dataStore.edit { p ->
+            fresh = p[Keys.monthGoalCheered] != key
+            p[Keys.monthGoalCheered] = key
+        }
+        return fresh
+    }
+
+    /** План тренировок в неделю: с какого понедельника какой. */
+    val planHistory: Flow<Map<Long, Int>> = context.dataStore.data.map { p -> decodePlan(p[Keys.planHistory]) }
+
+    private fun decodePlan(raw: Set<String>?): Map<Long, Int> = raw.orEmpty().mapNotNull { s ->
+        val day = s.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
+        s.substringAfter(':').toIntOrNull()?.let { day to it }
+    }.toMap()
+
+    suspend fun recordPlan(monday: Long, plan: Int) {
+        context.dataStore.edit { p ->
+            val now = decodePlan(p[Keys.planHistory])
+            if (com.trenapp.domain.WeekStreaks.planOf(now, monday, -1) != plan) {
+                p[Keys.planHistory] = (now + (monday to plan)).map { "${it.key}:${it.value}" }.toSet()
+            }
+        }
+    }
+
+    /** Достижения, о которых уже сказали; null — ещё ни разу не считали. */
+    suspend fun achievementsSeen(): Set<String>? = context.dataStore.data.first()[Keys.achievementsSeen]
+
+    suspend fun setAchievementsSeen(ids: Set<String>) {
+        context.dataStore.edit { it[Keys.achievementsSeen] = ids }
     }
 
     /** Пост: дни и как считать время сухура и ифтара. */

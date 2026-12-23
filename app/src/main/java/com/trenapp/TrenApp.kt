@@ -30,6 +30,10 @@ class AppContainer(app: Application, scope: CoroutineScope) {
         database.workoutDao(), database.plateauDao(), database.programDao(), database.exerciseDao(), programs, profileStore,
     )
     val body = BodyRepository(database.bodyMetricDao(), profileStore)
+    val motivation = com.trenapp.data.repo.MotivationRepository(
+        database.workoutDao(), database.diaryDao(), database.bodyMetricDao(), database.plateauDao(), database.programDao(),
+        database.exerciseDao(), profileStore,
+    )
     val signals = Signals(app)
     val restTimer = RestTimer(signals, scope)
     val nutrition = NutritionRepository(app, database.foodDao(), database.diaryDao(), profileStore)
@@ -51,6 +55,7 @@ class AppContainer(app: Application, scope: CoroutineScope) {
                 signals.vibrationOn = vibration
             }
         }
+        scope.launch { motivation.trackPlan() }
         // Датчик пульса подключён, пока идёт тренировка или открыта его проверка в профиле.
         scope.launch {
             kotlinx.coroutines.flow.combine(workouts.unfinished, profileStore.hrDevice, heartRate.testing) { s, d, test ->
@@ -71,7 +76,10 @@ class TrenApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, appScope)
-        appScope.launch { container.exercises.seedIfNeeded() }
+        appScope.launch {
+            container.exercises.seedIfNeeded()
+            container.motivation.baselineAchievements()
+        }
         appScope.launch { container.nutrition.seedIfNeeded() }
     }
 }

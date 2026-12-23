@@ -45,6 +45,8 @@ object Palette {
     /** Клетчатка: приглушённый шалфей, чтобы не спорить с лаймом действий. */
     val Fiber = Color(0xFFA3C48E)
     val Danger = Color(0xFFFF8A73)
+    /** Мышца на карте тела, которая на этой неделе не работала. */
+    val MuscleRest = Color(0xFF4A433A)
 }
 
 private val colors = darkColorScheme(
