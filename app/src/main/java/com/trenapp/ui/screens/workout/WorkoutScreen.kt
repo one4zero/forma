@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -176,9 +178,13 @@ fun WorkoutScreen(
 
     val w = workout
 
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+
     /** Подход отмечен: записываем отдых перед ним и запускаем отдых после него. */
     fun markDone(we: WorkoutExercise, set: WorkoutSetEntity) {
         val current = w ?: return
+        // Вес и повторы уже введены: клавиатура закрывала бы следующий подход и таймер.
+        focus.clearFocus()
         scope.launch {
             if (current.isPaused) {
                 repo.resume(sessionId)
@@ -314,8 +320,11 @@ fun WorkoutScreen(
 
         StatusPanel(w, wall, Modifier.padding(horizontal = 16.dp))
 
-        val done = w.exercises.filter { it.isComplete }
-        val todo = w.exercises.filter { !it.isComplete }
+        val done = w.exercises.filter { it.isFinished }
+        val todo = w.exercises.filter { !it.isFinished }
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        // Последнее упражнение завершено: показываем, что осталось завершить тренировку.
+        LaunchedEffect(w.allFinished) { if (w.allFinished) listState.animateScrollToItem(0) }
         val firstForMuscles = remember(w.exercises.map { it.exercise.id }) { firstCompoundForMuscles(w.exercises) }
 
         val r = rest
@@ -335,9 +344,13 @@ fun WorkoutScreen(
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = listBottom),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (w.allFinished) {
+                    item(key = "all_done") { AllDoneCard(w.session.cooldownDone, { requestFinish() }, Modifier.animateItem()) }
+                }
                 if (!signalStatus.essentialOk && !signalRowHidden) {
                     item(key = "signals") {
                         SignalWarning(
@@ -391,7 +404,7 @@ fun WorkoutScreen(
                                 onTechnique = { onOpenExercise(we.exercise.id) },
                                 onProgress = { onOpenProgress(we.exercise.id) },
                                 onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, we.order) } },
-                                onFinishExercise = {},
+                                onFinishExercise = null,
                                 onCollapse = { opened = opened - we.order },
                                 onStartWatch = {},
                                 onStopWatch = {},
@@ -477,12 +490,10 @@ fun WorkoutScreen(
                     )
                 }
                 // В самом конце списка, а не поверх него: до конца тренировки кнопка не мешает.
-                // Лаймовой становится, когда все подходы отмечены.
-                item(key = "finish") {
-                    Box(Modifier.fillMaxWidth().animateItem().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-                        if (allDone) {
-                            PillButton("Завершить тренировку", { requestFinish() }, icon = Icons.Rounded.DoneAll, compact = true)
-                        } else {
+                // Когда завершены все упражнения, её заменяет карточка наверху.
+                if (!w.allFinished) {
+                    item(key = "finish") {
+                        Box(Modifier.fillMaxWidth().animateItem().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                             TonalButton("Завершить тренировку", { requestFinish() }, icon = Icons.Rounded.DoneAll, compact = true)
                         }
                     }
@@ -495,7 +506,7 @@ fun WorkoutScreen(
                     RestBar(
                         state = r,
                         tick = tick,
-                        canFinishExercise = restOf != null && !restOf.isComplete && restOf.doneSets > 0,
+                        canFinishExercise = restOf != null && !restOf.isFinished && restOf.doneSets > 0,
                         exerciseName = restOf?.exercise?.name,
                         next = nextUp(w, r),
                         onMinus = { timer.add(-15) },
@@ -634,6 +645,42 @@ private fun SignalWarning(notifications: Boolean, onSetup: () -> Unit, onHide: (
             TextButton(onClick = onSetup) { Text("Настроить", style = MaterialTheme.typography.labelLarge, color = Palette.Ivory) }
             TextButton(onClick = onHide) { Text("Скрыть", style = MaterialTheme.typography.labelLarge, color = Palette.TextHint) }
         }
+    }
+}
+
+/**
+ * Все упражнения завершены: наверху списка одна большая кнопка. Она трижды мягко качнётся, чтобы человек
+ * не ушёл с отмеченными подходами и незавершённой тренировкой.
+ */
+@Composable
+private fun AllDoneCard(cooldownDone: Boolean, onFinish: () -> Unit, modifier: Modifier = Modifier) {
+    val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(Unit) {
+        delay(600)
+        repeat(3) {
+            pulse.animateTo(1.04f, androidx.compose.animation.core.tween(260))
+            pulse.animateTo(1f, androidx.compose.animation.core.tween(420))
+        }
+    }
+    SoftCard(modifier) {
+        Text("Все упражнения сделаны", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Завершите тренировку, чтобы она попала в историю и прогресс." +
+                if (cooldownDone) "" else " Заминка будет и на следующем экране.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextSecondary,
+        )
+        Spacer(Modifier.height(14.dp))
+        PillButton(
+            "Завершить тренировку",
+            onFinish,
+            Modifier.fillMaxWidth().graphicsLayer {
+                scaleX = pulse.value
+                scaleY = pulse.value
+            },
+            icon = Icons.Rounded.DoneAll,
+        )
     }
 }
 
@@ -853,6 +900,7 @@ private fun planText(we: WorkoutExercise): String = when (we.exercise.trackType)
     else -> "${we.sets.size} × ${we.repsMin}–${we.repsMax}" + if (we.restSec > 0) ", отдых ${restLabel(we.restSec)}" else ""
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseBlock(
     we: WorkoutExercise,
@@ -867,7 +915,8 @@ private fun ExerciseBlock(
     onTechnique: () -> Unit,
     onProgress: () -> Unit,
     onRemoveExercise: () -> Unit,
-    onFinishExercise: () -> Unit,
+    /** null — упражнение уже завершено. */
+    onFinishExercise: (() -> Unit)?,
     onCollapse: (() -> Unit)?,
     onStartWatch: (WorkoutSetEntity) -> Unit,
     onStopWatch: (WorkoutSetEntity) -> Unit,
@@ -958,11 +1007,19 @@ private fun ExerciseBlock(
                 )
             }
         }
-        Row(Modifier.padding(start = 4.dp, top = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Подходы отмечены — упражнение ждёт: добавить ещё подход или завершить. Завершение становится главным.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             SmallAction("Подход", Icons.Rounded.Add, onAddSet)
-            Spacer(Modifier.weight(1f))
-            if (we.doneSets > 0 && !we.isComplete) {
-                SmallAction("Закончить упражнение", Icons.Rounded.DoneAll, onFinishExercise)
+            if (onFinishExercise != null && we.doneSets > 0) {
+                if (we.isComplete) {
+                    PillButton("Завершить упражнение", onFinishExercise, icon = Icons.Rounded.DoneAll, compact = true)
+                } else {
+                    SmallAction("Завершить упражнение", Icons.Rounded.DoneAll, onFinishExercise)
+                }
             }
         }
     }
@@ -1289,7 +1346,7 @@ private fun RestBar(
                     Icon(Icons.Rounded.DoneAll, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Это был последний подход, закончить упражнение",
+                        "Это был последний подход, завершить упражнение",
                         style = MaterialTheme.typography.labelMedium,
                         color = Palette.TextSecondary,
                         maxLines = 1,

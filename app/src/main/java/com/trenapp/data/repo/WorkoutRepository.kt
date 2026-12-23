@@ -38,9 +38,14 @@ data class WorkoutExercise(
     val repsMin: Int,
     val repsMax: Int,
     val restSec: Int,
+    /** Нажали «Завершить упражнение». */
+    val closed: Boolean = false,
 ) {
-    /** Все подходы отмечены (или лишние убраны кнопкой «Закончить упражнение»). */
+    /** Все подходы отмечены (или лишние убраны кнопкой «Завершить упражнение»). */
     val isComplete: Boolean get() = sets.isNotEmpty() && sets.all { it.isDone }
+
+    /** Сделано и завершено кнопкой: до неё можно добавить ещё подход, поэтому само оно не сворачивается. */
+    val isFinished: Boolean get() = closed && isComplete
     val doneSets: Int get() = sets.count { it.isDone }
 }
 
@@ -50,7 +55,10 @@ data class ActiveWorkout(
 ) {
     val doneSets: Int get() = exercises.sumOf { e -> e.sets.count { it.isDone } }
     val totalSets: Int get() = exercises.sumOf { it.sets.size }
-    val doneExercises: Int get() = exercises.count { it.isComplete }
+    val doneExercises: Int get() = exercises.count { it.isFinished }
+
+    /** Все упражнения завершены: осталось завершить саму тренировку. */
+    val allFinished: Boolean get() = exercises.isNotEmpty() && exercises.all { it.isFinished }
     val isPaused: Boolean get() = session.pausedAt != null
 
     /** Сколько идёт тренировка без пауз, мс. [now] — системное время. */
@@ -136,6 +144,7 @@ class WorkoutRepository(
                                 repsMin = p?.first ?: e.repsMin,
                                 repsMax = p?.second ?: e.repsMax,
                                 restSec = p?.third ?: if (e.trackType == TrackType.CARDIO) 0 else 90,
+                                closed = order in session.closedOrders,
                             )
                         },
                     )
@@ -300,10 +309,12 @@ class WorkoutRepository(
     suspend fun toggleDone(set: WorkoutSetEntity): Boolean {
         val done = !set.isDone
         dao.setDone(set.id, done, if (done) System.currentTimeMillis() else null)
+        if (!done) setClosed(set.sessionId, set.exerciseOrder, false)
         return done
     }
 
     suspend fun addSet(sessionId: Long, exercise: WorkoutExercise) {
+        setClosed(sessionId, exercise.order, false)
         val last = exercise.sets.lastOrNull()
         dao.insertSet(
             WorkoutSetEntity(
@@ -322,11 +333,18 @@ class WorkoutRepository(
         )
     }
 
-    /** «Закончить упражнение»: неотмеченные подходы этого упражнения убираются. */
+    private suspend fun setClosed(sessionId: Long, order: Int, closed: Boolean) {
+        val now = dao.getSession(sessionId)?.closedOrders ?: return
+        val next = if (closed) now + order else now - order
+        if (next != now) dao.setClosedExercises(sessionId, next.sorted().joinToString(","))
+    }
+
+    /** «Завершить упражнение»: неотмеченные подходы убираются, упражнение уходит в «Сделано». */
     suspend fun finishExercise(sessionId: Long, order: Int) {
         val sets = dao.getSets(sessionId).filter { it.exerciseOrder == order }
         if (sets.none { it.isDone }) return
         sets.filter { !it.isDone }.forEach { dao.deleteSet(it.id) }
+        setClosed(sessionId, order, true)
     }
 
     suspend fun recordRest(setId: Long, seconds: Int) = dao.setRest(setId, seconds)
@@ -356,6 +374,8 @@ class WorkoutRepository(
 
     suspend fun removeExercise(sessionId: Long, order: Int) {
         dao.getSets(sessionId).filter { it.exerciseOrder == order }.forEach { dao.deleteSet(it.id) }
+        // Этот номер может достаться новому упражнению.
+        setClosed(sessionId, order, false)
     }
 
     /**

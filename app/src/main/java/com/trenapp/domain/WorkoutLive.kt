@@ -89,8 +89,12 @@ object LiveText {
             if (idx >= 0) "${e.exercise.name}, подход ${idx + 1} из ${e.sets.size}" else null
         }
         return LiveContent(
-            title = w.session.title,
-            text = if (next != null) "$progress. Дальше: $next" else "$progress. Всё сделано, можно завершать",
+            title = if (next != null || w.totalSets == 0) w.session.title else "Всё сделано: завершите тренировку",
+            text = when {
+                next != null -> "$progress. Дальше: $next"
+                w.totalSets == 0 -> progress
+                else -> "$progress. Без завершения она не попадёт в историю"
+            },
             chronoAt = w.session.startedAt + w.session.pausedMs,
             countDown = false,
             chip = null,

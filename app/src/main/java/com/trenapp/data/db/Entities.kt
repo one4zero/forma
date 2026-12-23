@@ -109,7 +109,11 @@ data class WorkoutSessionEntity(
     @ColumnInfo(defaultValue = "0") val cooldownDone: Boolean = false,
     /** Тренировка началась в часы поста (между рассветом и закатом в день поста). */
     @ColumnInfo(defaultValue = "0") val fasting: Boolean = false,
-)
+    /** Номера упражнений через запятую, которые человек сам завершил кнопкой. */
+    @ColumnInfo(defaultValue = "") val closedExercises: String = "",
+) {
+    val closedOrders: Set<Int> get() = closedExercises.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+}
 
 @Entity(
     tableName = "workout_sets",

@@ -247,7 +247,8 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 ### Workout
 - A set row: the bare set number in secondary text (no circle), the weight and reps fields, and a **set check** at the right: an empty 28 dp ring (1.5 dp, hint colour) in a 44 dp target. Done, it fills ivory and a ground-colour check scales in; the fields drop their fill.
 - A done exercise is one row: thumbnail, name and result in muted text, effort faces at the right; the row opens its sets.
-- "Завершить тренировку" is the last item of the list, a compact pill centred under the supplements: tonal while sets are left, lime once every set is ticked. Nothing is pinned to the bottom except the pause bar while paused and the small rest button.
+- An exercise never folds by itself. Once its sets are ticked, "＋ Подход" stays at the left and "Завершить упражнение" becomes a lime compact pill at the right; pressing it folds the exercise into "Сделано".
+- "Завершить тренировку" is the last item of the list, a compact tonal pill centred under the supplements. When every exercise is finished it is replaced by a card at the top of the list ("Все упражнения сделаны") with a full-width lime button that nudges three times; the list scrolls to it. Nothing is pinned to the bottom except the pause bar while paused and the small rest button.
 
 ### Profile
 - The tab holds only who the user is: the profile card with "Изменить", then one list card at the end: "Пост", "Настройки", "О приложении", each a list row with a chevron.

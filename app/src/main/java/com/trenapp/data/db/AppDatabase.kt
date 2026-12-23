@@ -68,7 +68,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 8
+        const val VERSION = 9
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -175,6 +175,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 0.7.2: упражнение сворачивается по кнопке «Завершить упражнение», а не само после последнего подхода. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE workout_sessions ADD COLUMN closedExercises TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private const val PLATEAU_TABLE = "CREATE TABLE IF NOT EXISTS `plateau_steps` (" +
             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `exerciseId` TEXT, `kind` TEXT NOT NULL, " +
             "`appliedAt` INTEGER NOT NULL, `untilAt` INTEGER, `closedAt` INTEGER, `sessionId` INTEGER, " +
@@ -182,7 +189,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 // Без WAL вся база лежит в одном файле: так её целиком забирает резервная копия Android
                 // и ручная копия в файл. Данных мало, скорость не страдает.
                 .setJournalMode(JournalMode.TRUNCATE)

@@ -99,4 +99,26 @@ class LiveTextTest {
         val ids = listOf(WorkoutLive.ID, WorkoutLive.ID_QUIET, Signals.REST_ID, Signals.TARGET_ID)
         assertEquals(ids.size, ids.toSet().size)
     }
+
+    @Test
+    fun `exercise stays open until it is finished by hand`() {
+        val ready = WorkoutExercise(ex("e0", "Жим лёжа"), 0, sets(0, 2, 2, 100), 8, 12, 120)
+        assertTrue(ready.isComplete)
+        assertFalse(ready.isFinished)
+        assertTrue(ready.copy(closed = true).isFinished)
+        // Завершили, а потом добавили подход: снова в работе.
+        assertFalse(ready.copy(closed = true, sets = sets(0, 2, 3, 100)).isFinished)
+        val session = WorkoutSessionEntity(id = 1, title = "Верх А", startedAt = wall, closedExercises = "0,3")
+        assertEquals(setOf(0, 3), session.closedOrders)
+        assertEquals(emptySet<Int>(), session.copy(closedExercises = "").closedOrders)
+        assertFalse(ActiveWorkout(session, listOf(ready)).allFinished)
+        assertTrue(ActiveWorkout(session, listOf(ready.copy(closed = true))).allFinished)
+    }
+
+    @Test
+    fun `all sets done asks to finish the workout`() {
+        val w = workout().copy(exercises = listOf(WorkoutExercise(ex("e0", "Жим лёжа"), 0, sets(0, 2, 2, 100), 8, 12, 120)))
+        assertEquals("Всё сделано: завершите тренировку", LiveText.content(w, null, null, elapsed, wall).title)
+        assertEquals("Верх А", LiveText.content(w.copy(exercises = emptyList()), null, null, elapsed, wall).title)
+    }
 }
