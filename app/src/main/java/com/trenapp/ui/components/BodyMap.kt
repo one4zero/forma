@@ -30,15 +30,19 @@ class BodyPaths {
     val back = BodyFigure.back.map { it.first to parse(it.second) }
 }
 
-/** Цвет мышцы: от тёмной без нагрузки до слоновой кости при полном недельном объёме. */
-fun muscleColor(sets: Double) = if (sets <= 0) Palette.MuscleRest else lerp(Palette.MuscleRest, Palette.Ivory, 0.25f + 0.75f * MuscleWeek.fill(sets))
+/** Цвет мышцы: серая без нагрузки, дальше от светло-розовой к тёмно-красной при полном недельном объёме. */
+fun muscleColor(sets: Double): androidx.compose.ui.graphics.Color {
+    if (sets <= 0) return Palette.MuscleRest
+    val f = MuscleWeek.fill(sets)
+    return if (f < 0.5f) lerp(Palette.MuscleLight, Palette.MuscleMid, f * 2) else lerp(Palette.MuscleMid, Palette.MuscleFull, f * 2 - 1)
+}
 
 /** Между видом спереди и сзади. */
 private const val GAP = 14f
 private const val FIELD = BodyFigure.WIDTH * 2 + GAP
 
 /**
- * Карта мышц: вид спереди и сзади. Чем больше подходов получила мышца, тем она светлее.
+ * Карта мышц: вид спереди и сзади. Чем больше подходов получила мышца, тем она темнее и краснее.
  * @param onPick нажали на мышцу; null — мимо
  */
 @Composable
@@ -84,7 +88,7 @@ private fun DrawScope.figure(body: Path, parts: List<Pair<Muscle, Path>>, load: 
             drawPath(body, Palette.CardHigh)
             parts.forEach { (m, p) ->
                 drawPath(p, muscleColor(load[m] ?: 0.0))
-                if (m == selected) drawPath(p, Palette.Fat, style = Stroke(1.2f))
+                if (m == selected) drawPath(p, Palette.Ivory, style = Stroke(1.2f))
             }
         }
     }

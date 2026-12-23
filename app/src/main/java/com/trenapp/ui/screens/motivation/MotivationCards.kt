@@ -267,7 +267,7 @@ fun MuscleCard() {
             color = Palette.Ivory,
         )
         Text(
-            "Чем светлее, тем больше подходов: полностью с ${MuscleWeek.FULL.toInt()} за неделю. Вспомогательной мышце засчитывается половина подхода.",
+            "Чем темнее красный, тем больше подходов, самый тёмный с ${MuscleWeek.FULL.toInt()} за неделю. Серые не работали. Вспомогательной мышце засчитывается половина подхода.",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )

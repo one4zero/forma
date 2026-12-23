@@ -255,7 +255,7 @@ Flat and tonal. Depth comes only from the three card steps over the ground. Ther
 - "Настройки" is a second-level screen (back arrow and title, no tab bar): rest between sets, workout signals, heart rate, the AI export and the backup. "О приложении" shows the mark, name and version, two short paragraphs on what the app does and where the data lives, and a "Новые версии" row that opens the releases page.
 
 ### Motivation
-- **Muscle map**: our own drawn figure, front and back, CardHigh body with muscles from `MuscleRest` (no load) to ivory (10 sets a week). Not lime: it is data, not an action. A tapped muscle gets an orange outline and one line under the figure with its sets.
+- **Muscle map**: our own drawn figure, front and back, CardHigh body with grey `MuscleRest` muscles (no load), then light pink through red to dark red at 10 sets a week, like real muscle (the user's choice). The only place red does not mean danger. A tapped muscle gets an ivory outline and one line under the figure with its sets.
 - **Streak** counts weeks, not days, and is one quiet line under the week strip on Home. **Month goal** is a title, "12 из 16" and a 6 dp meter in the same card; it appears on Home only once set.
 - **Achievements** are text rows in group cards: unlocked in ivory with the date, locked in secondary text with a thin meter. No badges, medals, icons or points.
 - **Strength level** is a fact pill on the strength rows and a card with a meter on the exercise progress screen.
