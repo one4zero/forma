@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,7 @@ import java.util.Locale
 
 @Composable
 internal fun Header(title: String, onBack: () -> Unit) {
-    Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
         }
@@ -72,7 +73,7 @@ fun MonthReportScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
         Header("Итоги месяца", onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     month.format(monthFormat).replaceFirstChar { it.uppercase() },

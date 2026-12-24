@@ -1,5 +1,11 @@
 package com.trenapp.ui.screens.training
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import com.trenapp.ui.components.ExerciseCell
+import com.trenapp.ui.components.Hairline
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -93,9 +99,7 @@ fun ProgramOverviewScreen(
     val listState = rememberLazyListState()
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
-        }
+        com.trenapp.ui.components.BackBar(onBack)
         val p = program ?: return@Column
         // Индекс первой строки каждого дня в списке: шапка и вкладки занимают 0 и 1.
         val dayStarts = remember(p) {
@@ -135,17 +139,16 @@ fun ProgramOverviewScreen(
                 }
                 val rows = d.exercises.withIndex().chunked(2)
                 items(rows.size, key = { r -> "row-${d.day.id}-${rows[r].first().value.item.id}" }) { r ->
-                    Row(
-                        Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+                    if (r == 0) Hairline()
+                    Row(Modifier.height(IntrinsicSize.Min)) {
                         rows[r].forEach { (i, pe) ->
-                            ExerciseTile(
-                                order = i + 1,
-                                pe = pe,
+                            ExerciseCell(
+                                title = "${i + 1}. ${pe.exercise.name}",
+                                detail = planLabel(pe),
                                 frames = container.exerciseImages.frames(pe.exercise.id),
+                                left = i % 2 == 0,
                                 onClick = { sheetFor = pe.item.id },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
                         if (rows[r].size == 1) Spacer(Modifier.weight(1f))
@@ -155,14 +158,14 @@ fun ProgramOverviewScreen(
                     TonalButton(
                         "Добавить упражнение",
                         { onAdd(d.day.id) },
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = PagePad, vertical = 14.dp),
                         icon = Icons.Rounded.Add,
                     )
                 }
             }
             item {
                 Spacer(Modifier.height(32.dp))
-                VolumeCard(p, Modifier.padding(horizontal = 16.dp))
+                VolumeCard(p, Modifier.padding(horizontal = PagePad))
             }
         }
     }
@@ -194,10 +197,10 @@ fun ProgramOverviewScreen(
                 onValueChange = { text = it.take(40) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.titleMedium.copy(color = Palette.Ivory),
-                shape = RoundedCornerShape(16.dp),
+                shape = ControlShape,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Palette.Card,
-                    unfocusedContainerColor = Palette.Card,
+                    focusedContainerColor = Palette.CardHigh,
+                    unfocusedContainerColor = Palette.CardHigh,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     cursorColor = Palette.Lime,
@@ -220,7 +223,7 @@ private fun OverviewHeader(p: ActiveProgram) {
         }
         if (sets > 0) add("${setsWord(sets)} в неделю")
     }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
+    Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp)) {
         Text(p.program.name, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         if (facts.isNotEmpty()) {
@@ -244,7 +247,7 @@ private fun DayTabs(days: List<ProgramDayView>, selected: Int, onSelect: (Int) -
     LazyRow(
         modifier.fillMaxWidth().background(Palette.Ground).padding(vertical = 8.dp),
         state = rowState,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = PagePad),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(days.size) { i ->
@@ -256,12 +259,12 @@ private fun DayTabs(days: List<ProgramDayView>, selected: Int, onSelect: (Int) -
 @Composable
 private fun DayHeader(d: ProgramDayView, number: Int, onRename: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(start = PagePad, end = 12.dp, top = 20.dp, bottom = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
             Text("День $number", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
-            Text(d.day.name, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
+            Text(d.day.name, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
             Spacer(Modifier.height(2.dp))
             Text(d.day.focus, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
             Text(
@@ -272,57 +275,6 @@ private fun DayHeader(d: ProgramDayView, number: Int, onRename: () -> Unit) {
         }
         IconButton(onClick = onRename) {
             Icon(Icons.Rounded.Edit, contentDescription = "Переименовать ${d.day.name}", tint = Palette.TextSecondary)
-        }
-    }
-}
-
-/** Плитка упражнения: картинка начала движения, номер по порядку, объём и отдых. */
-@Composable
-private fun ExerciseTile(order: Int, pe: PlannedExercise, frames: List<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val i = pe.item
-    val (volume, rest) = when (pe.exercise.trackType) {
-        TrackType.CARDIO -> "${i.repsMin}–${i.repsMax} минут" to "кардио"
-        TrackType.TIME -> "${i.sets} × ${i.repsMin}–${i.repsMax} сек" to (if (i.restSec > 0) "отдых ${restLabel(i.restSec)}" else "без отдыха")
-        else -> "${i.sets} × ${i.repsMin}–${i.repsMax}" to (if (i.restSec > 0) "отдых ${restLabel(i.restSec)}" else "без отдыха")
-    }
-    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = Palette.Card, modifier = modifier) {
-        Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(Palette.CardHigh)) {
-                if (frames.isEmpty()) {
-                    Icon(
-                        Icons.Rounded.FitnessCenter,
-                        contentDescription = null,
-                        tint = Palette.CardHighest,
-                        modifier = Modifier.align(Alignment.Center).size(40.dp),
-                    )
-                } else {
-                    AsyncImage(
-                        model = frames[0],
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(4.dp),
-                    )
-                }
-                Box(
-                    Modifier.padding(8.dp).size(26.dp).clip(CircleShape).background(Palette.Ground),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("$order", style = MaterialTheme.typography.labelMedium, color = Palette.Ivory)
-                }
-            }
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp)) {
-                Text(
-                    pe.exercise.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Palette.Ivory,
-                    minLines = 2,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(volume, style = MaterialTheme.typography.labelLarge, color = Palette.Ivory, maxLines = 1)
-                Text(rest, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, maxLines = 1)
-            }
         }
     }
 }

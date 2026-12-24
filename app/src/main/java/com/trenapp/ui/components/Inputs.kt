@@ -1,5 +1,11 @@
 package com.trenapp.ui.components
 
+import com.trenapp.ui.theme.tabular
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.foundation.background
@@ -51,7 +57,10 @@ fun NumberField(
     decimal: Boolean = false,
     enabled: Boolean = true,
     dimmed: Boolean = false,
+    /** Подход, который делают сейчас: цифра крупная, вместо подложки черта снизу. */
+    big: Boolean = false,
 ) {
+    val number = if (big) MaterialTheme.typography.displaySmall.capped().tabular() else MaterialTheme.typography.titleMedium
     val focus = LocalFocusManager.current
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     var focused by remember { mutableStateOf(false) }
@@ -65,9 +74,18 @@ fun NumberField(
     }
     Box(
         modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (dimmed) Palette.Card else Palette.CardHigh),
+            .then(
+                if (big) {
+                    Modifier.drawBehind {
+                        val h = (if (focused) 2.dp else 1.dp).toPx()
+                        drawRect(if (focused) Palette.Lime else Palette.TextHint, Offset(0f, size.height - h), Size(size.width, h))
+                    }
+                } else {
+                    Modifier.clip(ControlShape).background(if (dimmed) Palette.Card else Palette.CardHigh)
+                },
+            )
+            .heightIn(min = 54.dp)
+            .padding(top = 2.dp, bottom = if (big) 6.dp else 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -80,7 +98,7 @@ fun NumberField(
                 },
                 enabled = enabled,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.titleMedium.copy(
+                textStyle = number.copy(
                     color = if (dimmed) Palette.TextSecondary else Palette.Ivory,
                     textAlign = TextAlign.Center,
                 ),
@@ -97,7 +115,7 @@ fun NumberField(
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
                         if (field.text.isEmpty()) {
-                            Text("—", style = MaterialTheme.typography.titleMedium, color = Palette.TextHint)
+                            Text("—", style = number, color = Palette.TextHint)
                         }
                         inner()
                     }
@@ -122,9 +140,9 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Palette.CardHigh,
-        shape = RoundedCornerShape(28.dp),
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+        containerColor = Palette.Card,
+        shape = RoundedCornerShape(10.dp),
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory) },
         text = {
             // Окно с полями ввода может не влезть над клавиатурой: прокручивается.
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {

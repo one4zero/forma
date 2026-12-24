@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -80,7 +81,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
         val cell = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 136.dp else 104.dp
         LazyVerticalGrid(
             GridCells.Adaptive(cell),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 4.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -158,7 +159,7 @@ fun FreshAchievementsCard(list: List<Achievement>) {
     val tilt = rememberTilt()
     var seen by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    SoftCard(Modifier.onVisibilityChanged(minFractionVisible = 0.6f) { if (it) seen = true }, padding = PaddingValues(16.dp)) {
+    SoftCard(Modifier.onVisibilityChanged(minFractionVisible = 0.6f) { if (it) seen = true }, padding = PaddingValues(top = 16.dp, bottom = 4.dp)) {
         Text(if (list.size == 1) "Новое достижение" else "Новые достижения", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         list.forEachIndexed { i, a ->
             Row(

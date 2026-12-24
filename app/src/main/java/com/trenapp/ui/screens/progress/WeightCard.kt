@@ -1,5 +1,14 @@
 package com.trenapp.ui.screens.progress
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.components.BackBar
+import com.trenapp.ui.theme.AxisStyle
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -105,6 +114,36 @@ private val longDate = DateTimeFormatter.ofPattern("d MMMM, EEEE", ru)
 private val periods = listOf("Месяц", "3 месяца", "Всё")
 private val periodDays = listOf(30L, 90L, null)
 
+/** «минус 1,5 за 22 дня»: изменение за последний месяц взвешиваний; null — сравнивать не с чем. */
+fun weightChange(weights: List<BodyMetricEntity>, today: Long): String? {
+    val all = weights.mapNotNull { w -> w.weight?.let { WeighIn(w.epochDay, it) } }.filter { it.epochDay <= today }
+    if (all.size < 2) return null
+    val last = all.last()
+    val from = all.firstOrNull { it.epochDay >= last.epochDay - 30 && it.epochDay < last.epochDay } ?: all[all.size - 2]
+    val days = (last.epochDay - from.epochDay).toInt()
+    val diff = ((last.kg - from.kg) * 10).roundToInt() / 10.0
+    val span = "за $days ${plural(days, "день", "дня", "дней")}"
+    return when {
+        diff > 0 -> "плюс ${formatKg(diff)} $span"
+        diff < 0 -> "минус ${formatKg(abs(diff))} $span"
+        else -> "без изменений $span"
+    }
+}
+
+/** Экран «Вес тела»: график, темп относительно цели и все взвешивания. */
+@Composable
+fun WeightScreen(onBack: () -> Unit) {
+    val container = appContainer()
+    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
+    val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = null)
+    Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
+        BackBar(onBack)
+        val p = profile
+        val w = weights
+        if (p != null && w != null) WeightCard(p, w, Modifier.padding(start = PagePad, end = PagePad, bottom = 32.dp))
+    }
+}
+
 /** Вес тела: значение, график с подписями, темп относительно цели, запись и история. */
 @Composable
 fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: Modifier = Modifier) {
@@ -121,9 +160,9 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
     val latest = all.lastOrNull()
     val current = latest?.kg ?: profile.weightKg
 
-    SoftCard(modifier) {
+    SoftCard(modifier, line = false, padding = PaddingValues(0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Вес тела", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text("Вес тела", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             if (all.isNotEmpty()) {
                 IconButton(onClick = { historyOpen = true }) {
                     Icon(Icons.Rounded.History, contentDescription = "Все взвешивания", tint = Palette.TextSecondary)
@@ -240,7 +279,7 @@ private fun PaceNote(v: PaceVerdict, profile: UserProfile) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(ControlShape)
             .background(Palette.CardHigh)
             .padding(12.dp),
         verticalAlignment = Alignment.Top,
@@ -272,7 +311,7 @@ private fun WeightChart(points: List<WeighIn>) {
     val hi = ceil(points.maxOf { it.kg } * 2 + 1) / 2
     val d0 = points.first().epochDay
     val span = (points.last().epochDay - d0).coerceAtLeast(1)
-    val axis = TextStyle(color = Palette.TextHint, fontSize = 10.sp)
+    val axis = AxisStyle
     val desc = "График веса: от ${formatKg(points.first().kg)} до ${formatKg(points.last().kg)} кг"
 
     Canvas(
@@ -351,7 +390,7 @@ private fun WeightChart(points: List<WeighIn>) {
             drawCircle(Palette.Ivory, radius = 5.dp.toPx(), center = Offset(px, y(p.kg)))
             val text = measurer.measure(
                 "${formatKg(p.kg)} кг, ${LocalDate.ofEpochDay(p.epochDay).format(shortDate)}",
-                TextStyle(color = Palette.Ground, fontSize = 11.sp),
+                AxisStyle.copy(color = Palette.Ground),
             )
             val bw = text.size.width + 16.dp.toPx()
             val bx = (px - bw / 2).coerceIn(left, size.width - bw)
@@ -359,7 +398,7 @@ private fun WeightChart(points: List<WeighIn>) {
                 Palette.Ivory,
                 topLeft = Offset(bx, 0f),
                 size = Size(bw, text.size.height + 6.dp.toPx()),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
             )
             drawText(text, topLeft = Offset(bx + 8.dp.toPx(), 3.dp.toPx()))
         }
@@ -378,7 +417,7 @@ private fun WeightChart(points: List<WeighIn>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Unit, onDismiss: () -> Unit) {
+internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(formatKg(initial)) }
     var day by remember { mutableStateOf(LocalDate.now()) }
     var picking by remember { mutableStateOf(false) }
@@ -400,10 +439,10 @@ private fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Unit
                 isError = parsed == null,
                 textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Ivory),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                shape = RoundedCornerShape(14.dp),
+                shape = ControlShape,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Palette.Card,
-                    unfocusedContainerColor = Palette.Card,
+                    focusedContainerColor = Palette.CardHigh,
+                    unfocusedContainerColor = Palette.CardHigh,
                     errorContainerColor = Palette.Card,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
@@ -482,7 +521,7 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding()) {
+        Column(Modifier.padding(horizontal = PagePad).navigationBarsPadding()) {
             Text("Взвешивания", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
             Spacer(Modifier.height(4.dp))
             Text(

@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.ui.theme.ControlShape
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -174,8 +175,8 @@ fun ShareCard(
                     modifier = Modifier
                         .fillMaxHeight()
                         .aspectRatio(f.width / f.height.toFloat(), matchHeightConstraintsFirst = f == ShareFormat.STORY)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, Palette.CardHighest, RoundedCornerShape(14.dp)),
+                        .clip(ControlShape)
+                        .border(1.dp, Palette.CardHighest, ControlShape),
                 )
             }
         }

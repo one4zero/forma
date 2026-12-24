@@ -17,7 +17,7 @@ private fun sofia(weight: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-/** Тонкий технический шрифт: только дайджест тренировки и картинки, которыми делятся. Остальной интерфейс — Nunito. */
+/** Тонкий технический шрифт: только дайджест тренировки и картинки, которыми делятся. Остальной интерфейс — SofiaSemi. */
 val Sofia = FontFamily(sofia(300), sofia(400), sofia(500))
 
 /** Подписи вокруг фигуры рисует DigestArt, здесь — текст над ней и под ней. */

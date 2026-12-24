@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,7 @@ fun PiecesStepper(servingName: String, servingGrams: Double, grams: Double?, onG
 
 @Composable
 private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = Palette.CardHighest, modifier = Modifier.size(44.dp)) {
+    Surface(onClick = onClick, shape = ControlShape, color = Palette.CardHighest, modifier = Modifier.size(44.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = description, tint = Palette.Ivory)
         }

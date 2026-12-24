@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.onboarding
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -262,7 +263,7 @@ private fun StepFrame(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 24.dp, top = 8.dp).height(48.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 8.dp).height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
@@ -396,7 +397,7 @@ private fun InputField(
             imeAction = if (last) ImeAction.Done else ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-        shape = RoundedCornerShape(16.dp),
+        shape = ControlShape,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Palette.Card,
             unfocusedContainerColor = Palette.Card,
@@ -477,7 +478,7 @@ private fun ScheduleStep(vm: OnboardingViewModel) {
             Surface(
                 onClick = { vm.update { it.copy(daysPerWeek = d) } },
                 modifier = Modifier.weight(1f).height(64.dp),
-                shape = RoundedCornerShape(20.dp),
+                shape = ControlShape,
                 color = if (selected) Palette.Ivory else Palette.Card,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -535,12 +536,12 @@ private fun SummaryStep(p: UserProfile) {
         )
         Spacer(Modifier.height(20.dp))
         Row {
-            ValueLabel("${t.protein} г", "белок", Modifier.weight(1f), valueColor = Palette.Protein)
-            ValueLabel("${t.fat} г", "жиры", Modifier.weight(1f), valueColor = Palette.Fat)
-            ValueLabel("${t.carbs} г", "углеводы", Modifier.weight(1f), valueColor = Palette.Carbs)
+            ValueLabel("${t.protein} г", "белок", Modifier.weight(1f), valueColor = Palette.Ivory)
+            ValueLabel("${t.fat} г", "жиры", Modifier.weight(1f), valueColor = Palette.Ivory)
+            ValueLabel("${t.carbs} г", "углеводы", Modifier.weight(1f), valueColor = Palette.Ivory)
         }
         Spacer(Modifier.height(16.dp))
-        ValueLabel("${"%.1f".format(t.waterMl / 1000.0).replace('.', ',')} л", "воды в день", valueColor = Palette.Water)
+        ValueLabel("${"%.1f".format(t.waterMl / 1000.0).replace('.', ',')} л", "воды в день", valueColor = Palette.Ivory)
     }
     Spacer(Modifier.height(12.dp))
     SoftCard {

@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.ui.theme.ControlShape
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -99,7 +100,7 @@ fun PulseCard() {
     var picking by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
 
-    SoftCard(padding = PaddingValues(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+    SoftCard(padding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
         Text("Пульс на кардио", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -283,8 +284,8 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Palette.CardHigh,
-        shape = RoundedCornerShape(28.dp),
+        containerColor = Palette.Card,
+        shape = RoundedCornerShape(10.dp),
         title = { Text("Датчик пульса", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -333,7 +334,7 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(ControlShape)
                                     .clickable { onPick(s) }
                                     .padding(horizontal = 8.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,

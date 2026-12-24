@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.training
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.trenapp.ui.components.BackBar
+import com.trenapp.ui.theme.ControlShape
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,25 +75,18 @@ class ExerciseListViewModel(repo: ExerciseRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
+/** Все упражнения с поиском: открывается со вкладки «Тренировки». */
 @Composable
-fun TrainingScreen(
-    onOpenExercise: (String) -> Unit,
-    onOpenDay: (Long) -> Unit,
-    onOpenWorkout: (Long) -> Unit,
-    onOpenOverview: () -> Unit,
-    onOpenProgress: (String) -> Unit = {},
-) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            ScreenHeader("Тренировки", Modifier.padding(start = 4.dp))
-            SegmentedPills(listOf("Программа", "Упражнения"), tab, { tab = it })
-            Spacer(Modifier.height(16.dp))
-        }
-        when (tab) {
-            0 -> ProgramTab(onOpenDay = onOpenDay, onOpenWorkout = onOpenWorkout, onOpenOverview = onOpenOverview, onOpenProgress = onOpenProgress)
-            else -> ExerciseLibrary(onSelect = onOpenExercise)
-        }
+fun LibraryScreen(onBack: () -> Unit, onOpenExercise: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        BackBar(onBack)
+        Text(
+            "Все упражнения",
+            style = MaterialTheme.typography.headlineLarge,
+            color = Palette.Ivory,
+            modifier = Modifier.padding(start = PagePad, end = PagePad, bottom = 14.dp),
+        )
+        ExerciseLibrary(onSelect = onOpenExercise)
     }
 }
 
@@ -110,7 +107,7 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
             TextField(
                 value = query,
                 onValueChange = { vm.query.value = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PagePad),
                 placeholder = { Text("Найти упражнение или мышцу", color = Palette.TextHint) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
                 trailingIcon = {
@@ -121,7 +118,7 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
                     }
                 },
                 singleLine = true,
-                shape = CircleShape,
+                shape = ControlShape,
                 textStyle = MaterialTheme.typography.bodyLarge,
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Palette.Card,
@@ -138,7 +135,7 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
             val pillsState = rememberLazyListState(initialFirstVisibleItemIndex = part?.ordinal ?: 0)
             LazyRow(
                 state = pillsState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = PagePad, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item { FilterPill("Все", part == null, { vm.bodyPart.value = null }) }
@@ -153,7 +150,7 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
                     "Ничего не нашлось. Попробуйте другое слово или сбросьте фильтр.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    modifier = Modifier.padding(horizontal = PagePad, vertical = 24.dp),
                 )
             }
         }
@@ -161,10 +158,10 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
             items.groupBy { it.bodyPart }.forEach { (bp, list) ->
                 item(key = "h_${bp.name}") {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = 24.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        Text(bp.title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+                        Text(bp.title, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
                         Text("${list.size}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
                     }
                 }
@@ -180,7 +177,7 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
 private fun ExerciseRow(e: Exercise, images: ExerciseImages, onClick: () -> Unit) {
     Surface(onClick = onClick, color = Palette.Ground, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+            Modifier.padding(horizontal = PagePad, vertical = 8.dp).heightIn(min = 62.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ExerciseThumb(images.frames(e.id))
@@ -192,7 +189,7 @@ private fun ExerciseRow(e: Exercise, images: ExerciseImages, onClick: () -> Unit
                     (listOf(e.equipment.title) + e.primary.map { it.title.lowercase() }).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

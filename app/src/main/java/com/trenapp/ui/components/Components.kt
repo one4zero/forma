@@ -1,5 +1,9 @@
 package com.trenapp.ui.components
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -39,6 +43,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -53,8 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trenapp.ui.theme.Palette
 
-val CardShape = RoundedCornerShape(20.dp)
-
 /** Мягкая пружина при нажатии: единственная «живая» реакция интерфейса. */
 @Composable
 private fun pressScale(source: MutableInteractionSource): Float {
@@ -67,32 +78,97 @@ private fun pressScale(source: MutableInteractionSource): Float {
     return scale
 }
 
-/** Тональная карточка без рамки: одна мысль на карточку. */
+/** Поле страницы: от края экрана до текста и рисунков. */
+val PagePad = 24.dp
+
+/** Тонкая черта между разделами. */
+@Composable
+fun Hairline(modifier: Modifier = Modifier) = androidx.compose.material3.HorizontalDivider(modifier, thickness = 1.dp, color = Palette.Divider)
+
+/**
+ * Нажатие подсвечивает строку шире текста: след не упирается в буквы, а сам текст стоит
+ * на той же линии, что и всё на странице.
+ */
+fun Modifier.wideClick(
+    extra: Dp = 12.dp,
+    label: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): Modifier = this
+    .layout { measurable, constraints ->
+        val e = extra.roundToPx()
+        val p = measurable.measure(constraints.offset(horizontal = 2 * e))
+        layout((p.width - 2 * e).coerceAtLeast(0), p.height) { p.place(-e, 0) }
+    }
+    .clip(ControlShape)
+    .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
+    .padding(horizontal = extra)
+
+/** Растягивает содержимое на всю ширину экрана, за поля страницы: сетки с чертами идут от края до края. */
+fun Modifier.fullBleed(pad: Dp = PagePad): Modifier = this.layout { measurable, constraints ->
+    val e = pad.roundToPx()
+    val p = measurable.measure(constraints.offset(horizontal = 2 * e))
+    layout((p.width - 2 * e).coerceAtLeast(0), p.height) { p.place(-e, 0) }
+}
+
+/** Системный крупный шрифт увеличивает эту надпись не больше чем в [max] раз: она и так самая большая. */
+@Composable
+fun TextStyle.capped(max: Float = 1.1f): TextStyle {
+    val density = LocalDensity.current
+    val k = density.fontScale.coerceAtMost(max)
+    return with(density) { copy(fontSize = (fontSize.value * k).dp.toSp(), lineHeight = (lineHeight.value * k).dp.toSp()) }
+}
+
+/** Крупная цифра или название одной строкой: если не помещается, становится меньше, а не обрезается. */
+@Composable
+fun FigureText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Palette.Ivory) {
+    val s = style.capped()
+    BasicText(
+        text,
+        modifier = modifier,
+        style = s.copy(color = color),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = s.fontSize, stepSize = 1.sp),
+    )
+}
+
+/**
+ * Название в узкой колонке: переносится только между словами. Если самое длинное слово или все строки
+ * не помещаются, кегль уменьшается.
+ */
+@Composable
+fun FitTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 4, color: Color = Palette.Ivory) {
+    val measurer = rememberTextMeasurer()
+    val base = style.capped()
+    BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        val fitted = remember(text, base, width) {
+            val longest = text.split(' ')
+            (100 downTo 45 step 5).asSequence().map { base.copy(fontSize = base.fontSize * (it / 100f), lineHeight = base.lineHeight * (it / 100f)) }
+                .firstOrNull { st ->
+                    longest.all { measurer.measure(it, st, softWrap = false).size.width <= width } &&
+                        measurer.measure(text, st, constraints = Constraints(maxWidth = width)).lineCount <= maxLines
+                } ?: base.copy(fontSize = base.fontSize * 0.45f, lineHeight = base.lineHeight * 0.45f)
+        }
+        Text(text, style = fitted, color = color)
+    }
+}
+
+/** Раздел листа: тонкая черта сверху и содержимое без подложки. Одна мысль на раздел. */
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    color: Color = Palette.Card,
-    padding: PaddingValues = PaddingValues(16.dp),
+    padding: PaddingValues = PaddingValues(top = 16.dp, bottom = 4.dp),
+    /** false — черта уже есть у соседа сверху. */
+    line: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val scale = if (onClick != null) pressScale(source) else 1f
-    Surface(
-        modifier = modifier.fillMaxWidth().scale(scale),
-        shape = CardShape,
-        color = color,
-    ) {
+    Column(modifier.fillMaxWidth()) {
+        if (line) Hairline()
         Column(
-            modifier = Modifier
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(padding),
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.wideClick(onClick = onClick) else Modifier).padding(padding),
             content = content,
         )
     }
@@ -124,12 +200,24 @@ fun SectionTitle(
 /** Заголовок экрана; уточнение идёт под ним, а не над ним. */
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, supporting: String? = null) {
-    Column(modifier.padding(top = 12.dp, bottom = 12.dp)) {
+    Column(modifier.padding(top = 16.dp, bottom = 12.dp)) {
         Text(title, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
         if (supporting != null) {
             Spacer(Modifier.height(4.dp))
             Text(supporting, style = MaterialTheme.typography.bodyLarge, color = Palette.TextSecondary)
         }
+    }
+}
+
+/** Стрелка «назад» над заголовком вложенного экрана. */
+@Composable
+fun BackBar(onBack: () -> Unit, modifier: Modifier = Modifier, title: String? = null, trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+        }
+        Text(title.orEmpty(), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+        trailing()
     }
 }
 
@@ -150,13 +238,13 @@ fun PillButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = source,
-        shape = CircleShape,
+        shape = ControlShape,
         color = if (enabled) Palette.Lime else Palette.CardHigh,
         contentColor = if (enabled) Palette.OnLime else Palette.TextHint,
-        modifier = modifier.heightIn(min = if (compact) 40.dp else 48.dp).scale(scale),
+        modifier = modifier.heightIn(min = if (compact) 42.dp else 58.dp).scale(scale),
     ) {
         Row(
-            if (compact) Modifier.padding(horizontal = 16.dp, vertical = 9.dp) else Modifier.padding(horizontal = 22.dp, vertical = 13.dp),
+            if (compact) Modifier.padding(horizontal = 16.dp, vertical = 9.dp) else Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -164,7 +252,11 @@ fun PillButton(
                 Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge)
+            Text(
+                text,
+                style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelLarge.copy(fontSize = 20.sp, lineHeight = 24.sp),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -185,10 +277,10 @@ fun TonalButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = source,
-        shape = CircleShape,
-        color = Palette.CardHighest,
+        shape = ControlShape,
+        color = Palette.CardHigh,
         contentColor = if (enabled) Palette.Ivory else Palette.TextHint,
-        modifier = modifier.heightIn(min = if (compact) 36.dp else 42.dp).scale(scale),
+        modifier = modifier.heightIn(min = if (compact) 40.dp else 48.dp).scale(scale),
     ) {
         Row(
             if (compact) Modifier.padding(horizontal = 14.dp, vertical = 8.dp) else Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
@@ -204,15 +296,14 @@ fun TonalButton(
     }
 }
 
-/** Полоса заполнения на мягкой дорожке. */
+/** Полоса заполнения: прямая, как деление на линейке. */
 @Composable
-fun Meter(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 8.dp, animated: Boolean = false) {
+fun Meter(progress: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 5.dp, animated: Boolean = false) {
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .clip(CircleShape)
-            .background(Palette.CardHighest),
+            .background(Palette.Divider),
     ) {
         val target = progress.coerceIn(0f, 1f)
         val p = if (animated) {
@@ -225,7 +316,6 @@ fun Meter(progress: Float, color: Color, modifier: Modifier = Modifier, height: 
                 Modifier
                     .fillMaxWidth(p)
                     .height(height)
-                    .clip(CircleShape)
                     .background(color),
             )
         }
@@ -250,9 +340,9 @@ fun MacroBar(label: String, value: Int, target: Int, color: Color, modifier: Mod
 fun FactPill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .clip(CircleShape)
+            .clip(ControlShape)
             .background(Palette.CardHigh)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Ivory, maxLines = 1)
     }
@@ -260,15 +350,15 @@ fun FactPill(text: String, modifier: Modifier = Modifier) {
 
 /** Фильтр-пилюля: выбранная светлая, лайм остаётся только у действий. */
 @Composable
-fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.Card) {
+fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.CardHigh) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = ControlShape,
         color = if (selected) Palette.Ivory else container,
         contentColor = if (selected) Palette.Ground else Palette.Ivory,
-        modifier = modifier.heightIn(min = 36.dp),
+        modifier = modifier.heightIn(min = 40.dp),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -281,15 +371,15 @@ fun SegmentedPills(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    container: Color = Palette.Card,
+    container: Color = Palette.CardHigh,
 ) {
-    Surface(shape = CircleShape, color = container, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Surface(shape = ControlShape, color = container, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             options.forEachIndexed { i, title ->
                 val isSel = i == selected
                 Surface(
                     onClick = { onSelect(i) },
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(4.dp),
                     color = if (isSel) Palette.Ivory else container,
                     contentColor = if (isSel) Palette.Ground else Palette.TextSecondary,
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
@@ -329,7 +419,7 @@ fun ChoiceCard(
     Surface(
         onClick = onClick,
         interactionSource = source,
-        shape = RoundedCornerShape(20.dp),
+        shape = ControlShape,
         color = if (selected) Palette.CardHigh else Palette.Card,
         border = if (selected) BorderStroke(2.dp, Palette.Ivory) else null,
         modifier = modifier.fillMaxWidth().scale(scale),
@@ -379,14 +469,23 @@ fun ValueLabel(value: String, label: String, modifier: Modifier = Modifier, valu
 data class DayMark(val label: String, val isToday: Boolean, val isDone: Boolean)
 
 /**
- * Неделя из семи отметок. Выполненный день «прокомпостирован»: залит светлым
- * и отмечен галочкой. Сегодняшний день обведён.
+ * Неделя делениями линейки: высокое светлое — тренировка была, короткое — нет,
+ * красное — сегодня. Сделанный сегодня день светлый, как и остальные.
  */
 @Composable
 fun WeekStrip(days: List<DayMark>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(modifier.fillMaxWidth()) {
         days.forEach { d ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.weight(1f).clearAndSetSemantics {
+                    contentDescription = d.label + when {
+                        d.isDone -> ", тренировка была"
+                        d.isToday -> ", сегодня"
+                        else -> ""
+                    }
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(
                     d.label,
                     style = MaterialTheme.typography.labelMedium,
@@ -395,21 +494,9 @@ fun WeekStrip(days: List<DayMark>, modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(8.dp))
                 Box(
                     Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (d.isDone) Palette.Ivory else Palette.CardHigh)
-                        .then(if (d.isToday && !d.isDone) Modifier.border(2.dp, Palette.Ivory, CircleShape) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (d.isDone) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = "Тренировка выполнена",
-                            tint = Palette.Ground,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
+                        .size(width = 3.dp, height = if (d.isDone || d.isToday) 32.dp else 14.dp)
+                        .background(if (d.isDone) Palette.Ivory else if (d.isToday) Palette.Mark else Palette.TextHint.copy(alpha = 0.5f)),
+                )
             }
         }
     }
@@ -464,14 +551,14 @@ fun ListRow(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
+            .then(if (onClick != null) Modifier.wideClick(onClick = onClick) else Modifier)
+            .heightIn(min = 56.dp)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f, fill = false))
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f, fill = false))
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))
                     FactPill(badge)
@@ -484,7 +571,7 @@ fun ListRow(
         }
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))
-            Text(trailing, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+            Text(trailing, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         }
         if (chevron && onClick != null) {
             Spacer(Modifier.width(4.dp))
@@ -506,7 +593,7 @@ fun QuietLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
         style = MaterialTheme.typography.labelLarge,
         color = color,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(ControlShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 10.dp),
     )

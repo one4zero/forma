@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +34,7 @@ fun StepperRow(
     modifier: Modifier = Modifier,
     canMinus: Boolean = true,
     canPlus: Boolean = true,
-    valueWidth: Dp = 72.dp,
+    valueWidth: Dp = 76.dp,
 ) {
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
@@ -55,9 +56,9 @@ private fun StepButton(icon: ImageVector, description: String, onClick: () -> Un
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
+        shape = ControlShape,
         color = if (enabled) Palette.CardHighest else Palette.CardHigh,
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(46.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = description, tint = if (enabled) Palette.Ivory else Palette.TextHint.copy(alpha = 0.5f))

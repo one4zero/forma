@@ -1,5 +1,7 @@
 package com.trenapp.ui.components
 
+import com.trenapp.ui.theme.AxisStyle
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -42,16 +44,14 @@ import com.trenapp.ui.theme.Palette
 import kotlin.math.abs
 import kotlin.math.max
 
-/** Короткий итог: крупное значение и подпись под ним на тональной плашке. */
+/** Короткий итог: крупное значение и подпись под ним без подложки. */
 @Composable
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier, valueColor: Color = Palette.Ivory) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Palette.CardHigh)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = valueColor, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor, maxLines = 1)
         Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, maxLines = 2)
     }
 }
@@ -59,7 +59,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, valueC
 /** Столбик графика. [value] null — данных нет, столбик не рисуется. */
 data class Bar(val value: Float?, val color: Color, val label: String? = null)
 
-private val axisStyle = TextStyle(color = Palette.TextHint, fontSize = 10.sp)
+private val axisStyle = AxisStyle
 
 /**
  * Столбики от нуля с пунктирной линией цели (что она значит, пишем в заголовке: на графике подпись
@@ -84,8 +84,8 @@ fun LevelBars(
             .height(height)
             .then(tapToIndex(bars.size, onSelect)),
     ) {
-        val labelH = 14.dp.toPx()
-        val valueH = if (valueLabels != null) 12.dp.toPx() else 0f
+        val labelH = 18.dp.toPx()
+        val valueH = if (valueLabels != null) 16.dp.toPx() else 0f
         val chartH = size.height - labelH - valueH
         val slot = size.width / bars.size
         val barW = (slot * 0.62f).coerceAtMost(18.dp.toPx())
@@ -96,12 +96,12 @@ fun LevelBars(
             val x = i * slot + (slot - barW) / 2
             b.value?.let { v ->
                 val h = (v / top * chartH).coerceAtLeast(if (v > 0f) 2.dp.toPx() else 0f)
-                drawRoundRect(b.color, Offset(x, valueH + chartH - h), Size(barW, h), CornerRadius(barW / 3))
+                drawRoundRect(b.color, Offset(x, valueH + chartH - h), Size(barW, h), CornerRadius(0f))
                 valueLabels?.getOrNull(i)?.let { t ->
-                    val y = valueH + chartH - h - 13.dp.toPx()
+                    val y = valueH + chartH - h - 16.dp.toPx()
                     // Число невысокого столбика попадает на линию цели: под ним она прерывается.
-                    if (ty > y && ty < y + 13.dp.toPx()) {
-                        drawRect(Palette.Card, Offset(i * slot + slot / 2 - 7.dp.toPx(), ty - 1.dp.toPx()), Size(14.dp.toPx(), 2.dp.toPx()))
+                    if (ty > y && ty < y + 16.dp.toPx()) {
+                        drawRect(Palette.Ground, Offset(i * slot + slot / 2 - 7.dp.toPx(), ty - 1.dp.toPx()), Size(14.dp.toPx(), 2.dp.toPx()))
                     }
                     centeredText(measurer, t, i * slot + slot / 2, y, Palette.TextSecondary)
                 }
@@ -132,7 +132,7 @@ fun DeltaBars(
             .height(height)
             .then(tapToIndex(bars.size, onSelect)),
     ) {
-        val labelH = 14.dp.toPx()
+        val labelH = 18.dp.toPx()
         val chartH = size.height - labelH
         val mid = chartH / 2
         val half = mid - 4.dp.toPx()
@@ -144,7 +144,7 @@ fun DeltaBars(
             b.value?.let { v ->
                 val h = (abs(v) / span * half).coerceAtLeast(2.dp.toPx())
                 val y = if (v >= 0f) mid - h else mid
-                drawRoundRect(b.color, Offset(x, y), Size(barW, h), CornerRadius(barW / 3))
+                drawRoundRect(b.color, Offset(x, y), Size(barW, h), CornerRadius(0f))
             }
             b.label?.let { centeredText(measurer, it, i * slot + slot / 2, size.height - labelH + 2.dp.toPx()) }
         }
@@ -167,7 +167,7 @@ private fun DrawScope.highlight(index: Int, slot: Float, h: Float) {
         Palette.CardHighest.copy(alpha = 0.6f),
         Offset(index * slot + slot * 0.08f, 0f),
         Size(slot * 0.84f, h),
-        CornerRadius(6.dp.toPx()),
+        CornerRadius(0f),
     )
 }
 
@@ -275,6 +275,6 @@ fun MiniMacro(label: String, value: String, fraction: Float, color: Color, modif
             }
         }
         Spacer(Modifier.height(5.dp))
-        Meter(fraction, color, height = 5.dp, animated = stacked)
+        Meter(fraction, color, height = 4.dp, animated = stacked)
     }
 }

@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.fasting
 
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.animateContentSize
@@ -163,7 +165,7 @@ fun FastLine(state: FastState, onClick: () -> Unit, modifier: Modifier = Modifie
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(ControlShape)
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
     ) {
@@ -218,7 +220,7 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
-        Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
             }
@@ -229,17 +231,16 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = PagePad),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 "В дни поста еда — сухур до рассвета и ифтар после заката. Время считается по городу.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
-                modifier = Modifier.padding(horizontal = 4.dp),
             )
             // Город.
-            SoftCard(padding = PaddingValues(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 12.dp)) {
+            SoftCard(padding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
                 val todayTimes = s.times(today)
                 ListRow(
                     title = s.city?.name ?: "Город не выбран",
@@ -257,20 +258,19 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                         if (DeviceLocation.hasPermission(context)) locate()
                         else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                     },
-                    Modifier.padding(start = 4.dp),
                     icon = Icons.Rounded.MyLocation,
                     enabled = !locating,
                     compact = true,
                 )
                 locateNote?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 4.dp, top = 8.dp, end = 8.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 8.dp, end = 8.dp))
                 }
             }
             // Когда пост.
-            SoftCard(padding = PaddingValues(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
+            SoftCard(padding = PaddingValues(top = 14.dp, bottom = 8.dp)) {
                 Text("Когда пост", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                 Text(
-                    "Отдельный день отмечается кнопкой «Пост» на экране «Питание». Здесь то, что повторяется.",
+                    "Отдельный день включается внизу экрана «Питание». Здесь то, что повторяется.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(end = 8.dp),
@@ -333,15 +333,15 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                 QuietLink("Другие даты подряд", { addPeriod = true }, Modifier.offset(x = (-6).dp))
             }
             // Сверка с мечетью: метод и поправки нужны редко, поэтому свёрнуты.
-            SoftCard(Modifier.animateContentSize(), padding = PaddingValues(start = 12.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)) {
+            SoftCard(Modifier.animateContentSize(), padding = PaddingValues(top = 2.dp, bottom = 2.dp)) {
                 val adjusted = s.method != FajrMethod.DUM_RF || s.suhoorOffsetMin > 0 || s.iftarOffsetMin > 0
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(ControlShape)
                         .clickable { mosque = !mosque }
                         .heightIn(min = 56.dp)
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -360,13 +360,13 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                     )
                 }
                 if (mosque) {
-                    HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+                    HorizontalDivider(color = Palette.Divider)
                     ListRow(
                         title = s.method.title,
                         subtitle = "Рассвет, когда солнце на ${formatAngle(s.method.angle)}° под горизонтом",
                         onClick = { methodPicker = true },
                     )
-                    Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+                    Column(Modifier.padding(bottom = 8.dp)) {
                         StepperRow(
                             "Сухур раньше рассвета",
                             "${s.suhoorOffsetMin} мин",
@@ -447,8 +447,8 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
     val found = remember(query) { Cities.search(query) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Palette.CardHigh,
-        shape = RoundedCornerShape(28.dp),
+        containerColor = Palette.Card,
+        shape = RoundedCornerShape(10.dp),
         title = { Text(if (custom) "Свои координаты" else "Город", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
         text = {
             if (custom) {
@@ -475,7 +475,7 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
                     LazyColumn(Modifier.heightIn(max = 340.dp)) {
                         items(found, key = { it.name }) { c ->
                             val selected = current != null && Cities.isNear(current, c)
-                            Surface(onClick = { onPick(c) }, color = if (selected) Palette.CardHighest else Palette.CardHigh, shape = RoundedCornerShape(12.dp)) {
+                            Surface(onClick = { onPick(c) }, color = if (selected) Palette.CardHighest else Palette.CardHigh, shape = ControlShape) {
                                 Text(
                                     c.name,
                                     style = MaterialTheme.typography.bodyLarge,
@@ -546,8 +546,8 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Palette.CardHigh,
-        shape = RoundedCornerShape(28.dp),
+        containerColor = Palette.Card,
+        shape = RoundedCornerShape(10.dp),
         title = { Text("Как считать рассвет", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
         text = {
             Column {
@@ -558,7 +558,7 @@ private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDi
                 )
                 Spacer(Modifier.height(8.dp))
                 FajrMethod.entries.forEach { m ->
-                    Surface(onClick = { onPick(m) }, color = Palette.CardHigh, shape = RoundedCornerShape(12.dp)) {
+                    Surface(onClick = { onPick(m) }, color = Palette.CardHigh, shape = ControlShape) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = m == current,
@@ -594,7 +594,7 @@ private fun PeriodDialog(onPick: (FastPeriod) -> Unit, onDismiss: () -> Unit) {
 fun FastDayPill(fasting: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = ControlShape,
         color = if (fasting) Palette.Ivory else Palette.Card,
         contentColor = if (fasting) Palette.Ground else Palette.TextSecondary,
         modifier = Modifier

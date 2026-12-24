@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material3.Icon
@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.trenapp.ui.components.capped
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -84,6 +85,11 @@ object Routes {
     const val LICENSES = "licenses"
     const val ACHIEVEMENTS = "achievements"
     const val MONTH_REPORT = "month_report"
+    const val LIBRARY = "library"
+    const val WEIGHT = "weight"
+    const val MUSCLES = "muscles"
+    const val STRENGTH = "strength"
+    const val HISTORY = "history"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
     fun calendar(mode: String) = "calendar/$mode"
     fun food(meal: String, day: Long) = "food/$meal/$day"
@@ -107,7 +113,7 @@ private val tabs = listOf(
     Tab(Routes.HOME, "Главная", Icons.Rounded.Home),
     Tab(Routes.TRAINING, "Тренировки", Icons.Rounded.FitnessCenter),
     Tab(Routes.NUTRITION, "Питание", Icons.Rounded.Restaurant),
-    Tab(Routes.PROGRESS, "Прогресс", Icons.Rounded.Insights),
+    Tab(Routes.PROGRESS, "Прогресс", Icons.Rounded.BarChart),
     Tab(Routes.PROFILE, "Профиль", Icons.Rounded.Person),
 )
 
@@ -161,10 +167,9 @@ private fun MainScaffold() {
                 HomeScreen(
                     onOpenTraining = { nav.navigateTab(Routes.TRAINING) },
                     onOpenNutrition = { nav.navigateTab(Routes.NUTRITION) },
+                    onOpenProgress = { nav.navigateTab(Routes.PROGRESS) },
                     onOpenWorkout = { nav.openWorkout(it) },
                     onOpenOverview = { nav.open(Routes.OVERVIEW) },
-                    onOpenDay = { nav.open(Routes.day(it)) },
-                    onOpenResult = { nav.open(Routes.result(it, fresh = false)) },
                     onOpenFasting = { nav.open(Routes.FASTING) },
                 )
             }
@@ -174,8 +179,20 @@ private fun MainScaffold() {
                     onOpenDay = { nav.open(Routes.day(it)) },
                     onOpenWorkout = { nav.openWorkout(it) },
                     onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                    onOpenLibrary = { nav.open(Routes.LIBRARY) },
                     onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
                 )
+            }
+            composable(Routes.LIBRARY) {
+                com.trenapp.ui.screens.training.LibraryScreen(onBack = { nav.back() }, onOpenExercise = { nav.open(Routes.exercise(it)) })
+            }
+            composable(Routes.WEIGHT) { com.trenapp.ui.screens.progress.WeightScreen(onBack = { nav.back() }) }
+            composable(Routes.MUSCLES) { com.trenapp.ui.screens.motivation.MusclesScreen(onBack = { nav.back() }) }
+            composable(Routes.STRENGTH) {
+                com.trenapp.ui.screens.progress.StrengthScreen(onBack = { nav.back() }, onOpen = { nav.open(Routes.exerciseProgress(it)) })
+            }
+            composable(Routes.HISTORY) {
+                com.trenapp.ui.screens.progress.HistoryScreen(onBack = { nav.back() }, onOpenSession = { nav.open(Routes.result(it, fresh = false)) })
             }
             composable(Routes.EXERCISE_PROGRESS, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 com.trenapp.ui.screens.exercises.ExerciseProgressScreen(
@@ -239,8 +256,12 @@ private fun MainScaffold() {
             }
             composable(Routes.PROGRESS) {
                 ProgressScreen(
-                    onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
                     onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
+                    onOpenStrength = { nav.open(Routes.STRENGTH) },
+                    onOpenWeight = { nav.open(Routes.WEIGHT) },
+                    onOpenMuscles = { nav.open(Routes.MUSCLES) },
+                    onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING.name)) },
+                    onOpenHistory = { nav.open(Routes.HISTORY) },
                     onOpenAchievements = { nav.open(Routes.ACHIEVEMENTS) },
                     onOpenReport = { nav.open(Routes.MONTH_REPORT) },
                 )
@@ -409,7 +430,8 @@ private fun BottomBar(nav: NavHostController, current: String?) {
                 onClick = { if (!selected) nav.navigateTab(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = null) },
                 label = {
-                    val style = MaterialTheme.typography.labelSmall
+                    // Панель узкая: крупный шрифт растёт здесь меньше, чтобы все пять подписей были одного размера.
+                    val style = MaterialTheme.typography.labelSmall.capped(1.08f)
                     val color = androidx.compose.material3.LocalContentColor.current
                     androidx.compose.foundation.text.BasicText(
                         tab.label,

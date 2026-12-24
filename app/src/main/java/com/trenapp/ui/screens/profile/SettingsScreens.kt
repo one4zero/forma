@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,7 @@ internal fun rememberVersionName(): String {
 @Composable
 private fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
-        Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
             }
@@ -69,7 +70,7 @@ private fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope.
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
@@ -144,7 +145,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
             }
         }
         item {
-            SoftCard(padding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+            SoftCard(padding = PaddingValues(vertical = 2.dp)) {
                 ListRow(
                     title = "Новые версии",
                     subtitle = "APK и что изменилось, на GitHub",
@@ -153,8 +154,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
             }
         }
         item {
-            SoftCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 2.dp)) {
-                Column(Modifier.padding(horizontal = 4.dp)) {
+            SoftCard(padding = PaddingValues(top = 14.dp, bottom = 2.dp)) {
+                Column {
                     Text("Фигура с мышцами", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -171,7 +172,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                     subtitle = "Страница автора на GitHub",
                     onClick = { runCatching { uri.openUri(MODEL_URL) } },
                 )
-                HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+                HorizontalDivider(color = Palette.Divider)
                 ListRow(
                     title = "Лицензии",
                     subtitle = "Фигура CC BY-SA 4.0, шрифты OFL 1.1",
@@ -187,14 +188,13 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
 fun LicensesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val texts = remember {
-        listOf("figure.txt", "OFL-Nunito.txt", "OFL-SofiaSans.txt").map { name ->
+        listOf("figure.txt", "OFL-SofiaSans.txt").map { name ->
             context.assets.open("licenses/$name").bufferedReader().use { it.readText().trim() }
         }
     }
     SubScreen("Лицензии", onBack) {
         item { LicenseCard("Фигура с мышцами", texts[0]) }
-        item { LicenseCard("Шрифт Nunito", texts[1]) }
-        item { LicenseCard("Шрифт Sofia Sans", texts[2]) }
+        item { LicenseCard("Шрифты Sofia Sans и Sofia Sans Semi Condensed", texts[1]) }
     }
 }
 

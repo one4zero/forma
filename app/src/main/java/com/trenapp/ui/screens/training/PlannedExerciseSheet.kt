@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +74,7 @@ fun PlannedExerciseSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        containerColor = Palette.CardHigh,
+        containerColor = Palette.Card,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         // Интерфейс всегда тёмный: системные полосы окна шторки не должны брать светлую тему телефона.
         properties = ModalBottomSheetProperties(
@@ -159,9 +160,9 @@ fun PlannedExerciseSheet(
 
 @Composable
 private fun SheetAction(icon: ImageVector, text: String, danger: Boolean = false, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Palette.CardHigh, shape = RoundedCornerShape(16.dp)) {
+    Surface(onClick = onClick, color = Palette.Card, shape = ControlShape) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Start,
         ) {

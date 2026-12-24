@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,7 +99,7 @@ internal fun IntakeFilter(kinds: List<IntakeKind>, selected: String, onSelect: (
 internal fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = ControlShape,
         color = if (selected) Palette.Ivory else Palette.CardHighest,
         contentColor = if (selected) Palette.Ground else Palette.Ivory,
     ) {

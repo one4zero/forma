@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -66,18 +67,18 @@ fun ProfileScreen(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenHeader("Профиль", Modifier.padding(start = 4.dp)) }
+        item { ScreenHeader("Профиль") }
         item { com.trenapp.ui.screens.training.ProgramOutdatedCard(onRebuilt = onOpenOverview) }
         item {
-            SoftCard(padding = PaddingValues(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 4.dp)) {
+            SoftCard(padding = PaddingValues(top = 14.dp, bottom = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             profile.name.ifBlank { "Без имени" },
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = Palette.Ivory,
                         )
                         Text(
@@ -87,10 +88,10 @@ fun ProfileScreen(
                             color = Palette.TextSecondary,
                         )
                     }
-                    TonalButton("Изменить", onEditProfile, icon = Icons.Rounded.Edit, compact = true)
+                    TonalButton("Изменить", onEditProfile, compact = true)
                 }
                 Spacer(Modifier.height(6.dp))
-                Column(Modifier.padding(end = 8.dp)) {
+                Column {
                     InfoRow("Цель", profile.goal.title)
                     HorizontalDivider(color = Palette.Divider)
                     InfoRow("Опыт", profile.experience.title)
@@ -104,7 +105,7 @@ fun ProfileScreen(
             }
         }
         item {
-            SoftCard(padding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+            SoftCard(padding = PaddingValues(vertical = 2.dp)) {
                 val today = java.time.LocalDate.now().toEpochDay()
                 val days = buildList {
                     if (fast.isFastDay(today)) add("сегодня пост")
@@ -126,13 +127,13 @@ fun ProfileScreen(
                     },
                     onClick = onOpenFasting,
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 4.dp), color = Palette.Divider)
+                HorizontalDivider(color = Palette.Divider)
                 com.trenapp.ui.components.ListRow(
                     title = "Настройки",
                     subtitle = "Сигналы, пульс, отдых, выгрузка и копия данных",
                     onClick = onOpenSettings,
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 4.dp), color = Palette.Divider)
+                HorizontalDivider(color = Palette.Divider)
                 com.trenapp.ui.components.ListRow(
                     title = "О приложении",
                     subtitle = "FORMA, версия ${rememberVersionName()}",
@@ -379,7 +380,7 @@ internal fun BackupCard() {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             confirmButton = {},
-            containerColor = Palette.CardHigh,
+            containerColor = Palette.Card,
             title = { Text("Восстанавливаю…", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
             text = {
                 Text(
@@ -400,7 +401,7 @@ internal fun SignalsCard() {
     val scope = rememberCoroutineScope()
     val status = rememberSignalStatus()
 
-    SoftCard(padding = PaddingValues(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+    SoftCard(padding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
         Text("Сигналы на тренировке", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Text(
             "Конец отдыха и времени планки, в том числе при свёрнутом приложении и погашенном экране.",
@@ -468,18 +469,18 @@ internal fun SignalsCard() {
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     // Переключается нажатием на всю строку, а не только на сам переключатель.
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 56.dp)
             .toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
         androidx.compose.material3.Switch(

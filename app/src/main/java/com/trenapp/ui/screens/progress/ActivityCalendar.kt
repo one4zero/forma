@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -552,7 +554,7 @@ private fun DayDetails(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(ControlShape)
             .background(Palette.CardHigh)
             .padding(12.dp),
     ) {
@@ -764,7 +766,7 @@ private fun FoodDayCell(
         if (delta != null) append(if (delta >= 0) ", плюс $delta килокалорий" else ", минус ${-delta} килокалорий")
         if (isToday) append(", сегодня")
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = ControlShape
     Column(
         Modifier
             .fillMaxSize()
@@ -806,7 +808,7 @@ private fun FoodDayCell(
 @Composable
 internal fun SessionLine(s: SessionStamp, onClick: () -> Unit) {
     val minutes = (((s.finishedAt ?: s.startedAt) - s.startedAt - s.pausedMs).coerceAtLeast(0) / 60_000).toInt()
-    Surface(onClick = onClick, color = Palette.CardHigh, shape = RoundedCornerShape(12.dp)) {
+    Surface(onClick = onClick, color = Palette.CardHigh, shape = ControlShape) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -830,19 +832,19 @@ fun CalendarScreen(mode: CalendarMode, onBack: () -> Unit, onOpenSession: (Long)
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
+        IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
         }
         Text(
             "Календарь",
             style = MaterialTheme.typography.headlineMedium,
             color = Palette.Ivory,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = PagePad, end = PagePad, bottom = 12.dp),
         )
         ActivityCalendar(
             initialMode = mode,
             onOpenSession = onOpenSession,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            modifier = Modifier.padding(start = PagePad, end = PagePad, bottom = 24.dp),
         )
     }
 }

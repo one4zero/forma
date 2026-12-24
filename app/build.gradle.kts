@@ -18,8 +18,8 @@ android {
         applicationId = "com.trenapp.gym"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.9.1"
+        versionCode = 21
+        versionName = "1.0.0"
     }
 
     buildTypes {
@@ -27,8 +27,10 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // -Pfast: без сжатия, только чтобы быстро посмотреть экраны на эмуляторе. Выпускать так нельзя.
+            val fast = providers.gradleProperty("fast").isPresent
+            isMinifyEnabled = !fast
+            isShrinkResources = !fast
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Пока нет своего ключа, релиз подписывается debug-ключом, чтобы APK можно было поставить.
             signingConfig = signingConfigs.getByName("debug")

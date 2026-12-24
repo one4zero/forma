@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -189,7 +191,7 @@ fun SupplementsSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 12.dp, bottom = 16.dp).navigationBarsPadding()) {
+        Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
                 IconButton(onClick = { onDismiss(); onOpenCalendar() }) {
@@ -299,7 +301,7 @@ private fun SupplementsCardBody(
         } else {
             SoftCard(
                 modifier,
-                padding = if (onOpenCalendar != null) PaddingValues(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp) else PaddingValues(16.dp),
+                padding = PaddingValues(top = 16.dp, bottom = 4.dp),
             ) { content() }
         }
     }
@@ -563,7 +565,7 @@ private fun Chip(
 ) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = ControlShape,
         color = if (selected) Palette.Ivory else Palette.CardHighest,
         contentColor = if (selected) Palette.Ground else Palette.Ivory,
         modifier = modifier,

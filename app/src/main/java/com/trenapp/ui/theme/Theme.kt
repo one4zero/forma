@@ -13,18 +13,20 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.trenapp.R
 
 /**
- * Тёплый тёмный фон, мягкие тональные карточки, один яркий цвет.
- * Лайм означает «это можно нажать»: кнопки, активная вкладка, выбор.
- * Данные (цифры, графики) лаймом не красятся.
+ * «Чертёж»: тёплый тёмный лист, светлые линии и крупные цифры, разделы отделены тонкой чертой.
+ * Лайм означает «сюда нажимают»: главная кнопка, активная вкладка, ссылка-действие.
+ * Красный показывает то, на что смотрят: рабочую мышцу, белок в рисунке еды, отметку на шкале.
  */
 object Palette {
     val Ground = Color(0xFF1A1714)
-    val NavBar = Color(0xFF211D19)
+    val NavBar = Ground
     val Card = Color(0xFF25211C)
     val CardHigh = Color(0xFF2F2A24)
     val CardHighest = Color(0xFF3A342D)
@@ -45,6 +47,8 @@ object Palette {
     /** Клетчатка: приглушённый шалфей, чтобы не спорить с лаймом действий. */
     val Fiber = Color(0xFFA3C48E)
     val Danger = Color(0xFFFF8A73)
+    /** Отметка «сейчас» на шкалах, мышцы и белок на рисунках. Не означает ошибку. */
+    val Mark = Color(0xFFDE2E26)
     /** Нагрузка на мышцу: немного — светло-розовая, полный объём — тёмно-красная, как живая мышца. */
     val MuscleLight = Color(0xFFF4C3BA)
     val MuscleMid = Color(0xFFDB5A4F)
@@ -84,53 +88,67 @@ private val colors = darkColorScheme(
 )
 
 @OptIn(ExperimentalTextApi::class)
-private fun nunito(weight: FontWeight) = Font(
-    R.font.nunito_variable,
-    weight = weight,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+private fun semi(weight: Int) = Font(
+    R.font.sofia_semi,
+    weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-val Nunito = FontFamily(
-    nunito(FontWeight.Medium),
-    nunito(FontWeight.SemiBold),
-    nunito(FontWeight.Bold),
-    nunito(FontWeight.ExtraBold),
-    nunito(FontWeight.Black),
-)
+/** Чертёжный узкий шрифт: крупные цифры помещаются в строку, русские буквы собраны и плотны. */
+val SofiaSemi = FontFamily(semi(450), semi(500), semi(600), semi(650), semi(700), semi(750), semi(800), semi(850))
 
-private fun style(size: Int, weight: FontWeight, line: Int, spacing: Double = 0.0) = TextStyle(
-    fontFamily = Nunito,
-    fontWeight = weight,
+private fun style(size: Int, weight: Int, line: Int, spacing: Double = 0.0) = TextStyle(
+    fontFamily = SofiaSemi,
+    fontWeight = FontWeight(weight),
     fontSize = size.sp,
     lineHeight = line.sp,
-    letterSpacing = spacing.sp,
+    letterSpacing = spacing.em,
+    // Без языка этот шрифт рисует кириллицу по-болгарски.
+    localeList = LocaleList("ru"),
 )
 
-// Шкала на модуле 8 dp: высоты строк кратны 4, крупные — 8.
+/** Самые крупные числа и названия: вес тела, остаток калорий, день программы, отдых. */
+object Figure {
+    val huge = style(104, 850, 96, -0.025)
+    val large = style(64, 850, 62, -0.025)
+    val medium = style(50, 850, 50, -0.02)
+    val small = style(28, 800, 32, -0.01)
+}
+
+/** Цифры, которые меняются на глазах: все одной ширины, чтобы строка не дрожала. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** Подписи на графиках, которые рисуются прямо на холсте. */
+val AxisStyle = style(12, 500, 14).copy(color = Palette.TextHint)
+
+// Шрифт узкий, поэтому кегль крупнее привычного, а строка занимает столько же места по ширине.
 private val typography = Typography(
-    displayLarge = style(40, FontWeight.Black, 48, -0.6),
-    displayMedium = style(34, FontWeight.Black, 40, -0.5),
-    displaySmall = style(28, FontWeight.ExtraBold, 34, -0.3),
-    headlineLarge = style(26, FontWeight.ExtraBold, 32, -0.3),
-    headlineMedium = style(22, FontWeight.ExtraBold, 28, -0.2),
-    headlineSmall = style(19, FontWeight.ExtraBold, 24, -0.1),
-    titleLarge = style(17, FontWeight.Bold, 24),
-    titleMedium = style(15, FontWeight.Bold, 20),
-    titleSmall = style(14, FontWeight.Bold, 20),
-    bodyLarge = style(15, FontWeight.Medium, 22),
-    bodyMedium = style(14, FontWeight.Medium, 20),
-    bodySmall = style(12, FontWeight.Medium, 16),
-    labelLarge = style(14, FontWeight.Bold, 18),
-    labelMedium = style(12, FontWeight.Bold, 16),
-    labelSmall = style(11, FontWeight.Bold, 14),
+    displayLarge = Figure.large,
+    displayMedium = Figure.medium,
+    displaySmall = style(40, 850, 42, -0.02),
+    headlineLarge = style(40, 850, 42, -0.02),
+    headlineMedium = style(32, 850, 34, -0.015),
+    headlineSmall = style(25, 800, 29, -0.01),
+    titleLarge = style(22, 750, 27),
+    titleMedium = style(19, 700, 24),
+    titleSmall = style(18, 650, 23),
+    bodyLarge = style(18, 450, 24),
+    bodyMedium = style(17, 450, 23),
+    bodySmall = style(16, 450, 21),
+    labelLarge = style(17, 700, 21),
+    labelMedium = style(15, 600, 19),
+    labelSmall = style(14, 500, 17),
 )
+
+/** Один радиус на всё, что нажимают; поля и панели такие же. Круг остался только у отметок дней и подходов. */
+val ControlShape = RoundedCornerShape(6.dp)
 
 private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = ControlShape,
+    small = ControlShape,
+    medium = ControlShape,
+    large = RoundedCornerShape(10.dp),
+    extraLarge = RoundedCornerShape(10.dp),
 )
 
 @Composable

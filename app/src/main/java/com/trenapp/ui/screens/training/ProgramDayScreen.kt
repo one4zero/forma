@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.ui.components.wideClick
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,16 +96,14 @@ fun ProgramDayScreen(
     var sheetFor by remember { mutableStateOf<PlannedExercise?>(null) }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
-        }
+        com.trenapp.ui.components.BackBar(onBack)
         val d = day ?: return@Column
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 24.dp),
         ) {
             item {
-                Column(Modifier.padding(start = 4.dp, bottom = 16.dp)) {
+                Column(Modifier.padding(bottom = 16.dp)) {
                     Text(d.day.name, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
                     Spacer(Modifier.height(4.dp))
                     Text(d.day.focus, style = MaterialTheme.typography.bodyLarge, color = Palette.TextSecondary)
@@ -114,6 +115,7 @@ fun ProgramDayScreen(
                 }
             }
             itemsIndexed(d.exercises, key = { _, it -> it.item.id }) { _, pe ->
+                com.trenapp.ui.components.Hairline()
                 PlannedRow(pe, container.exerciseImages.frames(pe.exercise.id)) { sheetFor = pe }
             }
             item {
@@ -121,7 +123,7 @@ fun ProgramDayScreen(
                 TonalButton("Добавить упражнение", { onAdd(dayId) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
             }
         }
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Box(Modifier.padding(horizontal = PagePad, vertical = 12.dp)) {
             val running = unfinished
             if (running != null) {
                 PillButton("Продолжить идущую тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
@@ -152,12 +154,11 @@ fun ProgramDayScreen(
 internal fun PlannedRow(
     pe: PlannedExercise,
     frames: List<String>,
-    color: androidx.compose.ui.graphics.Color = Palette.Ground,
     onClick: () -> Unit,
 ) {
-    Surface(onClick = onClick, color = color, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+    Column {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp).heightIn(min = 56.dp),
+            Modifier.fillMaxWidth().wideClick(onClick = onClick).padding(vertical = 10.dp).heightIn(min = 62.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ExerciseThumb(frames)

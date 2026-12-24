@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.Check
@@ -80,7 +81,7 @@ fun TimeRow(time: LocalTime?, onChange: (LocalTime) -> Unit, label: String = "В
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-        Surface(onClick = { picking = true }, shape = CircleShape, color = Palette.CardHighest) {
+        Surface(onClick = { picking = true }, shape = ControlShape, color = Palette.CardHighest) {
             Row(
                 Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +126,7 @@ fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
     ) {
         Text("Приём пищи", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.padding(end = 8.dp))
         Box {
-            Surface(onClick = { open = true }, shape = CircleShape, color = Palette.CardHighest) {
+            Surface(onClick = { open = true }, shape = ControlShape, color = Palette.CardHighest) {
                 Row(
                     Modifier.heightIn(min = 40.dp).padding(start = 14.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -163,8 +164,8 @@ fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) ->
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Palette.CardHigh,
-        shape = RoundedCornerShape(28.dp),
+        containerColor = Palette.Card,
+        shape = RoundedCornerShape(10.dp),
         title = { Text("Во сколько", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
         text = {
             TimeInput(
@@ -297,7 +298,7 @@ fun DialogLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         text,
         style = MaterialTheme.typography.labelMedium,
         color = Palette.TextHint,
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 10.dp),
     )
 }
 
@@ -492,10 +493,10 @@ internal fun SmallField(
             keyboardType = type,
             capitalization = if (type == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = ControlShape,
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = Palette.Card,
-            unfocusedContainerColor = Palette.Card,
+            focusedContainerColor = Palette.CardHigh,
+            unfocusedContainerColor = Palette.CardHigh,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             focusedLabelColor = Palette.TextSecondary,

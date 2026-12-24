@@ -1,15 +1,10 @@
 package com.trenapp.ui
 
 import com.trenapp.data.db.MealEntryEntity
-import com.trenapp.data.model.MealType
-import com.trenapp.ui.screens.nutrition.mealCollapsedByDefault
 import com.trenapp.ui.screens.nutrition.mealSummary
 import com.trenapp.ui.screens.progress.moreSteps
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalTime
 
 class CompactUiTest {
 
@@ -21,22 +16,6 @@ class CompactUiTest {
         assertEquals(listOf(10, 20, 50, 100), moreSteps(100))
         assertEquals(listOf(10, 20, 50, 100), moreSteps(340))
         assertEquals(emptyList<Int>(), moreSteps(0))
-    }
-
-    @Test
-    fun pastMealsCollapseByDefault() {
-        val today = 20805L
-        val morning = LocalTime.of(9, 0)
-        // Завтрак в разгаре — открыт; после обеда в дневнике — свёрнут.
-        assertFalse(mealCollapsedByDefault(MealType.BREAKFAST, today, today, morning, setOf(MealType.BREAKFAST)))
-        assertTrue(mealCollapsedByDefault(MealType.BREAKFAST, today, today, LocalTime.of(10, 0), setOf(MealType.BREAKFAST, MealType.LUNCH)))
-        // Время приёма вышло.
-        assertTrue(mealCollapsedByDefault(MealType.BREAKFAST, today, today, LocalTime.of(11, 30), setOf(MealType.BREAKFAST)))
-        assertFalse(mealCollapsedByDefault(MealType.DINNER, today, today, LocalTime.of(19, 0), setOf(MealType.DINNER)))
-        // Перекус до конца дня открыт.
-        assertFalse(mealCollapsedByDefault(MealType.SNACK, today, today, LocalTime.of(18, 0), setOf(MealType.SNACK, MealType.DINNER)))
-        // Прошлые дни свёрнуты целиком.
-        assertTrue(mealCollapsedByDefault(MealType.SNACK, today - 1, today, morning, setOf(MealType.SNACK)))
     }
 
     @Test

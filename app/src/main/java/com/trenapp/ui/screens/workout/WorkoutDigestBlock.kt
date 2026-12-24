@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -153,7 +154,7 @@ fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onDismiss: () -> U
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 16.dp).navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Text("Поделиться тренировкой", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
             Spacer(Modifier.height(14.dp))
             val day = Instant.ofEpochMilli(r.session.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()

@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.domain.FoodJsonResult
@@ -96,17 +98,17 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
         .sortedBy { (cat, _) -> NutritionRepository.CATEGORY_ORDER.indexOf(cat).let { if (it < 0) 99 else it } }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding().imePadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
+        IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
         }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 12.dp)) {
             Text(mealTitle, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
             Text(dayTitle(day), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         }
         TextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PagePad),
             placeholder = { Text("Найти продукт", color = Palette.TextHint) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
             trailingIcon = {
@@ -117,7 +119,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                 }
             },
             singleLine = true,
-            shape = CircleShape,
+            shape = ControlShape,
             textStyle = MaterialTheme.typography.bodyLarge,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Palette.Card,
@@ -129,14 +131,14 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                 unfocusedTextColor = Palette.Ivory,
             ),
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 12.dp, bottom = 24.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TonalButton("Свой продукт", { creating = 0 }, icon = Icons.Rounded.Add, compact = true)
                     TonalButton("Из JSON", { creating = 1 }, icon = Icons.Rounded.DataObject, compact = true)
                 }
                 notice?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 10.dp))
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -147,10 +149,11 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                             "Такого продукта нет в базе. Создайте его по этикетке: понадобятся калории и БЖУ на 100 г.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.TextSecondary,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
+                            modifier = Modifier.padding(vertical = 16.dp),
                         )
                     }
                 }
+                if (filtered.isNotEmpty()) item { GroupTitle("Найдено") }
                 items(filtered, key = { "f${it.id}" }) { FoodRow(it, { editing = it }) { picked = it } }
             } else {
                 if (recent.isNotEmpty()) {
@@ -252,27 +255,23 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
 
 @Composable
 private fun GroupTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        color = Palette.Ivory,
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 4.dp),
-    )
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+        Text("на 100 г", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+    }
 }
 
 /** Строка продукта: нажатие — записать порцию, карандаш справа — изменить сам продукт. */
 @Composable
 private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Palette.Ground, shape = RoundedCornerShape(12.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(onClick = onClick, color = Palette.Ground, shape = ControlShape) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(f.name, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${f.kcal.roundToInt()} ккал на 100 г, белки ${fmt1(f.protein)}, жиры ${fmt1(f.fat)}, углеводы ${fmt1(f.carbs)}",
+                    "${f.kcal.roundToInt()} ккал, белки ${f.protein.roundToInt()}, жиры ${f.fat.roundToInt()}, углеводы ${f.carbs.roundToInt()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             IconButton(onClick = onEdit) {
@@ -380,10 +379,10 @@ private fun FoodFormDialog(
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, color = Palette.Ivory),
                     minLines = 6,
                     maxLines = 10,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = ControlShape,
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Palette.Card,
-                        unfocusedContainerColor = Palette.Card,
+                        focusedContainerColor = Palette.CardHigh,
+                        unfocusedContainerColor = Palette.CardHigh,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         cursorColor = Palette.Lime,

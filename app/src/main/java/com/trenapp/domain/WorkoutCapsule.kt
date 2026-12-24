@@ -174,7 +174,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
 
-    private val font: Typeface = ResourcesCompat.getFont(context, R.font.nunito_variable) ?: Typeface.DEFAULT
+    private val font: Typeface = ResourcesCompat.getFont(context, R.font.sofia_semi) ?: Typeface.DEFAULT
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(font, Typeface.BOLD)

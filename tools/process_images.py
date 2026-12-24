@@ -4,7 +4,7 @@
   images/{id}.png               две панели: сверху начало, снизу конец -> {id}_1.webp, {id}_2.webp
   images/{id}_1.png, {id}_2.png отдельные кадры                          -> {id}_1.webp, {id}_2.webp
 
-Чёрный фон становится прозрачным. ChatGPT рисует два кадра с небольшим сдвигом и разным
+Чёрный фон становится прозрачным, лаймовые мышцы — красными: лайм в приложении значит «сюда нажимают». ChatGPT рисует два кадра с небольшим сдвигом и разным
 масштабом, поэтому второй кадр сначала совмещается с первым по неподвижным частям:
 тренажёру (серые линии) и опоре внизу рисунка. Потом оба кадра обрезаются одной рамкой,
 и при смене кадров тренажёр и пол стоят на месте. Результат — 4:3, 1080x810.
@@ -39,6 +39,18 @@ def to_rgba(rgb: np.ndarray) -> np.ndarray:
     color = np.clip(rgb / safe, 0, 255)
     color[a == 0] = 0
     return np.dstack([color, a * 255]).astype(np.uint8)
+
+
+def muscles_red(img: Image.Image) -> Image.Image:
+    """Лаймовая заливка мышц -> красная той же светлоты. Серые линии фигуры и тренажёра не меняются."""
+    a = np.asarray(img).astype(np.float32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    m = np.clip(((np.maximum(r, g) - b) / 255 - 0.10) / 0.2, 0, 1)[..., None]
+    lum = np.clip(g / 250, 0, 1)
+    red = np.dstack([lum * 222 + 18, lum * 46 + 10, lum * 40 + 8])
+    out = a.copy()
+    out[..., :3] = a[..., :3] * (1 - m) + red * m
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def split_panels(rgb: np.ndarray):
@@ -233,6 +245,10 @@ def save(img: Image.Image, path: pathlib.Path):
     img.save(path, "WEBP", quality=84, method=6)
 
 
+# Готовые кадры этих упражнений правились отдельно и лучше исходников в images: --force их не трогает.
+HAND_MADE = {"barbell_bench_press", "side_plank"}
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     force = "--force" in sys.argv
@@ -257,6 +273,9 @@ def main():
     done = 0
     for ex_id in sorted(set(pairs) | set(singles)):
         if only is not None and ex_id not in only:
+            continue
+        if only is None and ex_id in HAND_MADE:
+            print(f"  {ex_id}: готовые кадры правлены отдельно, пропуск (нужно заново — --only {ex_id})")
             continue
         out1, out2 = OUT_DIR / f"{ex_id}_1.webp", OUT_DIR / f"{ex_id}_2.webp"
         if ex_id in singles and len(singles[ex_id]) == 2:
@@ -284,8 +303,8 @@ def main():
             else:
                 print(f"    совмещать не нужно (совпадение {q:.2f})")
         f1, f2 = frame_pair(a, b)
-        save(f1, out1)
-        save(f2, out2)
+        save(muscles_red(f1), out1)
+        save(muscles_red(f2), out2)
         done += 1
 
     ready = {p.stem.rsplit("_", 1)[0] for p in OUT_DIR.glob("*_1.webp")}

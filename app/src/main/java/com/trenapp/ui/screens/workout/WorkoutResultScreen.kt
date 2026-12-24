@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,12 +102,12 @@ fun WorkoutResultScreen(
     val digest = remember(sessionId) { WorkoutDigest.of(r) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        val width = minOf(maxWidth - 32.dp, 440.dp)
+        val width = minOf(maxWidth - PagePad * 2, 440.dp)
         val figureHeight = figureHeight(maxHeight, width, DigestFacts.rows(r).size, note = DigestFacts.note(r) != null)
         Column(Modifier.fillMaxSize()) {
             // Не ленивый список: фигура и её поворот не должны пересоздаваться, когда их прокрутили за край.
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 WorkoutDigestBlock(r, digest, width, figureHeight)
@@ -132,7 +134,6 @@ fun WorkoutResultScreen(
                         "Отметьте, как прошли упражнения: от этого зависит, сколько прибавить в следующий раз.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
-                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
                 r.exercises.forEach { ex ->
@@ -151,8 +152,8 @@ fun WorkoutResultScreen(
                     )
                 }
             }
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!digest.isEmpty) TonalButton("Поделиться", { sharing = true }, Modifier.weight(1f).heightIn(min = 48.dp))
+            Row(Modifier.padding(horizontal = PagePad, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!digest.isEmpty) TonalButton("Поделиться", { sharing = true }, Modifier.weight(1f).heightIn(min = 58.dp))
                 PillButton(if (justFinished) "Готово" else "Назад", onDone, Modifier.weight(1f))
             }
         }
@@ -185,9 +186,9 @@ private fun ResultRow(e: ExerciseResult, onOpen: () -> Unit, onEffort: (com.tren
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(ControlShape)
             .clickable(onClick = onOpen)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

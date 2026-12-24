@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.exercises
 
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +55,7 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress:
     val frames = remember(exerciseId) { container.exerciseImages.frames(exerciseId) }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
-        Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
             }
@@ -65,19 +66,18 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress:
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = PagePad),
         ) {
             Text(
                 e.name,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 color = Palette.Ivory,
-                modifier = Modifier.padding(horizontal = 4.dp),
             )
             Spacer(Modifier.height(12.dp))
             Facts(e)
             if (history.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                SoftCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
+                SoftCard(padding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp)) {
                     val last = history.last()
                     com.trenapp.ui.components.ListRow(
                         title = "Ваш прогресс",
@@ -101,12 +101,12 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress:
             Muscles(e)
             Steps(e.steps)
             if (e.tips.isNotEmpty()) {
-                SectionTitle("Как сделать лучше", Modifier.padding(start = 4.dp, top = 8.dp))
+                SectionTitle("Как сделать лучше", Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(8.dp))
                 NoteCard(e.tips, Palette.TextSecondary)
             }
             if (e.mistakes.isNotEmpty()) {
-                SectionTitle("Частые ошибки", Modifier.padding(start = 4.dp, top = 8.dp))
+                SectionTitle("Частые ошибки", Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(8.dp))
                 NoteCard(e.mistakes, Palette.Danger)
             }
@@ -171,20 +171,15 @@ private fun MuscleLine(label: String, value: String, color: Color) {
 
 @Composable
 private fun Steps(steps: List<String>) {
-    SectionTitle("Техника", Modifier.padding(start = 4.dp, top = 8.dp))
+    SectionTitle("Техника", Modifier.padding(top = 8.dp))
     Spacer(Modifier.height(8.dp))
     SoftCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             steps.forEachIndexed { i, s ->
                 Row {
-                    Box(
-                        Modifier.size(28.dp).clip(CircleShape).background(Palette.CardHighest),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = Palette.Ivory)
-                    }
+                    Text("${i + 1}", style = MaterialTheme.typography.titleLarge, color = Palette.TextHint, modifier = Modifier.width(18.dp))
                     Spacer(Modifier.width(14.dp))
-                    Text(s, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.weight(1f).padding(top = 3.dp))
+                    Text(s, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.weight(1f).padding(top = 2.dp))
                 }
             }
         }

@@ -50,10 +50,10 @@ fun StallsCard(
 ) {
     var all by remember { mutableStateOf(false) }
     val shown = if (all) stalls else stalls.take(2)
-    SoftCard(modifier.animateContentSize(), padding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)) {
-        Text("Прогресс встал", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.padding(start = 4.dp))
+    SoftCard(modifier.animateContentSize(), padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
+        Text("Прогресс встал", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         shown.forEachIndexed { i, s ->
-            if (i > 0) HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+            if (i > 0) HorizontalDivider(color = Palette.Divider)
             ListRow(
                 title = s.exercise.name,
                 subtitle = stallLine(s),
@@ -63,7 +63,6 @@ fun StallsCard(
                 adviceText(s),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.Ivory,
-                modifier = Modifier.padding(horizontal = 4.dp),
             )
             Row(Modifier.padding(top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TonalButton(actionLabel(s), { onApply(s) }, compact = true)
@@ -176,7 +175,7 @@ fun DeloadWeekCard(
 /** Блок в другом диапазоне или замена закончились: вернуть прежнее? */
 @Composable
 fun ReturnsCard(items: List<ReturnItem>, onDecide: (ReturnItem, Boolean) -> Unit, modifier: Modifier = Modifier) {
-    SoftCard(modifier, padding = PaddingValues(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)) {
+    SoftCard(modifier, padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items.forEachIndexed { i, r ->
                 if (i > 0) HorizontalDivider(color = Palette.Divider)

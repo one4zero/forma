@@ -22,14 +22,12 @@ import com.trenapp.ui.theme.Palette
 fun ExercisePickerScreen(title: String, initialPart: String?, onBack: () -> Unit, onPick: (String) -> Unit) {
     val part = BodyPart.entries.firstOrNull { it.name == initialPart }
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
-        }
+        com.trenapp.ui.components.BackBar(onBack)
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineLarge,
             color = Palette.Ivory,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
         )
         ExerciseLibrary(onSelect = onPick, initialPart = part)
     }

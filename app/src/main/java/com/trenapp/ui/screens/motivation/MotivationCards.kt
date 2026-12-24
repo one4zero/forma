@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.ui.components.PagePad
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -118,9 +122,9 @@ fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
     }
 }
 
-/** Цель, достижения и итоги месяца на вкладке «Прогресс». */
+/** Цель, достижения и итоги месяца строками на вкладке «Прогресс». */
 @Composable
-fun MotivationCard(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
+fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
     val container = appContainer()
     val today = LocalDate.now().toEpochDay()
     val goal by remember(today) { container.motivation.goal(today) }.collectAsStateWithLifecycle(initialValue = null)
@@ -129,7 +133,7 @@ fun MotivationCard(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
     LaunchedEffect(streak) { if (streak != null) achievements = container.motivation.achievements() }
     var sheet by remember { mutableStateOf(false) }
 
-    SoftCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 2.dp)) {
+    Column {
         val g = goal
         if (g == null) {
             ListRow("Цель на месяц", subtitle = "Например, 16 тренировок или 20 дней с нормой воды", onClick = { sheet = true })
@@ -143,9 +147,9 @@ fun MotivationCard(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
                 },
                 onClick = { sheet = true },
             )
-            Meter(g.fraction, Palette.Ivory, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp), height = 5.dp, animated = true)
+            Meter(g.fraction, Palette.Ivory, Modifier.padding(bottom = 16.dp), animated = true)
         }
-        HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+        HorizontalDivider(color = Palette.Divider)
         val s = streak
         ListRow(
             "Достижения",
@@ -155,7 +159,7 @@ fun MotivationCard(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
             ).joinToString(", ").ifEmpty { null },
             onClick = onOpenAchievements,
         )
-        HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+        HorizontalDivider(color = Palette.Divider)
         ListRow("Итоги месяца", subtitle = "Картинка, которой можно поделиться", onClick = onOpenReport)
     }
     if (sheet) GoalSheet(goal?.goal) { sheet = false }
@@ -174,7 +178,7 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp).navigationBarsPadding()) {
+        Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Text("Цель на месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
             Text(
                 "Одна, чтобы не распыляться. В новом месяце счёт начнётся заново с той же целью.",
@@ -227,21 +231,30 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
     }
 }
 
+/** Экран «Мышцы за неделю». */
+@Composable
+fun MusclesScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
+        com.trenapp.ui.components.BackBar(onBack)
+        Column(Modifier.padding(start = com.trenapp.ui.components.PagePad, end = com.trenapp.ui.components.PagePad, bottom = 32.dp)) { MuscleCard() }
+    }
+}
+
 /** Карта мышц за неделю: эту или прошлую. */
 @Composable
-fun MuscleCard() {
+private fun MuscleCard() {
     val container = appContainer()
     var week by rememberSaveable { mutableIntStateOf(0) }
     val monday = mondayOf(LocalDate.now().toEpochDay()) - 7L * week
     val loaded by remember(monday) { container.motivation.muscles(monday) }.collectAsStateWithLifecycle(initialValue = null)
     val load = loaded.orEmpty()
     var picked by rememberSaveable { mutableStateOf<Muscle?>(null) }
-    SoftCard {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Мышцы за неделю", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text("Мышцы за неделю", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             Text(
                 "${load.count { it.value > 0 }} из ${MuscleWeek.shown.size}",
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
             )
         }

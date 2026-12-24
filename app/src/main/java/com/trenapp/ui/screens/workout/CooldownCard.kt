@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.wideClick
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,42 +60,42 @@ fun CooldownCard(
 ) {
     var expanded by rememberSaveable { mutableStateOf(expandWhen) }
     LaunchedEffect(expandWhen) { if (expandWhen) expanded = true }
-    if (done) {
-        Surface(color = Palette.Card, shape = RoundedCornerShape(16.dp), modifier = modifier.fillMaxWidth()) {
-            Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Заминка сделана", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-            }
-        }
-        return
-    }
-    SoftCard(modifier.animateContentSize(), padding = PaddingValues(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Заминка", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                Text("5–10 минут после последнего подхода", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-            }
-            Icon(
-                Icons.Rounded.ExpandMore,
-                contentDescription = if (expanded) "Свернуть" else "Как делать заминку",
-                tint = Palette.TextHint,
-                modifier = Modifier.padding(end = 8.dp).rotate(if (expanded) 180f else 0f),
-            )
-        }
+    if (done) return
+    SoftCard(modifier.animateContentSize(), padding = PaddingValues(0.dp)) {
+        StepHeader("Заминка", "5–10 минут после последнего подхода", expanded, { expanded = !expanded }, onDone)
         if (expanded) {
             Spacer(Modifier.height(6.dp))
             Cooldown.steps(load).forEachIndexed { i, step ->
-                Row(Modifier.padding(end = 8.dp, top = 6.dp)) {
-                    Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = Palette.TextHint, modifier = Modifier.width(20.dp))
+                Row(Modifier.padding(top = 6.dp)) {
+                    Text("${i + 1}", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, modifier = Modifier.width(20.dp))
                     Text(step, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            TonalButton("Заминка сделана", onDone, Modifier.padding(end = 8.dp).fillMaxWidth(), icon = Icons.Rounded.Check)
+            Spacer(Modifier.height(14.dp))
         }
+    }
+}
+
+/** Разминка и заминка: строка, которая раскрывает шаги, и рядом «Сделана». */
+@Composable
+internal fun StepHeader(title: String, note: String, expanded: Boolean, onToggle: () -> Unit, onDone: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).wideClick(label = if (expanded) "Свернуть" else "Показать шаги", onClick = onToggle).heightIn(min = 60.dp).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+            }
+            Icon(
+                Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = Palette.TextHint,
+                modifier = Modifier.padding(horizontal = 8.dp).rotate(if (expanded) 180f else 0f),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        TonalButton("Сделана", onDone, compact = true)
     }
 }

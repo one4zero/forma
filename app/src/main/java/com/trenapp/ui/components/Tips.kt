@@ -56,7 +56,7 @@ import com.trenapp.domain.CoachHint
 import com.trenapp.domain.CoachKind
 import com.trenapp.ui.theme.Palette
 
-/** Совет для списка: значок в цветном круге показывает тему, текст раскрывается по нажатию. */
+/** Совет для списка: значок показывает тему, текст раскрывается по нажатию. */
 data class Tip(val icon: ImageVector, val tint: Color, val title: String, val text: String)
 
 /**
@@ -112,11 +112,11 @@ fun TipsCard(title: String?, tips: List<Tip>, modifier: Modifier = Modifier, onH
                 title,
                 style = MaterialTheme.typography.titleMedium,
                 color = Palette.Ivory,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
             )
         }
         tips.forEachIndexed { i, tip ->
-            if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp, end = 16.dp), thickness = 1.dp, color = Palette.Divider)
+            if (i > 0) HorizontalDivider(thickness = 1.dp, color = Palette.Divider)
             TipRow(tip, onHide = onHide?.let { hide -> { hide(tip) } })
         }
     }
@@ -131,8 +131,8 @@ fun TipRow(tip: Tip, modifier: Modifier = Modifier, onHide: (() -> Unit)? = null
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (canExpand) Modifier.clickable { expanded = !expanded } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .then(if (canExpand) Modifier.wideClick { expanded = !expanded } else Modifier)
+            .padding(vertical = 14.dp)
             .animateContentSize(),
         verticalAlignment = Alignment.Top,
     ) {

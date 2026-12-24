@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.exercises
 
+import com.trenapp.ui.theme.AxisStyle
+import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -97,7 +99,7 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
-        Row(Modifier.padding(start = 4.dp, top = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
             }
@@ -111,10 +113,10 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = PagePad),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(e.name, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory, modifier = Modifier.padding(horizontal = 4.dp))
+            Text(e.name, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
             if (list.isEmpty()) {
                 SoftCard {
                     Text("Тренировок с этим упражнением пока нет", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
@@ -295,7 +297,7 @@ private fun ChartCard(e: Exercise, points: List<Point>, kg: Boolean) {
     val hi = points.maxOf { it.value }.let { it + (it - points.minOf { p -> p.value }).coerceAtLeast(2.0) * 0.15 }
     val d0 = points.first().day
     val span = (points.last().day - d0).coerceAtLeast(1)
-    val axis = TextStyle(color = Palette.TextHint, fontSize = 10.sp)
+    val axis = AxisStyle
     SoftCard {
         Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
@@ -346,7 +348,7 @@ private fun ChartCard(e: Exercise, points: List<Point>, kg: Boolean) {
                 val p = points[i]
                 val text = measurer.measure(
                     "${fmt(p.value)}, ${LocalDate.ofEpochDay(p.day).format(shortDate)}",
-                    TextStyle(color = Palette.Ground, fontSize = 11.sp),
+                    AxisStyle.copy(color = Palette.Ground),
                 )
                 val bw = text.size.width + 16.dp.toPx()
                 val bx = (x(p.day) - bw / 2).coerceIn(left, size.width - bw)
@@ -354,7 +356,7 @@ private fun ChartCard(e: Exercise, points: List<Point>, kg: Boolean) {
                     Palette.Ivory,
                     topLeft = Offset(bx, 0f),
                     size = androidx.compose.ui.geometry.Size(bw, text.size.height + 8.dp.toPx()),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
                 )
                 drawText(text, topLeft = Offset(bx + 8.dp.toPx(), 4.dp.toPx()))
             }
@@ -371,7 +373,7 @@ private fun RecordsCard(e: Exercise, sessions: List<ExerciseSession>) {
     val all = sessions.filter { !it.deload }
     val sets = all.flatMap { s -> s.sets.map { it to s.startedAt } }
     if (sets.isEmpty()) return
-    SoftCard(padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+    SoftCard(padding = PaddingValues(vertical = 6.dp)) {
         when (e.trackType) {
             TrackType.CARDIO -> {
                 val longest = all.maxBy { s -> s.sets.sumOf { it.durationSec } }
@@ -428,10 +430,10 @@ private fun StepsCard(steps: List<PlateauStepEntity>) {
 private fun SessionsCard(e: Exercise, sessions: List<ExerciseSession>) {
     var shown by remember { mutableIntStateOf(10) }
     val list = sessions.reversed()
-    SoftCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)) {
-        Text("Все тренировки", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.padding(start = 4.dp))
+    SoftCard(padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
+        Text("Все тренировки", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
         list.take(shown).forEachIndexed { i, s ->
-            if (i > 0) HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+            if (i > 0) HorizontalDivider(color = Palette.Divider)
             val tags = listOfNotNull(
                 "разгрузка".takeIf { s.deload },
                 "в пост".takeIf { s.fasting },

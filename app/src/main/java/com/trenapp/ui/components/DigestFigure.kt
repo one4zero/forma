@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.ui.theme.ControlShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -86,7 +87,7 @@ fun DigestFigure(digest: WorkoutDigest, width: Dp, height: Dp, modifier: Modifie
                     Modifier
                         .offset((-8).dp, (p.restTop - 8).dp)
                         .size((w + 16).dp, maxOf(h + 14, 48f).dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(ControlShape)
                         .clickable(role = Role.Button, onClickLabel = if (open) "Свернуть список мышц" else "Показать список") { open = !open }
                         .semantics { contentDescription = "${DigestArt.restName(p)}, ${p.restPercent}%" },
                 )

@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.ui.components.PagePad
+import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.components.toTip
 import com.trenapp.ui.components.TipsCard
 import com.trenapp.domain.CoachHint
@@ -194,17 +196,17 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
+        IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
         }
         if (advice == null) return@Column
         LazyColumn(
             Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+                Column(Modifier.padding(bottom = 4.dp)) {
                     Text("Что съесть", style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
                     Text(
                         "По тому, что уже записано сегодня. Сначала то, что вы обычно едите.",
@@ -224,7 +226,7 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
             }
             added?.let { msg ->
                 item(key = "added") {
-                    Text(msg, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.padding(start = 4.dp))
+                    Text(msg, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
                 }
             }
             if (advice.ideas.isNotEmpty()) {
@@ -233,7 +235,7 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
                         "Тарелка ${advice.meal.forWhat(todayPlan)}: до ${advice.mealKcal} ккал",
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 items(advice.ideas.size) { i ->
@@ -260,11 +262,11 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
                         role.title,
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 item(key = "l$role") {
-                    SoftCard(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                    SoftCard(padding = PaddingValues(vertical = 8.dp)) {
                         picks.forEach { PickRow(it, showMacro = role, onClick = { picked = it }) }
                     }
                 }
@@ -275,7 +277,7 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
                         "любую еду можно заменить похожей по белку и калориям.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             if (dayHints.isNotEmpty()) {
@@ -295,7 +297,7 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
                         "точнее поправить продукт по её этикетке.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
         }
@@ -350,7 +352,7 @@ private fun LeftValue(v: Double, label: String, color: Color, modifier: Modifier
 
 @Composable
 private fun IdeaCard(idea: MealIdea, title: String, added: Boolean, enabled: Boolean, onPick: (FoodPick) -> Unit, onAddAll: () -> Unit) {
-    SoftCard(padding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+    SoftCard(padding = PaddingValues(top = 14.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
             Text(
@@ -375,7 +377,7 @@ private fun IdeaCard(idea: MealIdea, title: String, added: Boolean, enabled: Boo
 /** Продукт и порция; справа калории, а в списках по ролям — что он даёт главного. */
 @Composable
 private fun PickRow(p: FoodPick, showMacro: FoodRole? = null, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+    Surface(onClick = onClick, color = Color.Transparent, shape = ControlShape) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

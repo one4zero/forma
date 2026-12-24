@@ -35,13 +35,13 @@
 
 ## Шрифты: SIL Open Font License 1.1
 
-- Nunito, `app/src/main/res/font/nunito_variable.ttf`. Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 - Sofia Sans, `app/src/main/res/font/sofia_sans.ttf`. Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
+- Sofia Sans Semi Condensed, `app/src/main/res/font/sofia_semi.ttf`: основной шрифт приложения. Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
 - Outfit, `tools/badges/fonts/outfit.ttf`: цифры на значках, в приложение попадают картинками. Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
 
-Файлы шрифтов взяты из Google Fonts без изменений. Полные тексты лицензий Nunito и Sofia Sans лежат в `app/src/main/assets/licenses/` и попадают в APK, Outfit — в `tools/badges/fonts/`.
+Файлы шрифтов взяты из Google Fonts без изменений. Полный текст лицензии Sofia Sans лежит в `app/src/main/assets/licenses/` и попадает в APK, Outfit — в `tools/badges/fonts/`.
 
 ## In English
 
