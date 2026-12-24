@@ -1,0 +1,216 @@
+package com.trenapp.ui.screens.progress
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.trenapp.ui.components.OneLine
+import com.trenapp.ui.components.capped
+import com.trenapp.ui.theme.ControlShape
+import com.trenapp.ui.theme.Palette
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val weekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+/** Что отметить на днях месяца. Ключ везде — номер дня от 1970 года. */
+internal class MonthMarks(
+    val mode: CalendarMode,
+    val trained: Set<Long> = emptySet(),
+    val taken: Set<Long> = emptySet(),
+    val waterMl: Map<Long, Int> = emptyMap(),
+    val waterTarget: Int = 1,
+    val kcal: Map<Long, Double> = emptyMap(),
+    val kcalTarget: Int = 1,
+)
+
+/**
+ * Месяц сеткой: дни недели сверху, отметка на каждом дне. Клетки одной высоты во всех режимах, поэтому
+ * сетка не прыгает при переключении. Стоит на полосе [Palette.Slab] или прямо на листе.
+ */
+@Composable
+internal fun MonthGrid(
+    month: YearMonth,
+    today: LocalDate,
+    marks: MonthMarks,
+    selected: Long?,
+    onSelect: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cell = 48.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).clearAndSetSemantics { }) {
+            weekDays.forEach { d ->
+                Text(
+                    d,
+                    style = MaterialTheme.typography.labelMedium.capped(),
+                    color = Palette.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+        }
+        val leading = month.atDay(1).dayOfWeek.value - 1
+        val rows = (leading + month.lengthOfMonth() + 6) / 7
+        for (r in 0 until rows) {
+            Row(Modifier.fillMaxWidth()) {
+                for (c in 0 until 7) {
+                    val n = r * 7 + c - leading + 1
+                    Box(Modifier.weight(1f).height(cell), contentAlignment = Alignment.Center) {
+                        if (n in 1..month.lengthOfMonth()) {
+                            val date = month.atDay(n)
+                            val day = date.toEpochDay()
+                            DayCell(n, day, date == today, date.isAfter(today), day == selected, marks) { onSelect(day) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(n: Int, day: Long, isToday: Boolean, isFuture: Boolean, isSelected: Boolean, marks: MonthMarks, onClick: () -> Unit) {
+    val food = marks.mode == CalendarMode.FOOD
+    val delta = if (food) marks.kcal[day]?.let { (it - marks.kcalTarget).roundToInt() } else null
+    val water = if (marks.mode == CalendarMode.WATER) (marks.waterMl[day] ?: 0) / marks.waterTarget.coerceAtLeast(1).toFloat() else 0f
+    val trained = day in marks.trained
+    val filled = when (marks.mode) {
+        CalendarMode.TRAINING -> trained
+        CalendarMode.WATER -> water >= 1f
+        CalendarMode.SUPPLEMENTS -> day in marks.taken
+        CalendarMode.FOOD -> false
+    }
+    // День в «Питании» подкрашен по разнице с нормой: чем она больше, тем ярче. Сегодняшний ещё идёт.
+    val deltaColor = kcalColor(delta?.toFloat(), marks.kcalTarget, unfinished = isToday)
+    val tint = when {
+        delta == null || isToday -> Color.Transparent
+        else -> deltaColor.copy(alpha = 0.12f + 0.22f * (abs(delta) / (marks.kcalTarget * 0.3f)).coerceIn(0.35f, 1f))
+    }
+    val description = buildString {
+        append("$n")
+        when (marks.mode) {
+            CalendarMode.TRAINING -> if (trained) append(", тренировка была")
+            CalendarMode.FOOD -> if (delta != null) append(if (delta >= 0) ", плюс $delta килокалорий" else ", минус ${-delta} килокалорий")
+            CalendarMode.WATER -> if (water > 0f) append(", вода ${(water * 100).roundToInt().coerceAtMost(100)} процентов нормы")
+            CalendarMode.SUPPLEMENTS -> {
+                if (filled) append(", добавки приняты")
+                if (trained) append(", тренировка была")
+            }
+        }
+        if (isToday) append(", сегодня")
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(2.dp)
+            .clip(ControlShape)
+            .background(if (food) tint else if (isSelected) Palette.Field else Color.Transparent)
+            .then(
+                when {
+                    food && isSelected -> Modifier.border(2.dp, Palette.Ivory, ControlShape)
+                    food && isToday -> Modifier.border(1.5.dp, Palette.TextHint, ControlShape)
+                    else -> Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                selected = isSelected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val number = MaterialTheme.typography.bodyMedium.capped()
+        if (food) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(
+                    "$n",
+                    style = number.copy(fontWeight = FontWeight(if (isToday) 750 else 550), lineHeight = 19.sp),
+                    color = if (isFuture) Palette.TextHint else Palette.Ivory,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+                if (delta != null) {
+                    OneLine(
+                        (if (delta > 0) "+" else if (delta < 0) "−" else "") + abs(delta),
+                        MaterialTheme.typography.labelSmall.capped().copy(fontSize = 11.5.sp, lineHeight = 14.sp),
+                        if (isToday) Palette.TextSecondary else deltaColor,
+                        Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { },
+                    )
+                }
+            }
+        } else {
+            val fill = when (marks.mode) {
+                CalendarMode.WATER -> Palette.Water
+                CalendarMode.SUPPLEMENTS -> SupplementColor
+                else -> Palette.Ivory
+            }
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .then(if (filled) Modifier.background(fill) else Modifier)
+                    .then(if (isToday && !filled) Modifier.border(1.5.dp, Palette.TextSecondary, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (water > 0f && !filled) WaterRing(water, Modifier.fillMaxSize().padding(if (isToday) 4.dp else 1.dp))
+                Text(
+                    "$n",
+                    style = number.copy(fontWeight = FontWeight(if (filled || isToday) 750 else 550)),
+                    color = if (filled) Palette.Ground else if (isFuture) Palette.TextHint else Palette.Ivory,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+                // В календаре добавок точка под числом отмечает день тренировки.
+                if (marks.mode == CalendarMode.SUPPLEMENTS && trained) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 3.dp)
+                            .size(4.dp)
+                            .background(if (filled) Palette.Ground else Palette.Ivory, CircleShape),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Доля нормы воды кольцом вокруг числа. */
+@Composable
+private fun WaterRing(fraction: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 3.dp.toPx()
+        drawArc(Palette.Water.copy(alpha = 0.22f), 0f, 360f, useCenter = false, style = Stroke(stroke))
+        drawArc(Palette.Water, -90f, 360f * fraction, useCenter = false, style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}

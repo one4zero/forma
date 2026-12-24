@@ -25,6 +25,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -75,7 +78,7 @@ object Routes {
     const val WORKOUT = "workout/{sessionId}"
     const val RESULT = "result/{sessionId}?fresh={fresh}"
     const val FOOD = "food/{meal}/{day}"
-    const val CALENDAR = "calendar/{mode}"
+    const val CALENDAR = "calendar/{mode}?day={day}"
     const val OVERVIEW = "program_overview"
     const val ADVICE = "food_advice?meal={meal}"
     const val EXERCISE_PROGRESS = "exercise_progress/{id}"
@@ -85,13 +88,12 @@ object Routes {
     const val LICENSES = "licenses"
     const val ACHIEVEMENTS = "achievements"
     const val MONTH_REPORT = "month_report"
-    const val LIBRARY = "library"
     const val WEIGHT = "weight"
     const val MUSCLES = "muscles"
     const val STRENGTH = "strength"
     const val HISTORY = "history"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
-    fun calendar(mode: String) = "calendar/$mode"
+    fun calendar(mode: CalendarMode, day: Long? = null) = "calendar/${mode.name}" + (day?.let { "?day=$it" } ?: "")
     fun food(meal: String, day: Long) = "food/$meal/$day"
     fun exercise(id: String) = "exercise/$id"
     fun advice(meal: String?) = "food_advice" + (meal?.let { "?meal=$it" } ?: "")
@@ -149,6 +151,11 @@ private fun MainScaffold() {
         if (running) nav.openWorkout(id)
     }
 
+    // День, который в календаре попросили открыть в дневнике питания.
+    var diaryDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Раздел «Тренировок»: 0 — программа, 1 — упражнения. Хранится здесь, потому что с «Главной» ведут именно к программе.
+    var trainingSection by rememberSaveable { mutableIntStateOf(0) }
+
     Scaffold(
         containerColor = Palette.Ground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -165,9 +172,10 @@ private fun MainScaffold() {
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    onOpenTraining = { nav.navigateTab(Routes.TRAINING) },
+                    onOpenTraining = { trainingSection = 0; nav.navigateTab(Routes.TRAINING) },
                     onOpenNutrition = { nav.navigateTab(Routes.NUTRITION) },
                     onOpenProgress = { nav.navigateTab(Routes.PROGRESS) },
+                    onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING)) },
                     onOpenWorkout = { nav.openWorkout(it) },
                     onOpenOverview = { nav.open(Routes.OVERVIEW) },
                     onOpenFasting = { nav.open(Routes.FASTING) },
@@ -175,16 +183,14 @@ private fun MainScaffold() {
             }
             composable(Routes.TRAINING) {
                 TrainingScreen(
+                    section = trainingSection,
+                    onSection = { trainingSection = it },
                     onOpenExercise = { nav.open(Routes.exercise(it)) },
                     onOpenDay = { nav.open(Routes.day(it)) },
                     onOpenWorkout = { nav.openWorkout(it) },
                     onOpenOverview = { nav.open(Routes.OVERVIEW) },
-                    onOpenLibrary = { nav.open(Routes.LIBRARY) },
                     onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
                 )
-            }
-            composable(Routes.LIBRARY) {
-                com.trenapp.ui.screens.training.LibraryScreen(onBack = { nav.back() }, onOpenExercise = { nav.open(Routes.exercise(it)) })
             }
             composable(Routes.WEIGHT) { com.trenapp.ui.screens.progress.WeightScreen(onBack = { nav.back() }) }
             composable(Routes.MUSCLES) { com.trenapp.ui.screens.motivation.MusclesScreen(onBack = { nav.back() }) }
@@ -215,19 +221,35 @@ private fun MainScaffold() {
             composable(Routes.NUTRITION) {
                 NutritionScreen(
                     onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
-                    onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER.name)) },
-                    onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD.name)) },
-                    onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS.name)) },
+                    onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER, it)) },
+                    onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD, it)) },
+                    onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS, it)) },
                     onOpenAdvice = { nav.open(Routes.advice(it?.name)) },
                     onOpenFasting = { nav.open(Routes.FASTING) },
+                    openDay = diaryDay,
+                    onDayShown = { diaryDay = null },
                 )
             }
-            composable(Routes.CALENDAR, arguments = listOf(navArgument("mode") { type = NavType.StringType })) { entry ->
+            composable(
+                Routes.CALENDAR,
+                arguments = listOf(
+                    navArgument("mode") { type = NavType.StringType },
+                    navArgument("day") { type = NavType.LongType; defaultValue = -1L },
+                ),
+            ) { entry ->
                 val mode = CalendarMode.entries.firstOrNull { it.name == entry.arguments?.getString("mode") } ?: CalendarMode.TRAINING
                 CalendarScreen(
-                    mode = mode,
+                    initialMode = mode,
                     onBack = { nav.back() },
                     onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
+                    onOpenDiary = { day ->
+                        if (nav.settled()) {
+                            diaryDay = day
+                            nav.popBackStack(Routes.CALENDAR, inclusive = true)
+                            if (nav.currentDestination?.route != Routes.NUTRITION) nav.navigateTab(Routes.NUTRITION)
+                        }
+                    },
+                    startDay = entry.arguments?.getLong("day")?.takeIf { it >= 0 },
                 )
             }
             composable(
@@ -260,7 +282,7 @@ private fun MainScaffold() {
                     onOpenStrength = { nav.open(Routes.STRENGTH) },
                     onOpenWeight = { nav.open(Routes.WEIGHT) },
                     onOpenMuscles = { nav.open(Routes.MUSCLES) },
-                    onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING.name)) },
+                    onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING, it)) },
                     onOpenHistory = { nav.open(Routes.HISTORY) },
                     onOpenAchievements = { nav.open(Routes.ACHIEVEMENTS) },
                     onOpenReport = { nav.open(Routes.MONTH_REPORT) },

@@ -89,6 +89,7 @@ fun HomeScreen(
     onOpenTraining: () -> Unit,
     onOpenNutrition: () -> Unit,
     onOpenProgress: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenWorkout: (Long) -> Unit,
     onOpenOverview: () -> Unit,
     onOpenFasting: () -> Unit = {},
@@ -241,7 +242,7 @@ fun HomeScreen(
         }
 
         item(key = "week") {
-            Column(Modifier.wideClick(label = "Открыть прогресс", onClick = onOpenProgress).padding(top = 30.dp)) {
+            Column(Modifier.wideClick(label = "Открыть календарь", onClick = onOpenCalendar).padding(top = 30.dp)) {
                 val plan = program?.program?.daysPerWeek ?: profile.daysPerWeek
                 HeadLine(
                     "Эта неделя",

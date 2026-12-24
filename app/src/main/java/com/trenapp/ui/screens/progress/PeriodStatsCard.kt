@@ -78,8 +78,8 @@ internal fun PeriodStatsCard(mode: CalendarMode, targets: NutritionTargets, plan
     val withToday = mode == CalendarMode.TRAINING || mode == CalendarMode.SUPPLEMENTS
     val range = PeriodStats.range(period, today.toEpochDay(), custom, withToday)
 
-    SoftCard(modifier) {
-        Text("В среднем", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+    SoftCard(modifier, line = false) {
+        Text("В среднем", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StatPeriod.entries.forEach { p ->

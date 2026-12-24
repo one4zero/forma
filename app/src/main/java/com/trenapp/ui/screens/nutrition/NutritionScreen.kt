@@ -2,6 +2,8 @@ package com.trenapp.ui.screens.nutrition
 
 import com.trenapp.ui.components.HeadLine
 import com.trenapp.ui.components.capped
+import com.trenapp.ui.components.OneLine
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
@@ -121,11 +123,15 @@ fun rememberMealPlan(day: Long): MealPlan {
 @Composable
 fun NutritionScreen(
     onAddFood: (MealType, Long) -> Unit,
-    onOpenWaterCalendar: () -> Unit,
-    onOpenFoodCalendar: () -> Unit,
-    onOpenSupplementCalendar: () -> Unit,
+    /** Календари открываются на том дне, который сейчас в дневнике. */
+    onOpenWaterCalendar: (Long) -> Unit,
+    onOpenFoodCalendar: (Long) -> Unit,
+    onOpenSupplementCalendar: (Long) -> Unit,
     onOpenAdvice: (MealType?) -> Unit,
     onOpenFasting: () -> Unit = {},
+    /** День, выбранный в календаре; после показа сообщаем через [onDayShown]. */
+    openDay: Long? = null,
+    onDayShown: () -> Unit = {},
 ) {
     val container = appContainer()
     val repo = container.nutrition
@@ -139,6 +145,15 @@ fun NutritionScreen(
     if (knownToday != today) {
         if (day == knownToday) day = today
         knownToday = today
+    }
+    val list = rememberLazyListState()
+    LaunchedEffect(openDay) {
+        if (openDay != null) {
+            day = openDay.coerceAtMost(today)
+            // Дата стоит первой строкой: без прокрутки наверх не видно, чей это дневник.
+            list.scrollToItem(0)
+            onDayShown()
+        }
     }
     val meals by remember(day) { repo.meals(day) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val totals by remember(day) { repo.totals(day) }.collectAsStateWithLifecycle(initialValue = DayTotals())
@@ -158,33 +173,35 @@ fun NutritionScreen(
     // Приём, чьё время сейчас (в пост — сухур, ифтар или поздний ужин). В другие дни — первый незаписанный.
     val current: MealType? = if (day == today) plan.current(clock.toLocalTime()) else null
     val logMeal = current
-        ?: (if (day == today) null else plan.shares.keys.firstOrNull { m -> meals.none { it.mealType == m.name } })
+        ?: (if (day == today) null else plan.shares.keys.firstOrNull { m -> meals.none { plan.slot(it.mealType) == m } })
         ?: MealType.SNACK
     var openMeal by rememberSaveable(day) { mutableStateOf<String?>(null) }
     var macros by rememberSaveable { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
     val addTo: (MealType) -> Unit = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) }
     val edit: (MealEntryEntity) -> Unit = { e -> if (e.mealType == MealType.SUPPLEMENTS.name) supplementEditing = e else editing = e }
 
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
     ) {
         item(key = "day") {
             Row(Modifier.padding(top = 6.dp).offset(x = (-14).dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { day -= 1 }) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
+                // Ссылка справа берёт своё место первой, при крупном шрифте уменьшается дата, а не рвётся слово.
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { day -= 1 }) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
+                    }
+                    OneLine(shortDay(day, today), MaterialTheme.typography.titleLarge, Palette.Ivory, Modifier.weight(1f, fill = false))
+                    IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Следующий день",
+                            tint = if (day < today) Palette.Ivory else Palette.CardHighest,
+                        )
+                    }
                 }
-                Text(shortDay(day, today), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, maxLines = 1)
-                IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Следующий день",
-                        tint = if (day < today) Palette.Ivory else Palette.CardHighest,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                QuietLink("Другой день", { picking = true }, Modifier.offset(x = 20.dp))
+                QuietLink("Календарь", { onOpenFoodCalendar(day) }, Modifier.offset(x = 20.dp), color = Palette.Ivory)
             }
         }
         if (fastDay) {
@@ -246,7 +263,7 @@ fun NutritionScreen(
         items(diaryMeals(plan, meals), key = { it.name }) { meal ->
             MealRow(
                 meal = meal,
-                entries = meals.filter { it.mealType == meal.name },
+                entries = meals.filter { plan.slot(it.mealType) == meal },
                 day = day,
                 plan = plan,
                 open = openMeal == meal.name,
@@ -266,17 +283,14 @@ fun NutritionScreen(
                 }
                 Hairline()
                 // У пустого ближайшего приёма своя ссылка; когда он уже начат, советы открываются отсюда.
-                if (day == today && (current == null || meals.any { it.mealType == current.name })) {
+                if (day == today && (current == null || meals.any { plan.slot(it.mealType) == current })) {
                     ListRow("Что съесть", onClick = { onOpenAdvice(current) })
                     Hairline()
                 }
-                ListRow("Календарь питания", onClick = onOpenFoodCalendar)
-                Hairline()
             }
         }
     }
 
-    if (picking) DayPicker(day, today, onPick = { day = it; picking = false }, onDismiss = { picking = false })
     if (waterSheet) {
         WaterSheet(
             water = water,
@@ -284,7 +298,7 @@ fun NutritionScreen(
             drinkWater = drinkWater,
             onAdd = { ml -> scope.launch { repo.addWater(day, ml) } },
             onUndo = { scope.launch { repo.undoWater(day) } },
-            onOpenCalendar = onOpenWaterCalendar,
+            onOpenCalendar = { onOpenWaterCalendar(day) },
             onDismiss = { waterSheet = false },
         )
     }
@@ -292,7 +306,7 @@ fun NutritionScreen(
         com.trenapp.ui.screens.workout.SupplementsSheet(
             day = day,
             onOther = onAddFood,
-            onOpenCalendar = onOpenSupplementCalendar,
+            onOpenCalendar = { onOpenSupplementCalendar(day) },
             onDismiss = { supplementsSheet = false },
         )
     }
@@ -387,48 +401,6 @@ private fun LeftAndLog(left: Int, meal: String, onLog: () -> Unit, modifier: Mod
 @Composable
 private fun NormLine(label: String, value: String, of: String, burst: Boolean = false, modifier: Modifier = Modifier) =
     FactLine(label, value, of, modifier.goalBurst(burst, Palette.Ivory, 1.4f).padding(vertical = 5.dp))
-
-/** Любой прошедший день дневника. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun DayPicker(day: Long, today: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
-    val dayMs = 86_400_000L
-    // Календарь всегда по-русски и с понедельника, даже если язык телефона другой.
-    val state = remember {
-        androidx.compose.material3.DatePickerState(
-            locale = Locale.forLanguageTag("ru"),
-            initialSelectedDateMillis = day * dayMs,
-            selectableDates = object : androidx.compose.material3.SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= today * dayMs
-            },
-        )
-    }
-    androidx.compose.material3.DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { state.selectedDateMillis?.let { onPick(it / dayMs) } ?: onDismiss() }) {
-                Text("Открыть", color = Palette.Lime)
-            }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Отмена", color = Palette.TextSecondary) } },
-        colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Palette.CardHigh),
-    ) {
-        androidx.compose.material3.DatePicker(
-            state = state,
-            showModeToggle = false,
-            title = null,
-            headline = {
-                Text(
-                    state.selectedDateMillis?.let { LocalDate.ofEpochDay(it / dayMs).format(dayFormat) } ?: "Выберите день",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Palette.Ivory,
-                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 20.dp, bottom = 12.dp),
-                )
-            },
-        )
-    }
-}
-
 
 /** Частые объёмы: стакан, банка, бутылки. Остальное — через «Другой объём». */
 private val WaterVolumes = listOf(150, 250, 330, 500, 750, 1000)
@@ -548,9 +520,11 @@ private fun VolumeChip(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Приёмы этого дня. В пост обед есть, только если в него что-то записали. */
-internal fun diaryMeals(plan: MealPlan, meals: List<MealEntryEntity>): List<MealType> =
-    MealType.entries.filter { t -> !(plan.fasting && t == MealType.LUNCH && meals.none { it.mealType == t.name }) }
+/** Приёмы этого дня и спортпит. В пост обед есть, только если в него что-то записали. */
+internal fun diaryMeals(plan: MealPlan, meals: List<MealEntryEntity>): List<MealType> {
+    val used = meals.map { plan.slot(it.mealType) }.toSet()
+    return MealType.entries.filter { it in plan.meals || it == MealType.SUPPLEMENTS || it in used }
+}
 
 private fun diaryTitle(meal: MealType, plan: MealPlan): String = if (meal == MealType.SUPPLEMENTS) "Спортпит" else plan.title(meal)
 

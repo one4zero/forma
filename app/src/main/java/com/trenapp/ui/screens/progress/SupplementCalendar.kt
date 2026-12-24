@@ -124,10 +124,11 @@ internal fun SupplementSummary(
     streak: Int?,
     linked: Int,
     sessions: Int,
+    past: Boolean,
 ) {
     if (!monthHasAny) {
         Text(
-            "Отмечайте спортпит в разделе «Питание» или на тренировке, и здесь появятся дни приёма.",
+            if (past) "В этом месяце добавки не отмечены." else "Отмечайте спортпит в разделе «Питание» или на тренировке, и здесь появятся дни приёма.",
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )

@@ -4,7 +4,7 @@ import com.trenapp.ui.components.FitTitle
 import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.layout.offset
 import com.trenapp.ui.theme.Figure
-import com.trenapp.ui.components.ScreenHeader
+import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.PagePad
@@ -52,21 +52,29 @@ import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/** Подсказки программы: застой, лёгкая неделя и возврат к прежнему варианту. */
+private class Notices(
+    val stalls: List<com.trenapp.data.repo.ExerciseInsight>,
+    val week: com.trenapp.data.db.PlateauStepEntity?,
+    val weekReason: String?,
+    val returns: List<com.trenapp.data.repo.ReturnItem>,
+)
+
 /**
- * Вкладка «Тренировки»: ближайший день программы списком упражнений, ниже остальные дни, все упражнения
- * и свободная тренировка. Кнопка «Начать» всегда под рукой, над вкладками.
+ * Раздел «Программа» на вкладке «Тренировки», тремя блоками: ближайший день списком упражнений, на полосе
+ * все дни программы и под ней свободная тренировка. Кнопка «Начать» всегда под рукой, над вкладками.
  */
 @Composable
-fun TrainingScreen(
+internal fun ProgramPage(
     onOpenDay: (Long) -> Unit,
     onOpenWorkout: (Long) -> Unit,
     onOpenOverview: () -> Unit,
     onOpenExercise: (String) -> Unit,
-    onOpenLibrary: () -> Unit,
-    onOpenProgress: (String) -> Unit = {},
+    onOpenProgress: (String) -> Unit,
 ) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
@@ -74,10 +82,12 @@ fun TrainingScreen(
     val loaded by remember { container.programs.active.map { listOfNotNull(it) } }.collectAsStateWithLifecycle(initialValue = null)
     val program = loaded?.firstOrNull()
     val unfinished by container.workouts.unfinished.collectAsStateWithLifecycle(initialValue = null)
-    val stalls by container.plateau.stalls.collectAsStateWithLifecycle(initialValue = emptyList())
-    val week by container.plateau.activeWeek.collectAsStateWithLifecycle(initialValue = null)
-    val weekReason by container.plateau.weekSuggestion.collectAsStateWithLifecycle(initialValue = null)
-    val returns by container.plateau.returns.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Подсказки приходят вместе: появись они после списка, он потерял бы место, где его оставили.
+    val loadedNotices by remember {
+        combine(container.plateau.stalls, container.plateau.activeWeek, container.plateau.weekSuggestion, container.plateau.returns) { stalls, week, reason, returns ->
+            Notices(stalls, week, reason, returns)
+        }
+    }.collectAsStateWithLifecycle(initialValue = null)
     val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
     val now = com.trenapp.ui.screens.fasting.rememberNow(60_000)
     val scope = rememberCoroutineScope()
@@ -94,7 +104,6 @@ fun TrainingScreen(
     val p = program
     if (p == null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 32.dp)) {
-            ScreenHeader("Тренировки")
             BuildProgramCard(profile, onBuild = { days ->
                 scope.launch {
                     container.programs.generate(profile, days)
@@ -108,11 +117,10 @@ fun TrainingScreen(
                 subtitle = "Добавляйте упражнения по ходу, подходы сохранятся в истории",
                 onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
             )
-            Hairline()
-            ListRow("Все упражнения", subtitle = "Рисунки и техника", onClick = onOpenLibrary)
         }
         return
     }
+    val notices = loadedNotices ?: return
 
     val next = p.nextDay
     val running = unfinished
@@ -173,48 +181,46 @@ fun TrainingScreen(
                 }
             }
         }
-        if (week != null || weekReason != null) {
+        if (notices.week != null || notices.weekReason != null) {
             item(key = "week") {
                 DeloadWeekCard(
-                    active = week,
-                    reason = weekReason,
+                    active = notices.week,
+                    reason = notices.weekReason,
                     onStart = { scope.launch { container.plateau.startWeek() } },
                     onSkip = { scope.launch { container.plateau.skipWeek() } },
                     onEnd = { s -> scope.launch { container.plateau.endWeek(s) } },
                 )
             }
         }
-        if (stalls.isNotEmpty() && week == null) {
+        if (notices.stalls.isNotEmpty() && notices.week == null) {
             item(key = "stalls") {
                 StallsCard(
-                    stalls,
+                    notices.stalls,
                     onApply = { s -> scope.launch { container.plateau.apply(s) } },
                     onHold = { s -> scope.launch { container.plateau.apply(s, com.trenapp.domain.StepKind.HOLD) } },
                     onOpen = onOpenProgress,
                 )
             }
         }
-        if (returns.isNotEmpty()) {
+        if (notices.returns.isNotEmpty()) {
             item(key = "returns") {
-                ReturnsCard(returns, onDecide = { r, revert -> scope.launch { container.plateau.finishReturn(r, revert) } })
+                ReturnsCard(notices.returns, onDecide = { r, revert -> scope.launch { container.plateau.finishReturn(r, revert) } })
             }
         }
-        item {
+        item(key = "days") {
             DaysCard(
                 p,
                 onOpenDay = onOpenDay,
                 onOpenOverview = onOpenOverview,
+                onRebuild = { rebuild = true },
             )
         }
-        item(key = "more") {
-            Column {
-                Hairline()
-                ListRow("Все упражнения", onClick = onOpenLibrary)
-                Hairline()
-                ListRow("Свободная тренировка", onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } })
-                Hairline()
-                QuietLink("Пересобрать программу", { rebuild = true }, Modifier.offset(x = (-6).dp).padding(top = 8.dp), color = Palette.TextHint)
-            }
+        item(key = "free") {
+            ListRow(
+                "Свободная тренировка",
+                subtitle = "Без программы, упражнения добавляете по ходу",
+                onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
+            )
         }
     }
     if (running != null || next != null) {
@@ -313,13 +319,13 @@ fun DaysPicker(selected: Int, onSelect: (Int) -> Unit) {
 /** «4 × 6–8»: без отдыха, его видно на самом упражнении. */
 internal fun shortPlan(e: com.trenapp.data.repo.PlannedExercise): String = planLabel(e).substringBefore(",")
 
-/** Все дни программы одним списком: название, мышцы, длительность. */
+/** Дни программы на своей полосе, отдельно от ближайшей тренировки: название, мышцы, длительность. */
 @Composable
-private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview: () -> Unit) {
-    SoftCard(padding = PaddingValues(top = 6.dp)) {
+private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview: () -> Unit, onRebuild: () -> Unit) {
+    Slab(Modifier.padding(top = 14.dp), top = 16.dp, bottom = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Дни программы", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            QuietLink("Вся программа", onOpenOverview, Modifier.offset(x = 6.dp))
+            QuietLink("Вся программа", onOpenOverview, Modifier.offset(x = 6.dp), color = Palette.Ivory)
         }
         p.days.forEachIndexed { i, d ->
             if (i > 0) Hairline()
@@ -330,5 +336,7 @@ private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview
                 onClick = { onOpenDay(d.day.id) },
             )
         }
+        Hairline()
+        QuietLink("Пересобрать программу", onRebuild, Modifier.offset(x = (-6).dp).padding(top = 4.dp))
     }
 }

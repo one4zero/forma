@@ -45,12 +45,15 @@ enum class Supplement(
     val isReadyDrink: Boolean get() = powderDefault == 0
     val isCapsule: Boolean get() = capsuleG > 0
 
-    /** Шаг и пределы объёма жидкости, мл. Креатин можно выпить и без воды. */
-    val liquidMin: Int get() = if (isReadyDrink) LIQUID_STEP else 0
-    val liquidMax: Int get() = 1500
+    /** Сколько порошка или капсул можно записать за раз: число вписывают и сами, не только шагами. */
+    val powderRange: IntRange get() = 1..powderMax
+
+    /** Сколько жидкости, мл. Креатин можно выпить и без воды. */
+    val liquidRange: IntRange get() = (if (isReadyDrink) 1 else 0)..LIQUID_MAX
 
     companion object {
         const val LIQUID_STEP = 50
+        const val LIQUID_MAX = 3000
         val QUICK_VOLUMES = listOf(200, 250, 300, 400, 500)
 
         /** Готовые позиции спортпита из базы продуктов. Батончик — это еда, не добавка. */
@@ -99,7 +102,32 @@ data class SupplementDose(
     val waterMl: Double,
 )
 
+/** Из чего собрана порция: граммы порошка или число капсул, чем развели и сколько миллилитров. */
+data class DoseParts(val powder: Int, val liquid: Liquid?, val ml: Int)
+
 object SupplementCalc {
+    private val capsuleName = Regex("^, (\\d+) капсул\\S*(?:, вода (\\d+) мл)?$")
+    private val drinkName = Regex("^ (\\d+) мл$")
+    private val powderName = Regex("^ (\\d+) г(?: (на \\S+) (\\d+) мл)?$")
+
+    /**
+     * Порция по названию записи, которое собрал [dose]. null — запись сделана не так: это продукт из базы
+     * или у неё уже меняли общий вес [grams].
+     */
+    fun parts(s: Supplement, name: String, grams: Double): DoseParts? {
+        if (!name.startsWith(s.title)) return null
+        val rest = name.removePrefix(s.title)
+        val parts = when {
+            s.isCapsule -> capsuleName.find(rest)?.groupValues?.let { DoseParts(it[1].toIntOrNull() ?: 0, Liquid.WATER, it[2].toIntOrNull() ?: 0) }
+            s.isReadyDrink -> drinkName.find(rest)?.groupValues?.let { DoseParts(0, null, it[1].toIntOrNull() ?: 0) }
+            else -> powderName.find(rest)?.groupValues?.let { g ->
+                DoseParts(g[1].toIntOrNull() ?: 0, s.liquids.firstOrNull { it.inName == g[2] } ?: s.liquids.first(), g[3].toIntOrNull() ?: 0)
+            }
+        } ?: return null
+        val again = dose(s, parts.powder, parts.liquid, parts.ml)
+        return parts.takeIf { again.name == name && kotlin.math.abs(again.grams - grams) < 0.6 }
+    }
+
     /**
      * Порция из порошка и жидкости. Миллилитр жидкости считаем за грамм:
      * для воды и молока разница меньше 3%.
@@ -154,7 +182,10 @@ object SupplementCalc {
     }
 
     /** «120 ккал, белок 24 г, +250 мл к воде». */
-    fun summary(d: SupplementDose): String = summary(d.kcal, d.protein, d.waterMl)
+    // Как в дневнике: там числа хранятся до десятых, и без этого порция и запись расходились бы на единицу.
+    fun summary(d: SupplementDose): String = summary(tenth(d.kcal), tenth(d.protein), tenth(d.waterMl))
+
+    private fun tenth(v: Double): Double = (v * 10).roundToInt() / 10.0
 
     fun summary(kcal: Double, protein: Double, waterMl: Double): String = buildList {
         add("${kcal.roundToInt()} ккал")

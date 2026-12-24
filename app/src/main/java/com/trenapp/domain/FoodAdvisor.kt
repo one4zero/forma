@@ -176,7 +176,7 @@ object FoodAdvisor {
         }
         val budget = need.kcal
         val candidates = candidates(foods, uses)
-        val breakfastish = target == MealType.BREAKFAST || target == MealType.SNACK
+        val breakfastish = target == MealType.BREAKFAST || target == MealType.SNACK || target == MealType.FAST_SNACK
 
         val notes = notes(targets, left)
         val ideas = if (budget >= 120) plates(target, need, left, candidates, eatenFoodIds, breakfastish) else emptyList()

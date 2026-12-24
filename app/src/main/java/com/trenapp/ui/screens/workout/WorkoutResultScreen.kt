@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -105,7 +106,8 @@ fun WorkoutResultScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
         val width = minOf(maxWidth - PagePad * 2, 440.dp)
         val figureHeight = figureHeight(maxHeight, width, DigestFacts.rows(r).size, note = DigestFacts.note(r) != null)
-        Column(Modifier.fillMaxSize()) {
+        // Отступ под клавиатуру внутри, а не снаружи: иначе от неё сжималась бы фигура.
+        Column(Modifier.fillMaxSize().imePadding()) {
             // Не ленивый список: фигура и её поворот не должны пересоздаваться, когда их прокрутили за край.
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = 16.dp, bottom = 24.dp),

@@ -261,6 +261,23 @@ class NutritionRepository(
         ),
     )
 
+    /** Меняет порцию добавки: название, вес, КБЖУ и вода берутся из новой порции, время остаётся. */
+    suspend fun updateDose(entryId: Long, d: SupplementDose) {
+        val e = diary.getMeal(entryId) ?: return
+        diary.updateMeal(
+            e.copy(
+                name = d.name,
+                grams = d.grams,
+                kcal = d.kcal.round1(),
+                protein = d.protein.round1(),
+                fat = d.fat.round1(),
+                carbs = d.carbs.round1(),
+                waterMl = d.waterMl.round1(),
+                portion = "",
+            ),
+        )
+    }
+
     /** Меняет вес записи; калории пересчитываются пропорционально сохранённой копии. */
     suspend fun updateGrams(entryId: Long, grams: Double, portion: String = "") {
         val e = diary.getMeal(entryId) ?: return

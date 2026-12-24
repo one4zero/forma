@@ -2,7 +2,11 @@ package com.trenapp.ui.screens.workout
 
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
@@ -58,6 +62,7 @@ import com.trenapp.data.db.MealEntryEntity
 import com.trenapp.data.db.WorkoutSessionEntity
 import com.trenapp.data.model.MealType
 import com.trenapp.domain.IntakeLink
+import com.trenapp.domain.DoseParts
 import com.trenapp.domain.IntakeTiming
 import com.trenapp.domain.SessionSpan
 import com.trenapp.domain.Supplement
@@ -68,7 +73,7 @@ import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.StepperRow
+import com.trenapp.ui.components.AmountRow
 import com.trenapp.ui.theme.Palette
 import java.time.Instant
 import java.time.LocalDate
@@ -191,7 +196,8 @@ fun SupplementsSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
     ) {
-        Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
+        // Своё число набирают на клавиатуре: меню поднимается над ней и прокручивается.
+        Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
                 IconButton(onClick = { onDismiss(); onOpenCalendar() }) {
@@ -248,6 +254,14 @@ fun SupplementEntryEditor(
         e = e,
         current = e.intakeTiming(spans, zone),
         onEditPortion = { onDismiss(); onEditPortion(e) },
+        onDose = { d, t, at ->
+            onDismiss()
+            scope.launch {
+                repo.updateDose(e.id, d)
+                if (t != null) repo.setTiming(e.id, t)
+                if (at != null) repo.setEntryTime(e.id, at)
+            }
+        },
         onSave = { t, at ->
             onDismiss()
             scope.launch {
@@ -375,6 +389,14 @@ private fun SupplementsCardBody(
             e = e,
             current = current,
             onEditPortion = onEditPortion?.let { edit -> { opened = null; edit(e) } },
+            onDose = { d, t, at ->
+                opened = null
+                scope.launch {
+                    repo.updateDose(e.id, d)
+                    if (t != null) repo.setTiming(e.id, t)
+                    if (at != null) repo.setEntryTime(e.id, at)
+                }
+            },
             onSave = { t, at ->
                 opened = null
                 scope.launch {
@@ -391,6 +413,10 @@ private fun SupplementsCardBody(
     }
 }
 
+/** Запись хранит ровно то, что даёт расчёт порции: калории и БЖУ никто не правил. */
+private fun SupplementDose.matches(e: MealEntryEntity): Boolean =
+    listOf(kcal to e.kcal, protein to e.protein, fat to e.fat, carbs to e.carbs, 0.0 to e.fiber).all { (a, b) -> kotlin.math.abs(a - b) <= 0.1 }
+
 /**
  * Записанный приём: можно поправить, когда принимали, изменить порцию или удалить.
  * Удаление спрятано в тихую ссылку и спрашивает подтверждение.
@@ -400,7 +426,10 @@ private fun SupplementsCardBody(
 private fun EntryDialog(
     e: MealEntryEntity,
     current: IntakeTiming,
+    /** Правка веса продукта из базы. Порция, собранная здесь же, правится своим окном и сохраняется через [onDose]. */
     onEditPortion: (() -> Unit)?,
+    /** Новая порция вместе с временем и «когда приняли», если их меняли в этом же окне. */
+    onDose: (SupplementDose, timing: IntakeTiming?, at: Long?) -> Unit,
     onSave: (timing: IntakeTiming?, at: Long?) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -410,6 +439,20 @@ private fun EntryDialog(
     var time by remember(e.id) { mutableStateOf(e.eatenAt()) }
     var timeTouched by remember(e.id) { mutableStateOf(false) }
     var asking by remember(e.id) { mutableStateOf(false) }
+    var dosing by remember(e.id) { mutableStateOf(false) }
+    val supplement = Supplement.byName(e.supplement)?.takeIf { e.foodId == null }
+    // Калории могли поправить по этикетке: такую запись расчёт порции затёр бы, её правят весом.
+    val parts = supplement?.let { s ->
+        SupplementCalc.parts(s, e.name, e.grams)?.takeIf { p ->
+            SupplementCalc.dose(s, p.powder, p.liquid, p.ml).matches(e)
+        }
+    }
+    val newTiming = timing.takeIf { touched }
+    val newTime = time?.takeIf { timeTouched }?.let { atTime(e.epochDay, it) }
+    if (dosing && supplement != null && parts != null) {
+        DoseDialog(e, supplement, parts, { onDose(it, newTiming, newTime) }, onDismiss = { dosing = false })
+        return
+    }
     if (asking) {
         ConfirmDialog(
             title = "Удалить запись?",
@@ -427,7 +470,7 @@ private fun EntryDialog(
         confirm = "Сохранить",
         onConfirm = {
             if (touched || timeTouched) {
-                onSave(timing.takeIf { touched }, time?.takeIf { timeTouched }?.let { atTime(e.epochDay, it) })
+                onSave(newTiming, newTime)
             } else {
                 onDismiss()
             }
@@ -448,8 +491,13 @@ private fun EntryDialog(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row {
-                if (onEditPortion != null) QuietLink("Изменить порцию", onEditPortion)
+            FlowRow {
+                if (parts != null) {
+                    QuietLink("Изменить порцию") { dosing = true }
+                    if (onEditPortion != null) QuietLink("Поправить калории и БЖУ", onEditPortion)
+                } else if (onEditPortion != null) {
+                    QuietLink("Изменить порцию", onEditPortion)
+                }
                 QuietLink("Удалить запись") { asking = true }
             }
         }
@@ -466,6 +514,84 @@ private fun QuietLink(text: String, onClick: () -> Unit) {
     )
 }
 
+/** Порция, которую сейчас набирают: порошок или капсулы, чем развели и сколько миллилитров. */
+private class DoseState(val s: Supplement, parts: DoseParts?) {
+    var powder by mutableIntStateOf(parts?.powder ?: s.powderDefault)
+    var liquid by mutableIntStateOf(s.liquids.indexOf(parts?.liquid).coerceAtLeast(0))
+    var ml by mutableIntStateOf(parts?.ml ?: s.liquidDefault)
+    val dose: SupplementDose get() = SupplementCalc.dose(s, powder, s.liquids.getOrNull(liquid), ml)
+
+    /** Как порция хранится в «последней дозе»: «30;WATER;250». */
+    fun save(): String = "$powder;${s.liquids.getOrNull(liquid)?.name.orEmpty()};$ml"
+
+    fun restore(text: String) {
+        val saved = text.split(';')
+        saved.getOrNull(0)?.toIntOrNull()?.let { if (!s.isReadyDrink) powder = it.coerceIn(s.powderRange) }
+        saved.getOrNull(1)?.let { name -> s.liquids.indexOfFirst { it.name == name }.takeIf { it >= 0 }?.let { liquid = it } }
+        saved.getOrNull(2)?.toIntOrNull()?.let { ml = it.coerceIn(s.liquidRange) }
+    }
+}
+
+/** Поля порции: граммы или капсулы, жидкость и объём. Числа меняют шагами, быстрым выбором или вписывают свои. */
+@Composable
+private fun DoseFields(state: DoseState) {
+    val s = state.s
+    val focus = LocalFocusManager.current
+    if (!s.isReadyDrink) {
+        AmountRow(
+            if (s.isCapsule) "Капсулы" else "Порошок",
+            state.powder,
+            if (s.isCapsule) "шт" else "г",
+            s.powderRange,
+            s.powderStep,
+            { state.powder = it },
+        )
+    }
+    if (s.liquids.size > 1) {
+        Spacer(Modifier.height(8.dp))
+        SegmentedPills(s.liquids.map { it.title }, state.liquid, { state.liquid = it }, container = Palette.CardHigh)
+        Spacer(Modifier.height(4.dp))
+    }
+    AmountRow(
+        if (s.isReadyDrink || s.liquids.size > 1) "Объём" else s.liquids.firstOrNull()?.title ?: "Объём",
+        state.ml,
+        "мл",
+        s.liquidRange,
+        Supplement.LIQUID_STEP,
+        { state.ml = it },
+    )
+    Spacer(Modifier.height(8.dp))
+    // Быстрый выбор объёма в одну строку; «мл» уже подписано у значения выше.
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Supplement.QUICK_VOLUMES.forEach { v ->
+            Chip(
+                "$v",
+                selected = state.ml == v,
+                compact = true,
+                modifier = Modifier.weight(1f).semantics { contentDescription = "$v мл" },
+            ) {
+                focus.clearFocus()
+                state.ml = v
+            }
+        }
+    }
+}
+
+/** Правка порции уже записанного приёма. */
+@Composable
+private fun DoseDialog(e: MealEntryEntity, s: Supplement, parts: DoseParts, onSave: (SupplementDose) -> Unit, onDismiss: () -> Unit) {
+    val state = remember(e.id) { DoseState(s, parts) }
+    ConfirmDialog(
+        title = state.dose.name,
+        text = SupplementCalc.summary(state.dose),
+        confirm = "Сохранить",
+        onConfirm = { onSave(state.dose) },
+        onDismiss = onDismiss,
+    ) {
+        Column { DoseFields(state) }
+    }
+}
+
 /**
  * Выбор порции: граммы порошка или число капсул, чем запить и сколько миллилитров,
  * когда приняли. Ниже сразу видно, что попадёт в дневник.
@@ -479,59 +605,14 @@ private fun DosePanel(
     onLog: (SupplementDose, String, IntakeTiming, Boolean) -> Unit,
 ) {
     val store = appContainer().profileStore
-    var powder by remember(s) { mutableIntStateOf(s.powderDefault) }
-    var liquidIdx by remember(s) { mutableIntStateOf(0) }
-    var ml by remember(s) { mutableIntStateOf(s.liquidDefault) }
+    val state = remember(s) { DoseState(s, null) }
     var timing by remember(s) { mutableStateOf(defaultTiming.takeIf { it in timingChoices } ?: timingChoices.first()) }
     var touched by remember(s) { mutableStateOf(false) }
-    LaunchedEffect(s) {
-        val saved = store.lastDose(s.name)?.split(';') ?: return@LaunchedEffect
-        saved.getOrNull(0)?.toIntOrNull()?.let { if (!s.isReadyDrink) powder = it.coerceIn(s.powderStep, s.powderMax) }
-        saved.getOrNull(1)?.let { name -> s.liquids.indexOfFirst { it.name == name }.takeIf { it >= 0 }?.let { liquidIdx = it } }
-        saved.getOrNull(2)?.toIntOrNull()?.let { ml = it.coerceIn(s.liquidMin, s.liquidMax) }
-    }
-    val liquid = s.liquids.getOrNull(liquidIdx)
-    val dose = SupplementCalc.dose(s, powder, liquid, ml)
-    val step = Supplement.LIQUID_STEP
+    LaunchedEffect(s) { store.lastDose(s.name)?.let(state::restore) }
+    val dose = state.dose
 
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        if (!s.isReadyDrink) {
-            StepperRow(
-                if (s.isCapsule) "Капсулы" else "Порошок",
-                if (s.isCapsule) "$powder шт" else "$powder г",
-                onMinus = { powder = (powder - s.powderStep).coerceAtLeast(s.powderStep) },
-                onPlus = { powder = (powder + s.powderStep).coerceAtMost(s.powderMax) },
-                canMinus = powder > s.powderStep,
-                canPlus = powder < s.powderMax,
-                valueWidth = 88.dp,
-            )
-        }
-        if (s.liquids.size > 1) {
-            Spacer(Modifier.height(8.dp))
-            SegmentedPills(s.liquids.map { it.title }, liquidIdx, { liquidIdx = it }, container = Palette.CardHigh)
-            Spacer(Modifier.height(4.dp))
-        }
-        StepperRow(
-            if (s.isReadyDrink || s.liquids.size > 1) "Объём" else liquid?.title ?: "Объём",
-            if (ml == 0) "без" else "$ml мл",
-            onMinus = { ml = (ml - step).coerceAtLeast(s.liquidMin) },
-            onPlus = { ml = (ml + step).coerceAtMost(s.liquidMax) },
-            canMinus = ml > s.liquidMin,
-            canPlus = ml < s.liquidMax,
-            valueWidth = 88.dp,
-        )
-        Spacer(Modifier.height(8.dp))
-        // Быстрый выбор объёма в одну строку; «мл» уже подписано у значения выше.
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Supplement.QUICK_VOLUMES.forEach { v ->
-                Chip(
-                    "$v",
-                    selected = ml == v,
-                    compact = true,
-                    modifier = Modifier.weight(1f).semantics { contentDescription = "$v мл" },
-                ) { ml = v }
-            }
-        }
+        DoseFields(state)
         Spacer(Modifier.height(16.dp))
         Text("Когда приняли", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
         Spacer(Modifier.height(8.dp))
@@ -549,7 +630,7 @@ private fun DosePanel(
         Spacer(Modifier.height(12.dp))
         PillButton(
             "Записать",
-            { onLog(dose, "$powder;${liquid?.name ?: ""};$ml", timing, touched) },
+            { onLog(dose, state.save(), timing, touched) },
             Modifier.fillMaxWidth(),
         )
     }

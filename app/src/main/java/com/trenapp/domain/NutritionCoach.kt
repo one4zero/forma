@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
 
 /**
  * Расписание приёмов пищи на день: обычное или в пост. В пост завтрак становится сухуром,
- * ужин — ифтаром, перекус — поздним ужином; обед не планируется.
+ * ужин — ифтаром, перекус — поздним ужином; обед не планируется, а между ифтаром и поздним ужином
+ * можно записать перекус ([MealType.FAST_SNACK]).
  */
 data class MealPlan(
     val shares: Map<MealType, Double>,
@@ -19,6 +20,22 @@ data class MealPlan(
     val fasting: Boolean = false,
 ) {
     fun title(m: MealType): String = titles[m] ?: m.title
+
+    /** Приёмы, в которые пишут еду в этот день, по порядку дня. */
+    val meals: List<MealType> = if (fasting) {
+        listOf(MealType.BREAKFAST, MealType.DINNER, MealType.FAST_SNACK, MealType.SNACK)
+    } else {
+        listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK)
+    }
+
+    /**
+     * В каком приёме этого дня стоит запись с именем приёма из базы. Когда пост с дня сняли, перекус
+     * после ифтара становится обычным перекусом.
+     */
+    fun slot(stored: String): MealType {
+        val m = MealType.entries.firstOrNull { it.name == stored } ?: return MealType.SNACK
+        return if (m == MealType.FAST_SNACK && !fasting) MealType.SNACK else m
+    }
 
     /** Приём пищи, чьё время сейчас: до конца сухура — сухур, потом ифтар. null — время всех приёмов вышло. */
     fun current(now: LocalTime): MealType? =
@@ -47,7 +64,12 @@ data class MealPlan(
                     MealType.DINNER to iftarEnd,
                     MealType.SNACK to LocalTime.of(23, 59),
                 ),
-                accusative = mapOf(MealType.BREAKFAST to "сухур", MealType.DINNER to "ифтар", MealType.SNACK to "поздний ужин"),
+                accusative = mapOf(
+                    MealType.BREAKFAST to "сухур",
+                    MealType.DINNER to "ифтар",
+                    MealType.FAST_SNACK to "перекус",
+                    MealType.SNACK to "поздний ужин",
+                ),
                 titles = mapOf(MealType.BREAKFAST to "Сухур", MealType.DINNER to "Ифтар", MealType.SNACK to "Поздний ужин"),
                 fast = t,
                 fasting = true,

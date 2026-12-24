@@ -463,6 +463,17 @@ fun SegmentedPills(
     modifier: Modifier = Modifier,
     container: Color = Palette.CardHigh,
 ) {
+    val label = MaterialTheme.typography.labelLarge
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Когда вкладок много, место делится по длине подписей: иначе длинная сжимается одна, и буквы выходят разными.
+    val shares = remember(options, label, density) {
+        if (options.size < 4) {
+            List(options.size) { 1f }
+        } else {
+            options.map { measurer.measure(it, label, maxLines = 1).size.width + with(density) { 10.dp.toPx() } }
+        }
+    }
     Surface(shape = ControlShape, color = container, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             options.forEachIndexed { i, title ->
@@ -472,11 +483,11 @@ fun SegmentedPills(
                     shape = RoundedCornerShape(4.dp),
                     color = if (isSel) Palette.Ivory else container,
                     contentColor = if (isSel) Palette.Ground else Palette.TextSecondary,
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                    modifier = Modifier.weight(shares[i]).heightIn(min = 40.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)) {
                         // На узком экране длинная подпись уменьшается, а не обрезается.
-                        val style = MaterialTheme.typography.labelLarge
+                        val style = label
                         androidx.compose.foundation.text.BasicText(
                             title,
                             style = style.copy(color = androidx.compose.material3.LocalContentColor.current, textAlign = TextAlign.Center),

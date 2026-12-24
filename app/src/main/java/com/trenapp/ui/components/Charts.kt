@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +76,8 @@ fun LevelBars(
     height: Dp = 104.dp,
     selected: Int? = null,
     valueLabels: List<String?>? = null,
+    /** Цвет, на котором стоит график: им прерывается линия цели под числом. */
+    background: Color = Palette.Ground,
     onSelect: ((Int) -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()
@@ -101,7 +105,7 @@ fun LevelBars(
                     val y = valueH + chartH - h - 16.dp.toPx()
                     // Число невысокого столбика попадает на линию цели: под ним она прерывается.
                     if (ty > y && ty < y + 16.dp.toPx()) {
-                        drawRect(Palette.Ground, Offset(i * slot + slot / 2 - 7.dp.toPx(), ty - 1.dp.toPx()), Size(14.dp.toPx(), 2.dp.toPx()))
+                        drawRect(background, Offset(i * slot + slot / 2 - 7.dp.toPx(), ty - 1.dp.toPx()), Size(14.dp.toPx(), 2.dp.toPx()))
                     }
                     centeredText(measurer, t, i * slot + slot / 2, y, Palette.TextSecondary)
                 }
@@ -153,14 +157,15 @@ fun DeltaBars(
     }
 }
 
-private fun tapToIndex(count: Int, onSelect: ((Int) -> Unit)?): Modifier =
-    if (onSelect == null || count == 0) {
-        Modifier
-    } else {
-        Modifier.pointerInput(count) {
-            detectTapGestures { p -> onSelect((p.x / (size.width / count.toFloat())).toInt().coerceIn(0, count - 1)) }
-        }
+@Composable
+private fun tapToIndex(count: Int, onSelect: ((Int) -> Unit)?): Modifier {
+    // Обработчик берём свежий: месяц сменился, а число столбиков осталось прежним, и жест не перезапустился.
+    val select by rememberUpdatedState(onSelect)
+    if (onSelect == null || count == 0) return Modifier
+    return Modifier.pointerInput(count) {
+        detectTapGestures { p -> select?.invoke((p.x / (size.width / count.toFloat())).toInt().coerceIn(0, count - 1)) }
     }
+}
 
 private fun DrawScope.highlight(index: Int, slot: Float, h: Float) {
     drawRoundRect(

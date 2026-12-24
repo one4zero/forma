@@ -14,6 +14,7 @@ import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.eatenAt
 import com.trenapp.domain.IntakeLink
 import com.trenapp.domain.IntakeTiming
+import com.trenapp.domain.MealPlan
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.SessionSpan
 import kotlinx.coroutines.Dispatchers
@@ -312,8 +313,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                     (fast.city?.let { c ->
                         // Свою точку не называем: файл уходит в чужой сервис, а она может стоять у дома.
                         if (com.trenapp.domain.Cities.all.any { it.name == c.name }) " Время считается для города ${c.name}." else " Время считается по своим координатам."
-                    } ?: "") +
-                    " В эти дни «Завтрак» в дневнике — сухур, «Ужин» — ифтар, «Перекус» — поздний ужин.",
+                    } ?: ""),
             )
             out.appendLine()
         }
@@ -348,10 +348,12 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine()
         days.filter { byDay[it].orEmpty().isNotEmpty() }.forEach { d ->
             val dt = LocalDate.ofEpochDay(d)
+            // В пост приёмы называются так же, как в дневнике: сухур, ифтар, перекус, поздний ужин.
+            val plan = if (fast.isFastDay(d)) MealPlan.fasting(null) else MealPlan.NORMAL
             out.appendLine("**${dt.format(date)} (${dt.format(weekday)})**")
             byDay.getValue(d).sortedWith(compareBy({ it.eatenAt(zone) == null }, { it.createdAt })).forEach { e ->
                 val at = e.eatenAt(zone)?.format(time) ?: "время не указано"
-                val meal = MealType.entries.firstOrNull { it.name == e.mealType }?.title ?: e.mealType
+                val meal = plan.title(plan.slot(e.mealType))
                 val amount = if (e.portion.isNotBlank()) "${e.portion}, ${num(e.grams)} г" else "${num(e.grams)} г"
                 out.appendLine(
                     "- $at, $meal: ${e.name}, $amount — ${e.kcal.roundToInt()} ккал, Б ${num(e.protein)}, Ж ${num(e.fat)}, У ${num(e.carbs)}" +

@@ -72,31 +72,29 @@ import kotlin.math.roundToInt
 
 /** «на ужин»; в пост — «на ифтар». */
 fun MealType.forWhat(plan: com.trenapp.domain.MealPlan): String =
-    if (plan.fasting && this in plan.titles) "на " + plan.accusative.getValue(this) else forWhat()
+    if (plan.fasting && this in plan.accusative) "на " + plan.accusative.getValue(this) else forWhat()
 
 /** «на ужин» */
 fun MealType.forWhat(): String = when (this) {
     MealType.BREAKFAST -> "на завтрак"
     MealType.LUNCH -> "на обед"
     MealType.DINNER -> "на ужин"
-    MealType.SNACK -> "на перекус"
+    MealType.SNACK, MealType.FAST_SNACK -> "на перекус"
     MealType.SUPPLEMENTS -> "из спортпита"
 }
 
 /** «в ужин»; в пост — «в ифтар». */
 fun MealType.into(plan: com.trenapp.domain.MealPlan): String =
-    if (plan.fasting && this in plan.titles) "в " + plan.accusative.getValue(this) else into()
+    if (plan.fasting && this in plan.accusative) "в " + plan.accusative.getValue(this) else into()
 
 /** «в ужин» */
 fun MealType.into(): String = when (this) {
     MealType.BREAKFAST -> "в завтрак"
     MealType.LUNCH -> "в обед"
     MealType.DINNER -> "в ужин"
-    MealType.SNACK -> "в перекус"
+    MealType.SNACK, MealType.FAST_SNACK -> "в перекус"
     MealType.SUPPLEMENTS -> "в спортпит"
 }
-
-private val AdviceMeals = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK)
 
 /**
  * Советы на сегодня по уже съеденному. Пересчитываются сами, когда в дневник что-то добавляют.
@@ -122,10 +120,9 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
             left = FoodAdvisor.remaining(t, totals.kcal, totals.protein, totals.fat, totals.carbs),
             foods = foods,
             uses = uses.associate { it.foodId to it.times },
-            eaten = meals.groupBy { it.mealType }.mapNotNull { (type, list) ->
-                val m = MealType.entries.firstOrNull { it.name == type } ?: return@mapNotNull null
-                m to FoodAdvisor.Eaten(list.sumOf { it.kcal }, list.sumOf { it.protein }, list.sumOf { it.fat }, list.sumOf { it.carbs })
-            }.toMap(),
+            eaten = meals.groupBy { plan.slot(it.mealType) }.mapValues { (_, list) ->
+                FoodAdvisor.Eaten(list.sumOf { it.kcal }, list.sumOf { it.protein }, list.sumOf { it.fat }, list.sumOf { it.carbs })
+            },
             eatenFoodIds = meals.mapNotNull { it.foodId }.toSet(),
             now = LocalTime.now(),
             meal = meal,
@@ -150,7 +147,7 @@ private fun rememberDayHints(): List<CoachHint> {
     return NutritionCoach.hints(
         targets = NutritionCalculator.targets(p),
         goal = p.goal,
-        meals = eaten.groupBy { m -> MealType.entries.firstOrNull { it.name == m.mealType } ?: MealType.SNACK }
+        meals = eaten.groupBy { plan.slot(it.mealType) }
             .mapValues { (_, list) -> MealIntake(list.sumOf { it.kcal }, list.sumOf { it.protein }) },
         yesterday = yesterday.takeIf { it.kcal > 0 }?.let { MealIntake(it.kcal, it.protein) },
         waterMl = water ?: return emptyList(),
@@ -168,8 +165,9 @@ private fun rememberDayHints(): List<CoachHint> {
 fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
     var chosen by rememberSaveable { mutableStateOf(startMeal) }
     val dayHints = rememberDayHints()
-    val advice = rememberFoodAdvice(chosen)
     val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
+    // Экран могли открыть вчера, а сегодня пост: приём, которого в этом дне нет, заменяет ближайший.
+    val advice = rememberFoodAdvice(chosen?.let { todayPlan.slot(it.name) }?.takeIf { it in todayPlan.meals })
     val container = appContainer()
     val repo = container.nutrition
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
@@ -218,9 +216,9 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
             item { RemainingCard(advice) }
             item {
                 SegmentedPills(
-                    options = AdviceMeals.map { todayPlan.title(it) },
-                    selected = AdviceMeals.indexOf(advice.meal).coerceAtLeast(0),
-                    onSelect = { chosen = AdviceMeals[it] },
+                    options = todayPlan.meals.map { todayPlan.title(it) },
+                    selected = todayPlan.meals.indexOf(advice.meal).coerceAtLeast(0),
+                    onSelect = { chosen = todayPlan.meals[it] },
                     container = Palette.Card,
                 )
             }

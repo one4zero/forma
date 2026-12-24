@@ -109,13 +109,13 @@ fun TimeRow(time: LocalTime?, onChange: (LocalTime) -> Unit, label: String = "В
 
 /**
  * Строка «Приём пищи: Ужин». По нажатию — список приёмов этого дня, чтобы перенести запись,
- * например из ужина в обед. В пост это сухур, ифтар и поздний ужин.
+ * например из ужина в обед. В пост это сухур, ифтар, перекус и поздний ужин.
  */
 @Composable
 fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
     var open by remember { mutableStateOf(false) }
     // Спортпит ведётся отдельно; обед в пост не планируется, но запись из него можно вернуть в план.
-    val options = MealType.entries.filter { it != MealType.SUPPLEMENTS && !(plan.fasting && it == MealType.LUNCH && meal != MealType.LUNCH) }
+    val options = MealType.entries.filter { it in plan.meals || (it == meal && it != MealType.SUPPLEMENTS) }
     // При очень крупном шрифте выбор уходит под подпись, а не ломает её по слогам.
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(
@@ -405,7 +405,7 @@ fun EntryEditDialog(
     onDelete: () -> Unit,
     plan: MealPlan? = null,
 ) {
-    val startMeal = MealType.entries.firstOrNull { it.name == e.mealType }
+    val startMeal = (plan ?: MealPlan.NORMAL).slot(e.mealType)
     var meal by remember(e.id) { mutableStateOf(startMeal) }
     var grams by remember(e.id) { mutableStateOf(fmt1(e.grams)) }
     var time by remember(e.id) { mutableStateOf(e.eatenAt()) }
@@ -458,7 +458,7 @@ fun EntryEditDialog(
             Spacer(Modifier.height(8.dp))
             TimeRow(time, onChange = { time = it; timeTouched = true })
             val m = meal
-            if (plan != null && m != null && m != MealType.SUPPLEMENTS) {
+            if (plan != null && m != MealType.SUPPLEMENTS) {
                 MealRow(m, plan) { meal = it }
             }
             if (editing) {

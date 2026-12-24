@@ -1,7 +1,5 @@
 package com.trenapp.ui.screens.training
 
-import androidx.compose.foundation.layout.navigationBarsPadding
-import com.trenapp.ui.components.BackBar
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +42,11 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.trenapp.ui.components.FilterPill
+import com.trenapp.ui.components.SegmentedPills
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,18 +67,38 @@ class ExerciseListViewModel(repo: ExerciseRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
-/** Все упражнения с поиском: открывается со вкладки «Тренировки». */
+/**
+ * Вкладка «Тренировки» из двух разделов: своя программа и все упражнения с поиском. Каждый помнит,
+ * где его оставили; «назад» из упражнений возвращает к программе.
+ */
 @Composable
-fun LibraryScreen(onBack: () -> Unit, onOpenExercise: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        BackBar(onBack)
-        Text(
-            "Все упражнения",
-            style = MaterialTheme.typography.headlineLarge,
-            color = Palette.Ivory,
-            modifier = Modifier.padding(start = PagePad, end = PagePad, bottom = 14.dp),
+fun TrainingScreen(
+    /** 0 — программа, 1 — все упражнения. */
+    section: Int,
+    onSection: (Int) -> Unit,
+    onOpenDay: (Long) -> Unit,
+    onOpenWorkout: (Long) -> Unit,
+    onOpenOverview: () -> Unit,
+    onOpenExercise: (String) -> Unit,
+    onOpenProgress: (String) -> Unit = {},
+) {
+    val places = rememberSaveableStateHolder()
+    BackHandler(section != 0) { onSection(0) }
+    Column(Modifier.fillMaxSize()) {
+        SegmentedPills(
+            listOf("Программа", "Упражнения"),
+            section,
+            onSection,
+            Modifier.padding(start = PagePad, end = PagePad, top = 10.dp, bottom = 10.dp),
+            container = Palette.Card,
         )
-        ExerciseLibrary(onSelect = onOpenExercise)
+        places.SaveableStateProvider(section) {
+            if (section == 0) {
+                ProgramPage(onOpenDay, onOpenWorkout, onOpenOverview, onOpenExercise, onOpenProgress)
+            } else {
+                ExerciseLibrary(onSelect = onOpenExercise)
+            }
+        }
     }
 }
 
@@ -96,7 +119,7 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
             TextField(
                 value = query,
                 onValueChange = { vm.query.value = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PagePad),
+                modifier = Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = 6.dp),
                 placeholder = { Text("Найти упражнение или мышцу", color = Palette.TextHint) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
                 trailingIcon = {

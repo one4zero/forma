@@ -64,7 +64,12 @@ import com.trenapp.ui.screens.workout.formatVolume
 import com.trenapp.ui.setsCount
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** Сколько тренировок истории показано сразу и шаги «показать ещё». */
 private const val FIRST_PAGE = 10
@@ -78,7 +83,8 @@ internal fun moreSteps(remaining: Int): List<Int> {
 }
 
 /**
- * «Прогресс»: вес и его путь за месяц, где растёт сила, и строки, которые открывают подробности на своих экранах.
+ * «Прогресс» блоками, лист и полоса по очереди: вес и его путь, календарь тренировок, сила, цели и награды.
+ * Подробности открываются на своих экранах.
  */
 @Composable
 fun ProgressScreen(
@@ -86,7 +92,8 @@ fun ProgressScreen(
     onOpenStrength: () -> Unit,
     onOpenWeight: () -> Unit,
     onOpenMuscles: () -> Unit,
-    onOpenCalendar: () -> Unit,
+    /** Календарь на выбранном дне; null — на сегодняшнем. */
+    onOpenCalendar: (Long?) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenReport: () -> Unit,
@@ -148,36 +155,44 @@ fun ProgressScreen(
                 }
             }
         }
-        if (strength.isNotEmpty()) {
-            item(key = "strength") {
+        item(key = "calendar") {
+            CalendarBlock(LocalDate.ofEpochDay(today), total, onOpenCalendar, onOpenHistory)
+        }
+        item(key = "strength") {
+            Slab(top = 22.dp, bottom = 8.dp) {
                 val rising = strength.filter { it.status.trend == Trend.RISING }
                 val top = (rising.sortedByDescending { strengthGain(it)?.share ?: 0.0 } + strength.filter { it !in rising }).take(3)
-                Column {
-                    HeadLine(
-                        if (rising.isEmpty()) "Сила" else "Сила растёт",
-                        if (rising.isEmpty()) exercisesCount(strength.size) else "${exercisesCount(rising.size)} из ${strength.size}",
-                        MaterialTheme.typography.titleLarge,
-                        Modifier.padding(top = 30.dp, bottom = 6.dp),
+                HeadLine(
+                    if (rising.isEmpty()) "Сила" else "Сила растёт",
+                    when {
+                        strength.isEmpty() -> ""
+                        rising.isEmpty() -> exercisesCount(strength.size)
+                        else -> "${exercisesCount(rising.size)} из ${strength.size}"
+                    },
+                    MaterialTheme.typography.titleLarge,
+                    Modifier.padding(bottom = 6.dp),
+                )
+                if (strength.isEmpty()) {
+                    Text(
+                        "Здесь появятся упражнения, в которых растёт вес или число повторов",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                        modifier = Modifier.padding(bottom = 10.dp),
                     )
-                    top.forEachIndexed { i, x -> LiftRow(x, null, line = i > 0) { onOpenExercise(x.exercise.id) } }
-                    if (strength.size > top.size) {
-                        Hairline()
-                        ListRow("Сила по всем упражнениям", trailing = "${strength.size}", onClick = onOpenStrength)
-                    }
                 }
+                top.forEachIndexed { i, x -> LiftRow(x, null, line = i > 0) { onOpenExercise(x.exercise.id) } }
+                Hairline()
+                if (strength.size > top.size) {
+                    ListRow("Сила по всем упражнениям", trailing = "${strength.size}", onClick = onOpenStrength)
+                    Hairline()
+                }
+                ListRow("Мышцы за неделю", onClick = onOpenMuscles)
             }
         }
-        item(key = "rows") {
-            Column {
-                if (strength.isNotEmpty()) Hairline() else Spacer(Modifier.height(10.dp))
-                ListRow("Мышцы за неделю", onClick = onOpenMuscles)
-                Hairline()
+        item(key = "goals") {
+            Column(Modifier.padding(top = 22.dp)) {
+                Text("Цели и награды", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                 com.trenapp.ui.screens.motivation.MotivationRows(onOpenAchievements, onOpenReport)
-                Hairline()
-                ListRow("Календарь", onClick = onOpenCalendar)
-                Hairline()
-                ListRow("История тренировок", trailing = if (total > 0) "$total" else null, onClick = onOpenHistory)
-                Hairline()
             }
         }
     }
@@ -190,6 +205,43 @@ fun ProgressScreen(
             },
             onDismiss = { logOpen = false },
         )
+    }
+}
+
+/** Текущий месяц прямо на экране: в какие дни были тренировки. Нажатие на день открывает его в календаре. */
+@Composable
+private fun CalendarBlock(today: LocalDate, total: Int, onOpenCalendar: (Long?) -> Unit, onOpenHistory: () -> Unit) {
+    val container = appContainer()
+    val month = YearMonth.from(today)
+    val zone = ZoneId.systemDefault()
+    val sessions by remember(month) {
+        container.workouts.finishedBetween(
+            month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+            month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+        )
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val trained = remember(sessions) { sessions.orEmpty().map { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate().toEpochDay() }.toSet() }
+    Column(Modifier.padding(top = 16.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Календарь", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            QuietLink("Открыть", { onOpenCalendar(null) }, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+        }
+        Text(
+            month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("ru")).replaceFirstChar { it.uppercase() } +
+                when (val n = sessions?.size) {
+                    // Ещё читается: не говорим, что тренировок не было.
+                    null -> ""
+                    0 -> ", тренировок пока не было"
+                    else -> ", $n ${plural(n, "тренировка", "тренировки", "тренировок")}"
+                },
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextSecondary,
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
+        MonthGrid(month, today, MonthMarks(CalendarMode.TRAINING, trained = trained), selected = null, onSelect = { onOpenCalendar(it) })
+        Spacer(Modifier.height(10.dp))
+        Hairline()
+        ListRow("История тренировок", trailing = if (total > 0) "$total" else null, onClick = onOpenHistory)
     }
 }
 
