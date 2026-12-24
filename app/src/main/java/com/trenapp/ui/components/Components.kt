@@ -57,6 +57,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -323,7 +325,7 @@ fun PillButton(
         shape = ControlShape,
         color = if (enabled) Palette.Lime else Palette.CardHigh,
         contentColor = if (enabled) Palette.OnLime else Palette.TextHint,
-        modifier = modifier.heightIn(min = if (compact) 42.dp else 52.dp).scale(scale),
+        modifier = modifier.semantics { role = Role.Button }.heightIn(min = if (compact) 42.dp else 52.dp).scale(scale),
     ) {
         Row(
             if (compact) Modifier.padding(horizontal = 16.dp, vertical = 10.dp) else Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
@@ -363,7 +365,7 @@ fun TonalButton(
         shape = ControlShape,
         color = container,
         contentColor = if (enabled) Palette.Ivory else Palette.TextHint,
-        modifier = modifier.heightIn(min = if (compact) 40.dp else 48.dp).scale(scale),
+        modifier = modifier.semantics { role = Role.Button }.heightIn(min = if (compact) 40.dp else 48.dp).scale(scale),
     ) {
         Row(
             if (compact) Modifier.padding(horizontal = 14.dp, vertical = 8.dp) else Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
@@ -682,6 +684,33 @@ fun ListRow(
                 tint = Palette.TextHint,
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+/**
+ * Кнопка в строке заголовка или даты: открывает экран этого раздела. На подложке, потому что
+ * голый текст рядом с заголовком читается как подпись, а не как кнопка.
+ */
+@Composable
+fun HeaderButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    Surface(
+        onClick = onClick,
+        shape = ControlShape,
+        color = Palette.CardHighest,
+        contentColor = Palette.Ivory,
+        modifier = modifier.semantics { role = Role.Button }.heightIn(min = 38.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(7.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelLarge.capped(), maxLines = 1, softWrap = false)
         }
     }
 }

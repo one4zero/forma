@@ -1,7 +1,6 @@
 package com.trenapp.ui.screens.progress
 
 import com.trenapp.ui.components.HeadLine
-import androidx.compose.foundation.layout.fillMaxWidth
 import com.trenapp.ui.screens.fasting.rememberNow
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.DrawingRow
@@ -9,7 +8,6 @@ import com.trenapp.ui.components.ValueUnit
 import com.trenapp.domain.WeighIn
 import com.trenapp.domain.WeightTrend
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,6 +21,9 @@ import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.BackBar
+import com.trenapp.ui.components.HeaderButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -123,7 +124,7 @@ fun ProgressScreen(
             Column {
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Вес", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                    QuietLink("График", onOpenWeight, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+                    HeaderButton("График", onOpenWeight)
                 }
                 Row(Modifier.padding(top = 4.dp)) {
                     FigureText(formatKg(current), Figure.huge, Modifier.weight(1f, fill = false).alignByBaseline())
@@ -224,7 +225,7 @@ private fun CalendarBlock(today: LocalDate, total: Int, onOpenCalendar: (Long?) 
     Column(Modifier.padding(top = 16.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Календарь", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            QuietLink("Открыть", { onOpenCalendar(null) }, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+            HeaderButton("Открыть", { onOpenCalendar(null) }, icon = Icons.Rounded.CalendarMonth)
         }
         Text(
             month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("ru")).replaceFirstChar { it.uppercase() } +

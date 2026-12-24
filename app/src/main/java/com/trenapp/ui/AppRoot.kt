@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -156,41 +157,50 @@ private fun MainScaffold() {
     // Раздел «Тренировок»: 0 — программа, 1 — упражнения. Хранится здесь, потому что с «Главной» ведут именно к программе.
     var trainingSection by rememberSaveable { mutableIntStateOf(0) }
 
+    // Место под нижней панелью вкладки держат всегда. Панель появляется чуть позже самой вкладки, и без этого
+    // при возврате с внутреннего экрана список на миг становился выше и терял место прокрутки.
+    var barHeight by rememberSaveable { mutableFloatStateOf(0f) }
+
     Scaffold(
         containerColor = Palette.Ground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { if (showBar) BottomBar(nav, route) },
     ) { inner ->
+        val bar = inner.calculateBottomPadding().value
+        if (bar > 0f && bar != barHeight) barHeight = bar
         NavHost(
             navController = nav,
             startDestination = Routes.HOME,
             modifier = Modifier
-                .padding(inner)
                 .windowInsetsPadding(WindowInsets.statusBars),
             enterTransition = { fadeIn(tween(200)) },
             exitTransition = { fadeOut(tween(150)) },
         ) {
             composable(Routes.HOME) {
-                HomeScreen(
-                    onOpenTraining = { trainingSection = 0; nav.navigateTab(Routes.TRAINING) },
-                    onOpenNutrition = { nav.navigateTab(Routes.NUTRITION) },
-                    onOpenProgress = { nav.navigateTab(Routes.PROGRESS) },
-                    onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING)) },
-                    onOpenWorkout = { nav.openWorkout(it) },
-                    onOpenOverview = { nav.open(Routes.OVERVIEW) },
-                    onOpenFasting = { nav.open(Routes.FASTING) },
-                )
+                TabPage(barHeight) {
+                    HomeScreen(
+                        onOpenTraining = { trainingSection = 0; nav.navigateTab(Routes.TRAINING) },
+                        onOpenNutrition = { nav.navigateTab(Routes.NUTRITION) },
+                        onOpenProgress = { nav.navigateTab(Routes.PROGRESS) },
+                        onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING)) },
+                        onOpenWorkout = { nav.openWorkout(it) },
+                        onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                        onOpenFasting = { nav.open(Routes.FASTING) },
+                    )
+                }
             }
             composable(Routes.TRAINING) {
-                TrainingScreen(
-                    section = trainingSection,
-                    onSection = { trainingSection = it },
-                    onOpenExercise = { nav.open(Routes.exercise(it)) },
-                    onOpenDay = { nav.open(Routes.day(it)) },
-                    onOpenWorkout = { nav.openWorkout(it) },
-                    onOpenOverview = { nav.open(Routes.OVERVIEW) },
-                    onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
-                )
+                TabPage(barHeight) {
+                    TrainingScreen(
+                        section = trainingSection,
+                        onSection = { trainingSection = it },
+                        onOpenExercise = { nav.open(Routes.exercise(it)) },
+                        onOpenDay = { nav.open(Routes.day(it)) },
+                        onOpenWorkout = { nav.openWorkout(it) },
+                        onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                        onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
+                    )
+                }
             }
             composable(Routes.WEIGHT) { com.trenapp.ui.screens.progress.WeightScreen(onBack = { nav.back() }) }
             composable(Routes.MUSCLES) { com.trenapp.ui.screens.motivation.MusclesScreen(onBack = { nav.back() }) }
@@ -219,16 +229,18 @@ private fun MainScaffold() {
                 )
             }
             composable(Routes.NUTRITION) {
-                NutritionScreen(
-                    onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
-                    onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER, it)) },
-                    onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD, it)) },
-                    onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS, it)) },
-                    onOpenAdvice = { nav.open(Routes.advice(it?.name)) },
-                    onOpenFasting = { nav.open(Routes.FASTING) },
-                    openDay = diaryDay,
-                    onDayShown = { diaryDay = null },
-                )
+                TabPage(barHeight) {
+                    NutritionScreen(
+                        onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
+                        onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER, it)) },
+                        onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD, it)) },
+                        onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS, it)) },
+                        onOpenAdvice = { nav.open(Routes.advice(it?.name)) },
+                        onOpenFasting = { nav.open(Routes.FASTING) },
+                        openDay = diaryDay,
+                        onDayShown = { diaryDay = null },
+                    )
+                }
             }
             composable(
                 Routes.CALENDAR,
@@ -277,16 +289,18 @@ private fun MainScaffold() {
                 )
             }
             composable(Routes.PROGRESS) {
-                ProgressScreen(
-                    onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
-                    onOpenStrength = { nav.open(Routes.STRENGTH) },
-                    onOpenWeight = { nav.open(Routes.WEIGHT) },
-                    onOpenMuscles = { nav.open(Routes.MUSCLES) },
-                    onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING, it)) },
-                    onOpenHistory = { nav.open(Routes.HISTORY) },
-                    onOpenAchievements = { nav.open(Routes.ACHIEVEMENTS) },
-                    onOpenReport = { nav.open(Routes.MONTH_REPORT) },
-                )
+                TabPage(barHeight) {
+                    ProgressScreen(
+                        onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
+                        onOpenStrength = { nav.open(Routes.STRENGTH) },
+                        onOpenWeight = { nav.open(Routes.WEIGHT) },
+                        onOpenMuscles = { nav.open(Routes.MUSCLES) },
+                        onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING, it)) },
+                        onOpenHistory = { nav.open(Routes.HISTORY) },
+                        onOpenAchievements = { nav.open(Routes.ACHIEVEMENTS) },
+                        onOpenReport = { nav.open(Routes.MONTH_REPORT) },
+                    )
+                }
             }
             composable(Routes.ACHIEVEMENTS) {
                 com.trenapp.ui.screens.motivation.AchievementsScreen(onBack = { nav.back() })
@@ -376,13 +390,15 @@ private fun MainScaffold() {
                 )
             }
             composable(Routes.PROFILE) {
-                ProfileScreen(
-                    onEditProfile = { nav.open(Routes.EDIT_PROFILE) },
-                    onOpenOverview = { nav.open(Routes.OVERVIEW) },
-                    onOpenFasting = { nav.open(Routes.FASTING) },
-                    onOpenSettings = { nav.open(Routes.SETTINGS) },
-                    onOpenAbout = { nav.open(Routes.ABOUT) },
-                )
+                TabPage(barHeight) {
+                    ProfileScreen(
+                        onEditProfile = { nav.open(Routes.EDIT_PROFILE) },
+                        onOpenOverview = { nav.open(Routes.OVERVIEW) },
+                        onOpenFasting = { nav.open(Routes.FASTING) },
+                        onOpenSettings = { nav.open(Routes.SETTINGS) },
+                        onOpenAbout = { nav.open(Routes.ABOUT) },
+                    )
+                }
             }
             composable(Routes.SETTINGS) {
                 com.trenapp.ui.screens.profile.SettingsScreen(onBack = { nav.back() })
@@ -440,6 +456,12 @@ private fun NavHostController.navigateTab(route: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** Экран вкладки: снизу всегда оставлено место под панель высотой [bar] dp. */
+@Composable
+private fun TabPage(bar: Float, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(bottom = bar.dp)) { content() }
 }
 
 @Composable

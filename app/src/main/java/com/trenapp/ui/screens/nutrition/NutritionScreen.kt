@@ -29,6 +29,19 @@ import com.trenapp.ui.screens.workout.intakeTiming
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.trenapp.ui.components.QuietLink
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
+import com.trenapp.ui.components.HeaderButton
+import com.trenapp.ui.components.fullBleed
 import com.trenapp.domain.MealPlan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -155,7 +168,9 @@ fun NutritionScreen(
             onDayShown()
         }
     }
-    val meals by remember(day) { repo.meals(day) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    // null: ещё читается. Список рисуем уже с записями, иначе раскрытый приём теряет место прокрутки.
+    val loadedMeals by remember(day) { repo.meals(day) }.collectAsStateWithLifecycle(initialValue = null)
+    val meals = loadedMeals.orEmpty()
     val totals by remember(day) { repo.totals(day) }.collectAsStateWithLifecycle(initialValue = DayTotals())
     val water by remember(day) { repo.water(day) }.collectAsStateWithLifecycle(initialValue = 0)
     val drinkWater by remember(day) { repo.drinkWater(day) }.collectAsStateWithLifecycle(initialValue = 0)
@@ -180,15 +195,15 @@ fun NutritionScreen(
     val addTo: (MealType) -> Unit = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) }
     val edit: (MealEntryEntity) -> Unit = { e -> if (e.mealType == MealType.SUPPLEMENTS.name) supplementEditing = e else editing = e }
 
-    LazyColumn(
+    if (loadedMeals != null) LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
         contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
     ) {
         item(key = "day") {
-            Row(Modifier.padding(top = 6.dp).offset(x = (-14).dp), verticalAlignment = Alignment.CenterVertically) {
-                // Ссылка справа берёт своё место первой, при крупном шрифте уменьшается дата, а не рвётся слово.
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Кнопка справа берёт своё место первой, при крупном шрифте уменьшается дата.
+                Row(Modifier.weight(1f).bleedStart(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { day -= 1 }) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
                     }
@@ -201,7 +216,7 @@ fun NutritionScreen(
                         )
                     }
                 }
-                QuietLink("Календарь", { onOpenFoodCalendar(day) }, Modifier.offset(x = 20.dp), color = Palette.Ivory)
+                HeaderButton("Календарь", { onOpenFoodCalendar(day) }, icon = Icons.Rounded.CalendarMonth)
             }
         }
         if (fastDay) {
@@ -267,7 +282,6 @@ fun NutritionScreen(
                 day = day,
                 plan = plan,
                 open = openMeal == meal.name,
-                line = meal != MealType.entries.first(),
                 // Подсказка стоит только у приёма, который сейчас впереди и ещё пуст.
                 onAdvice = if (meal == current) ({ onOpenAdvice(meal) }) else null,
                 onToggle = { openMeal = if (openMeal == meal.name) null else meal.name },
@@ -276,13 +290,12 @@ fun NutritionScreen(
             )
         }
         item(key = "more") {
-            Column {
-                Hairline()
+            Column(Modifier.padding(top = 6.dp)) {
                 com.trenapp.ui.screens.profile.SwitchRow("Пост в этот день", null, fastDay) { on ->
                     if (on) scope.launch { container.profileStore.setFastDay(day, true) } else unfast = true
                 }
                 Hairline()
-                // У пустого ближайшего приёма своя ссылка; когда он уже начат, советы открываются отсюда.
+                // У пустого ближайшего приёма своя кнопка; когда он уже начат, советы открываются отсюда.
                 if (day == today && (current == null || meals.any { plan.slot(it.mealType) == current })) {
                     ListRow("Что съесть", onClick = { onOpenAdvice(current) })
                     Hairline()
@@ -559,9 +572,19 @@ private fun rememberGoalBurst(today: Long): Set<DayGoal> {
     return burst
 }
 
+/** Сдвигает начало строки за поле страницы: у стрелки свои пустые края, и без сдвига она стояла бы правее текста. */
+private fun Modifier.bleedStart(by: Dp): Modifier = layout { measurable, constraints ->
+    val e = by.roundToPx()
+    val p = measurable.measure(constraints.offset(horizontal = e))
+    layout((p.width - e).coerceAtLeast(0), p.height) { p.place(-e, 0) }
+}
+
+/** На сколько плашка приёма выходит за поля страницы: тогда текст на ней стоит на одной линии со всем экраном. */
+private val MealInset = 12.dp
+
 /**
- * Приём пищи строкой: рисунок еды, что съедено и калории. Нажатие раскрывает записи, у пустого — сразу
- * открывает поиск продукта.
+ * Приём пищи отдельной плашкой: рисунок еды, что съедено, калории и стрелка. Нажатие раскрывает записи
+ * внутри той же плашки, у пустого — сразу открывает поиск продукта.
  */
 @Composable
 private fun MealRow(
@@ -570,7 +593,6 @@ private fun MealRow(
     day: Long,
     plan: MealPlan,
     open: Boolean,
-    line: Boolean,
     onAdvice: (() -> Unit)?,
     onToggle: () -> Unit,
     onAdd: () -> Unit,
@@ -585,18 +607,30 @@ private fun MealRow(
         empty -> R.drawable.food_empty
         else -> FoodArt.ofMeal(entries.map { it.name to it.kcal }).drawable()
     }
-    Column(Modifier.animateContentSize()) {
-        if (line) Hairline()
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
+    Column(
+        Modifier
+            .padding(bottom = 8.dp)
+            .fullBleed(MealInset)
+            .fillMaxWidth()
+            .clip(ControlShape)
+            .background(Palette.Slab)
+            .animateContentSize(),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .wideClick(label = if (empty) "Добавить: ${title.lowercase()}" else if (expanded) "Свернуть" else "Развернуть") { if (empty) onAdd() else onToggle() }
-                .heightIn(min = 76.dp)
-                .padding(vertical = 10.dp),
+                .clickable(
+                    onClickLabel = if (empty) "Добавить: ${title.lowercase()}" else if (expanded) "Свернуть" else "Развернуть",
+                    role = Role.Button,
+                ) { if (empty) onAdd() else onToggle() }
+                .semantics { if (!empty) stateDescription = if (expanded) "Развёрнуто" else "Свёрнуто" }
+                .heightIn(min = 70.dp)
+                .padding(horizontal = MealInset, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = if (empty) Palette.TextSecondary else Palette.Ivory)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                 Text(
                     if (empty) "Ещё не записан" + (if (meal == MealType.SUPPLEMENTS) "о" else "") else FoodArt.caption(entries.map { it.name }),
                     style = MaterialTheme.typography.bodySmall,
@@ -607,29 +641,38 @@ private fun MealRow(
             }
             Spacer(Modifier.width(10.dp))
             if (empty && onAdvice != null) {
-                QuietLink("Что съесть", onAdvice, Modifier.offset(x = 6.dp), color = Palette.Lime)
+                HeaderButton("Что съесть", onAdvice)
             } else {
                 Image(painterResource(picture), contentDescription = null, modifier = Modifier.size(width = 58.dp, height = 43.dp))
-                // Числа и плюсы стоят одним столбцом, поэтому рисунки не сдвигаются от строки к строке.
+                // Числа и стрелки стоят своими столбцами, поэтому рисунки не сдвигаются от плашки к плашке.
                 Box(
-                    Modifier.padding(start = 10.dp).widthIn(min = 56.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)),
+                    Modifier.padding(start = 8.dp).widthIn(min = 46.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    when {
-                        empty -> Icon(Icons.Rounded.Add, contentDescription = null, tint = Palette.TextSecondary)
-                        meal == MealType.SUPPLEMENTS && kcal < 1 -> Unit
-                        else -> Text("${kcal.roundToInt()}", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                    if (!empty && (meal != MealType.SUPPLEMENTS || kcal >= 1)) {
+                        Text("${kcal.roundToInt()}", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                     }
                 }
             }
+            Icon(
+                if (empty) Icons.Rounded.Add else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = Palette.TextSecondary,
+                modifier = Modifier.padding(start = 8.dp).size(24.dp).rotate(turn),
+            )
         }
         if (expanded) {
-            Column(Modifier.padding(bottom = 12.dp)) {
+            Column(Modifier.padding(start = MealInset, end = MealInset, bottom = 12.dp)) {
                 if (meal != MealType.SUPPLEMENTS) {
                     Text(mealSummary(entries), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 DiaryEntries(meal, entries, day, onEdit)
-                QuietLink("Добавить продукт".takeIf { meal != MealType.SUPPLEMENTS } ?: "Добавить приём", onAdd, Modifier.offset(x = (-6).dp), color = Palette.Lime)
+                HeaderButton(
+                    if (meal == MealType.SUPPLEMENTS) "Добавить приём" else "Добавить продукт",
+                    onAdd,
+                    Modifier.padding(top = 8.dp),
+                    icon = Icons.Rounded.Add,
+                )
             }
         }
     }
@@ -659,6 +702,7 @@ private fun FoodKind.drawable(): Int = when (this) {
 private fun DiaryEntries(meal: MealType, entries: List<MealEntryEntity>, day: Long, onEdit: (MealEntryEntity) -> Unit) {
     val spans = if (meal == MealType.SUPPLEMENTS) com.trenapp.ui.screens.workout.rememberSessionSpans(day) else emptyList()
     entries.forEach { e ->
+        Hairline()
         Row(
             Modifier
                 .fillMaxWidth()
@@ -684,6 +728,12 @@ private fun DiaryEntries(meal: MealType, entries: List<MealEntryEntity>, day: Lo
             if (meal != MealType.SUPPLEMENTS || e.kcal >= 1) {
                 Text("${e.kcal.roundToInt()}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
             }
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Palette.TextHint,
+                modifier = Modifier.padding(start = 8.dp).size(20.dp),
+            )
         }
     }
 }

@@ -47,6 +47,7 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.PillButton
+import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.exercisesCount
@@ -150,7 +151,7 @@ internal fun ProgramPage(
                         Modifier.weight(1f),
                         maxLines = 3,
                     )
-                    if (next != null) QuietLink("Весь день и правка", { onOpenDay(next.day.id) }, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+                    if (next != null) HeaderButton("Весь день и правка", { onOpenDay(next.day.id) }, Modifier.padding(start = 10.dp))
                 }
                 FigureText(next?.day?.name ?: p.program.name, Figure.large, Modifier.fillMaxWidth())
                 if (next != null) {
@@ -269,7 +270,7 @@ internal fun ProgramPage(
 @Composable
 private fun BuildProgramCard(profile: UserProfile, onBuild: (Int) -> Unit) {
     var days by rememberSaveable(profile.daysPerWeek) { mutableIntStateOf(profile.daysPerWeek) }
-    SoftCard {
+    SoftCard(line = false) {
         Text("Соберём программу под вашу цель", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -325,7 +326,7 @@ private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview
     Slab(Modifier.padding(top = 14.dp), top = 16.dp, bottom = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Дни программы", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            QuietLink("Вся программа", onOpenOverview, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+            HeaderButton("Вся программа", onOpenOverview)
         }
         p.days.forEachIndexed { i, d ->
             if (i > 0) Hairline()

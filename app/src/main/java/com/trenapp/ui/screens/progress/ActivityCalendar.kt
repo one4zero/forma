@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,7 +60,7 @@ import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.OneLine
-import com.trenapp.ui.components.QuietLink
+import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.StatTile
 import com.trenapp.ui.minutesCount
@@ -260,7 +259,7 @@ fun CalendarScreen(
                 )
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Legend(mode, Modifier.weight(1f))
-                    if (month != currentMonth) QuietLink("Сегодня", { turn(((currentMonth.year * 12 + currentMonth.monthValue - 1) - monthKey)) }, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+                    if (month != currentMonth) HeaderButton("Сегодня", { turn(((currentMonth.year * 12 + currentMonth.monthValue - 1) - monthKey)) })
                 }
                 if (mode == CalendarMode.SUPPLEMENTS && kinds.size > 1) {
                     Spacer(Modifier.height(10.dp))
@@ -631,7 +630,7 @@ private fun DayDetails(
             CalendarMode.SUPPLEMENTS -> SupplementDayDetails(intakes, sessions, future, zone, onOpenSession)
         }
         if (mode != CalendarMode.TRAINING && !future) {
-            QuietLink("Открыть дневник за этот день", { onOpenDiary(selected.toEpochDay()) }, Modifier.offset(x = (-6).dp).padding(top = 6.dp), color = Palette.Ivory)
+            HeaderButton("Открыть дневник за этот день", { onOpenDiary(selected.toEpochDay()) }, Modifier.padding(top = 12.dp))
         }
     }
 }

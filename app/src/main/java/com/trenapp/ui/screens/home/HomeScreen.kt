@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -244,11 +247,20 @@ fun HomeScreen(
         item(key = "week") {
             Column(Modifier.wideClick(label = "Открыть календарь", onClick = onOpenCalendar).padding(top = 30.dp)) {
                 val plan = program?.program?.daysPerWeek ?: profile.daysPerWeek
-                HeadLine(
-                    "Эта неделя",
-                    if (starts.size > plan) "${starts.size} при плане $plan" else "${starts.size} из $plan тренировок",
-                    MaterialTheme.typography.titleLarge,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HeadLine(
+                        "Эта неделя",
+                        if (starts.size > plan) "${starts.size} при плане $plan" else "${starts.size} из $plan тренировок",
+                        MaterialTheme.typography.titleLarge,
+                        Modifier.weight(1f),
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Palette.TextHint,
+                        modifier = Modifier.padding(start = 4.dp).size(20.dp),
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 WeekStrip(week)
                 streak?.let { com.trenapp.ui.screens.motivation.streakText(it, today) }?.let {

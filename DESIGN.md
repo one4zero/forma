@@ -44,11 +44,11 @@ Values live in `ui/theme/Theme.kt`; shared parts in `ui/components`. If this fil
 
 ## Overview
 
-FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes from a technical drawing: white line figures with the working muscle in red, one large number, calm full-width bands that split a screen into blocks, no cards. Each screen answers one question first and keeps the rest a tap away.
+FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes from a technical drawing: white line figures with the working muscle in red, one large number, calm full-width bands that split a screen into blocks, no decorative cards. Each screen answers one question first and keeps the rest a tap away.
 
 - **Главная** is a dashboard: next training day, what is left to eat, protein, water, weight, the week. It has no "start" button; while a workout runs it shows «Продолжить».
-- **Тренировки** has two sections on top: «Программа» (the next day as one list, the start button pinned under it, then the block «Дни программы») and «Упражнения» (the library). The library is never a row of the programme.
-- **Питание** starts with kcal left and one button for the meal of the hour.
+- **Тренировки** has two sections as fixed tabs, switched by a tap or a swipe: «Программа» (the next day as one list, the start button pinned under it, then the block «Дни программы») and «Упражнения» (the library). The library is never a row of the programme.
+- **Питание** starts with kcal left and one button for the meal of the hour. Under it every meal is its own panel that opens.
 - **Прогресс** is four blocks: body weight, the current month as a calendar, strength, goals. Charts, muscles, history and the full calendar are second-level screens.
 - **Календарь** starts with the month grid: the header with arrows stays on top, the picked day opens right under the grid, sums and charts follow. It opens from «Прогресс», «Главная» and «Питание», and a day opens its diary.
 
@@ -59,7 +59,7 @@ FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes f
 - **Danger** is for a missed target or a destructive confirm inside a dialog.
 - **Ivory** is for names, labels, numbers in text and the selected chip. Figures of 32 sp and more are `big`, a little darker, so they lead by size and do not glare. **Text-secondary** is for units, targets and notes, **text-hint** for the least important.
 - The name of a value («Белок», «Вес») is ivory, its unit is grey. When both are grey there is nothing to scan.
-- **`slab`** is a calm band, edge to edge. A screen with several subjects alternates ground and slab, one subject per block, each with its own heading (`titleLarge`): the edge of the band is what separates them. Two bands never touch. On «Главная» and «Питание» there is one, with the main answer. Fields on it are `field`, bars are `fill` on `track`.
+- **`slab`** is a calm band, edge to edge. A screen with several subjects alternates ground and slab, one subject per block, each with its own heading (`titleLarge`): the edge of the band is what separates them. Two bands never touch. On «Главная» and «Питание» there is one, with the main answer; the meal panels below it use the same colour. Fields on it are `field`, bars are `fill` on `track`.
 - Other surfaces lighter than the ground exist only for controls, sheets, dialogs and menus. Dialogs and sheets are `card`; fields inside them are `card-high`, so the field stays visible.
 
 ## Typography
@@ -85,13 +85,16 @@ Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, square ends. Circles o
 ## Components
 
 - **Buttons.** One lime button per screen. Next to it a tonal button or a quiet text link.
+- **Header buttons (`HeaderButton`).** An action beside a heading or a date that opens a screen («Календарь», «График», «Весь день и правка») stands on a filled plate, 38 dp high; the calendar one has its icon. Bare text there read as a caption, not as a button. `QuietLink` is left for rare and undo actions.
+- **Panels that open (`MealRow`).** Only for items that unfold in place: each on its own `slab` plate with 8 dp between them, an arrow down when there is something inside and a plus when it is empty. The contents open inside the same plate, with rules between the entries. The plate is 12 dp wider than the page margin, so its text keeps the common left edge.
 - **Rows (`ListRow`).** Title, a grey note under it, a value on the right, a chevron if it opens something.
 - **Exercise rows (`DrawingRow`).** Name and note on the left, drawing 72 × 54 dp on the right, after it a value if there is one. Same in the day, the whole programme, the library, «Дальше» in a workout and «Сила растёт». Done exercises in a workout have no drawing.
 - **Value rows (`FactLine`).** Label, value with its unit. No bar: «72 из 187 г» already says it.
 - **Drawings.** `ExerciseThumb` in lists, `ExerciseDrawing` when large. In lists the lines are evened out to about 5:1 (`evenStrokes`): thinner than a pixel they fade next to text. Red is not boosted. Every exercise has two frames. Food drawings (`FoodArt`, `food_*.xml`) are small; numbers and names lead.
 - **Amounts (`AmountRow`).** Minus, a field to type in, plus. Quick sizes stand under it as chips; any other number can be typed.
 - **Month grid (`MonthGrid`).** One grid for «Прогресс» and the calendar: a filled circle for a workout or a supplement, a ring for water, a tinted cell with the difference for food. Today is marked without a mark too.
-- **Tabs (`SegmentedPills`).** Two or three share the width equally, four and more by the length of the label, so the letters are one size.
+- **Section tabs (`SectionTabs`).** Sections of one screen: fixed under the status bar, edge to edge, an ivory line under the selected one. The line follows the finger while the pages are swiped.
+- **Choice (`SegmentedPills`).** A choice inside a page: what the calendar shows, a period. Two or three share the width equally, four and more by the length of the label, so the letters are one size.
 - **Weight.** The line of weigh-ins is the top edge of the slab, under it what changed and whether the pace fits the goal. No rulers, ticks or pointers anywhere: they look like a control to turn.
 - **Week strip.** Day names, under them a tick for a workout and a dot for the rest. Today is ivory.
 - **Charts.** Ivory line, grey axis, no fill colour of their own.

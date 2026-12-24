@@ -41,11 +41,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.PlateauStepEntity
 import com.trenapp.data.model.TrackType
@@ -63,6 +61,7 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.InfoRow
 import com.trenapp.ui.components.ListRow
+import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
@@ -104,7 +103,7 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
             }
             Spacer(Modifier.weight(1f))
-            QuietLink("Техника", { onOpenTechnique(exerciseId) })
+            HeaderButton("Техника", { onOpenTechnique(exerciseId) }, Modifier.padding(end = 12.dp))
         }
         val e = exercise ?: return@Column
         val list = sessions ?: return@Column
