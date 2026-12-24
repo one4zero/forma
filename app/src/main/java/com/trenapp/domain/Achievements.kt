@@ -33,9 +33,11 @@ data class Achievement(
     val progress: String,
     val day: Long? = null,
     val badge: String = id,
+    /** Уже получено раньше: новая норма белка или воды его не отнимает. */
+    val kept: Boolean = false,
 ) {
-    val unlocked: Boolean get() = value >= target - 1e-9
-    val fraction: Float get() = (value / target).toFloat().coerceIn(0f, 1f)
+    val unlocked: Boolean get() = kept || value >= target - 1e-9
+    val fraction: Float get() = if (unlocked) 1f else (value / target).toFloat().coerceIn(0f, 1f)
 }
 
 /** Всё, по чему считаются достижения. Дни — epochDay. */
@@ -53,14 +55,21 @@ class AchievementData(
     val targets: NutritionTargets,
     val fast: FastSettings,
     val dayOf: (Long) -> Long,
-)
+    /** Взвешивания: день и вес, от старых к новым. Сила сравнивается с весом тела в тот день, когда её показали. */
+    val weights: List<Pair<Long, Double>> = emptyList(),
+    /** Достижения, о которых уже сказали. */
+    val seen: Set<String> = emptySet(),
+) {
+    fun weightAt(day: Long): Double =
+        (weights.lastOrNull { it.first <= day } ?: weights.firstOrNull())?.second?.takeIf { it > 0 } ?: profile.weightKg
+}
 
-/** Достижения считаются по записям, а не хранятся: пропасть или разойтись с историей им негде. */
+/** Достижения считаются по записям: разойтись с историей им негде. */
 object Achievements {
 
     fun all(d: AchievementData): List<Achievement> = buildList {
-        fun count(id: String, g: AchievementGroup, title: String, text: String, value: Int, target: Int, day: Long? = null) =
-            add(Achievement(id, g, title, text, value.toDouble(), target.toDouble(), "${minOf(value, target)} из $target", day))
+        fun count(id: String, g: AchievementGroup, title: String, text: String, value: Int, target: Int, day: Long? = null, kept: Boolean = false) =
+            add(Achievement(id, g, title, text, value.toDouble(), target.toDouble(), "${minOf(value, target)} из $target", day, kept = kept))
 
         val n = d.workouts.size
         fun nth(k: Int) = d.workouts.getOrNull(k - 1)
@@ -90,15 +99,18 @@ object Achievements {
         val male = d.profile.sex == Sex.MALE
         val byExercise = sets.groupBy({ it.set.exerciseId }, { it.set.weight to it.set.reps })
         fun ratio(id: String, exercise: String, name: String, need: Double) {
-            val target = need * d.profile.weightKg
-            val now = StrengthLevels.bestE1rm(byExercise[exercise].orEmpty())
+            val today = need * d.profile.weightKg
+            fun e1rm(r: ExerciseSetRow) = StrengthLevels.bestE1rm(listOf(r.set.weight to r.set.reps))
+            val done = sets.firstOrNull { it.set.exerciseId == exercise && e1rm(it) >= minOf(today, need * d.weightAt(d.dayOf(it.startedAt))) - 1e-9 }
+            val now = done?.let(::e1rm) ?: StrengthLevels.bestE1rm(byExercise[exercise].orEmpty())
+            val target = if (done == null) today else minOf(today, need * d.weightAt(d.dayOf(done.startedAt)))
             val times = formatKg(need)
             add(
                 Achievement(
                     id, st, if (need == 1.0) "$name: свой вес" else "$name: $times веса тела",
                     "По расчётному максимуму, то есть на один раз", now, target,
                     "${formatKg(kotlin.math.floor(minOf(now, target)))} из ${formatKg(kotlin.math.ceil(target))} кг",
-                    firstDay { it.set.exerciseId == exercise && StrengthLevels.bestE1rm(listOf(it.set.weight to it.set.reps)) >= target - 1e-9 },
+                    done?.let { d.dayOf(it.startedAt) },
                     if (male) id else "${id}_f",
                 ),
             )
@@ -110,14 +122,13 @@ object Achievements {
             "pull10", st, "10 подтягиваний", "За один подход", byExercise[StrengthLevels.PULL_UP]?.maxOfOrNull { it.second } ?: 0, 10,
             firstDay { it.set.exerciseId == StrengthLevels.PULL_UP && it.set.reps >= 10 },
         )
-        fun advanced(id: String, done: List<Pair<Double, Int>>): Boolean {
-            val level = d.exercises[id]?.let { StrengthLevels.standing(it, done, d.profile.weightKg, d.profile.sex)?.level }
-            return level != null && level >= StrengthLevel.ADVANCED
+        val advanced = firstDay { r ->
+            val weight = minOf(d.profile.weightKg, d.weightAt(d.dayOf(r.startedAt)))
+            val level = d.exercises[r.set.exerciseId]
+                ?.let { StrengthLevels.standing(it, listOf(r.set.weight to r.set.reps), weight, d.profile.sex)?.level }
+            level != null && level >= StrengthLevel.ADVANCED
         }
-        count(
-            "adv", st, "Продвинутый уровень", "Хотя бы в одном упражнении", byExercise.count { (id, done) -> advanced(id, done) }, 1,
-            firstDay { advanced(it.set.exerciseId, listOf(it.set.weight to it.set.reps)) },
-        )
+        count("adv", st, "Продвинутый уровень", "Хотя бы в одном упражнении", if (advanced == null) 0 else 1, 1, advanced)
         val tons = sets.sumOf { it.set.weight * it.set.reps } / 1000
         listOf(100, 500).forEach { t ->
             add(
@@ -144,8 +155,8 @@ object Achievements {
         val protein = d.food.filter { it.protein >= d.targets.protein }.map { it.epochDay }
         val water = d.water.filter { it.ml >= d.targets.waterMl }.map { it.epochDay }
         val written = d.food.map { it.epochDay }.sorted()
-        count("p7", f, "Неделя с белком", "Норма белка 7 дней подряд", longestRun(protein), 7, runDay(protein, 7))
-        count("wt7", f, "Неделя с водой", "Норма воды 7 дней подряд", longestRun(water), 7, runDay(water, 7))
+        count("p7", f, "Неделя с белком", "Норма белка 7 дней подряд", longestRun(protein), 7, runDay(protein, 7), kept = "p7" in d.seen)
+        count("wt7", f, "Неделя с водой", "Норма воды 7 дней подряд", longestRun(water), 7, runDay(water, 7), kept = "wt7" in d.seen)
         count("d30", f, "30 дней дневника", "Дни, когда записана еда", written.size, 30, written.getOrNull(29))
         count("d100", f, "100 дней дневника", "Дни, когда записана еда", written.size, 100, written.getOrNull(99))
 

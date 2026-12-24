@@ -60,6 +60,21 @@ object WeekStreaks {
      */
     fun planOf(history: Map<Long, Int>, monday: Long, fallback: Int): Int =
         history.filterKeys { it <= monday }.maxByOrNull { it.key }?.value ?: history.minByOrNull { it.key }?.value ?: fallback
+
+    /**
+     * Записать план с этой недели. Если она уже выполнена по прежнему, больший план начнётся
+     * со следующей: иначе перестройка программы в субботу обрывала бы серию.
+     */
+    fun record(history: Map<Long, Int>, monday: Long, plan: Int, done: Int): Map<Long, Int> {
+        if (history.maxByOrNull { it.key }?.value == plan) return history
+        val past = history.filterKeys { it <= monday }
+        val old = past.maxByOrNull { it.key }?.value
+        return when {
+            old == plan -> past
+            old != null && plan > old && done >= old -> past + (monday + 7 to plan)
+            else -> past + (monday to plan)
+        }
+    }
 }
 
 enum class GoalType(val title: String, val max: Int, val start: Int) {

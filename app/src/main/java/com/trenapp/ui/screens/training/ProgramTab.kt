@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +54,7 @@ import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,7 +66,9 @@ fun ProgramTab(
 ) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
-    val program by container.programs.active.collectAsStateWithLifecycle(initialValue = null)
+    // null — ещё читается; пустой список — программы нет.
+    val loaded by remember { container.programs.active.map { listOfNotNull(it) } }.collectAsStateWithLifecycle(initialValue = null)
+    val program = loaded?.firstOrNull()
     val unfinished by container.workouts.unfinished.collectAsStateWithLifecycle(initialValue = null)
     val stalls by container.plateau.stalls.collectAsStateWithLifecycle(initialValue = emptyList())
     val week by container.plateau.activeWeek.collectAsStateWithLifecycle(initialValue = null)
@@ -81,9 +86,10 @@ fun ProgramTab(
         null
     }
 
+    if (loaded == null) return
     val p = program
     if (p == null) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             BuildProgramCard(profile, onBuild = { days ->
                 scope.launch {
                     container.programs.generate(profile, days)

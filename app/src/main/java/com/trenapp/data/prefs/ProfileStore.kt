@@ -6,11 +6,14 @@ import com.trenapp.domain.FastPeriod
 import com.trenapp.domain.FastSettings
 import java.time.DayOfWeek
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -42,7 +45,12 @@ data class UserProfile(
     val age: Int get() = (LocalDate.now().year - birthYear).coerceIn(10, 100)
 }
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+// Повреждённый файл настроек не должен ронять приложение при каждом запуске: вместо этого снова откроется
+// анкета, а тренировки и дневник лежат в базе и останутся.
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 class ProfileStore(private val context: Context) {
 
@@ -87,6 +95,8 @@ class ProfileStore(private val context: Context) {
         val monthGoalCheered = stringPreferencesKey("month_goal_cheered")
         val planHistory = stringSetPreferencesKey("plan_history")
         val achievementsSeen = stringSetPreferencesKey("achievements_seen")
+        val phone = stringPreferencesKey("phone")
+        val timers = stringPreferencesKey("timers")
     }
 
     /** Советы на главной, которые прочитали и скрыли (ключ — [com.trenapp.ui.components.tipKey]). */
@@ -134,12 +144,12 @@ class ProfileStore(private val context: Context) {
         s.substringAfter(':').toIntOrNull()?.let { day to it }
     }.toMap()
 
-    suspend fun recordPlan(monday: Long, plan: Int) {
+    /** @param done сколько тренировок уже было на этой неделе: выполненную неделю новый план не отменяет */
+    suspend fun recordPlan(monday: Long, plan: Int, done: Int) {
         context.dataStore.edit { p ->
             val now = decodePlan(p[Keys.planHistory])
-            if (com.trenapp.domain.WeekStreaks.planOf(now, monday, -1) != plan) {
-                p[Keys.planHistory] = (now + (monday to plan)).map { "${it.key}:${it.value}" }.toSet()
-            }
+            val next = com.trenapp.domain.WeekStreaks.record(now, monday, plan, done)
+            if (next != now) p[Keys.planHistory] = next.map { "${it.key}:${it.value}" }.toSet()
         }
     }
 
@@ -244,6 +254,31 @@ class ProfileStore(private val context: Context) {
             val now = it[Keys.signalsMarked].orEmpty()
             it[Keys.signalsMarked] = if (marked) now + key else now - key
         }
+    }
+
+    /**
+     * Отметки «уже разрешил» относятся к одному телефону. Данные переехали на другой (копия Google, перенос
+     * или файл) — разрешений там ещё нет, поэтому отметки снимаются и приложение объяснит всё заново.
+     */
+    suspend fun bindPhone() {
+        val phone = "${Build.MANUFACTURER} ${Build.MODEL}"
+        if (context.dataStore.data.first()[Keys.phone] == phone) return
+        context.dataStore.edit {
+            if (it[Keys.phone] != null) {
+                it.remove(Keys.signalsMarked)
+                it.remove(Keys.explainedSignals)
+                it.remove(Keys.askedNotifications)
+                it.remove(Keys.timers)
+            }
+            it[Keys.phone] = phone
+        }
+    }
+
+    /** Отдых и секундомер идущей тренировки: переживают выгрузку приложения ([com.trenapp.domain.TimerMemory]). */
+    suspend fun timers(): String? = context.dataStore.data.first()[Keys.timers]
+
+    suspend fun setTimers(value: String?) {
+        context.dataStore.edit { if (value == null) it.remove(Keys.timers) else it[Keys.timers] = value }
     }
 
     /** Нагрудный датчик пульса: адрес Bluetooth и имя. Пустой адрес — датчик не выбран. */

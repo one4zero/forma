@@ -200,25 +200,38 @@ class NutritionRepository(
         portion: String = "",
         values: Per100? = null,
         at: Long? = null,
-    ): Long {
+    ): Long = diary.insertMeal(entry(day, meal, food, grams, note, portion, values, at))
+
+    /** Тарелка целиком: или все продукты, или ни одного. */
+    suspend fun addPlate(day: Long, idea: com.trenapp.domain.MealIdea) =
+        diary.insertMeals(idea.items.map { entry(day, idea.meal, it.food, it.grams, null, it.pieces, null, null) })
+
+    private fun entry(
+        day: Long,
+        meal: MealType,
+        food: FoodEntity,
+        grams: Double,
+        note: String?,
+        portion: String,
+        values: Per100?,
+        at: Long?,
+    ): MealEntryEntity {
         val p = (values ?: food.per100).portion(grams)
-        return diary.insertMeal(
-            MealEntryEntity(
-                epochDay = day,
-                mealType = meal.name,
-                foodId = food.id,
-                name = if (note != null) "${food.name}, $note" else food.name,
-                grams = grams,
-                kcal = p.kcal.round1(),
-                protein = p.protein.round1(),
-                fat = p.fat.round1(),
-                carbs = p.carbs.round1(),
-                fiber = p.fiber.round1(),
-                createdAt = at ?: System.currentTimeMillis(),
-                waterMl = (food.waterPer100 * grams / 100.0).round1(),
-                portion = portion,
-                supplement = if (meal == MealType.SUPPLEMENTS) supplementOf(food)?.name.orEmpty() else "",
-            ),
+        return MealEntryEntity(
+            epochDay = day,
+            mealType = meal.name,
+            foodId = food.id,
+            name = if (note != null) "${food.name}, $note" else food.name,
+            grams = grams,
+            kcal = p.kcal.round1(),
+            protein = p.protein.round1(),
+            fat = p.fat.round1(),
+            carbs = p.carbs.round1(),
+            fiber = p.fiber.round1(),
+            createdAt = at ?: System.currentTimeMillis(),
+            waterMl = (food.waterPer100 * grams / 100.0).round1(),
+            portion = portion,
+            supplement = if (meal == MealType.SUPPLEMENTS) supplementOf(food)?.name.orEmpty() else "",
         )
     }
 

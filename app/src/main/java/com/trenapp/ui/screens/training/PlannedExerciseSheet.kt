@@ -149,7 +149,8 @@ fun PlannedExerciseSheet(
             onConfirm = {
                 confirmRemove = false
                 onDismiss()
-                scope.launch { container.programs.removeExercise(item.id) }
+                // Не в области окна: оно уже закрывается.
+                container.appScope.launch { container.programs.removeExercise(item.id) }
             },
             onDismiss = { confirmRemove = false },
         )

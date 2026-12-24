@@ -7,10 +7,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -30,6 +35,7 @@ import com.trenapp.domain.BodyPainter
 import com.trenapp.domain.BodySide
 import com.trenapp.domain.MuscleWeek
 import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -100,19 +106,26 @@ private const val GAP = 0.12f
 
 /**
  * Карта мышц за неделю: вид спереди и сзади. Чем больше подходов получила мышца, тем она темнее и краснее.
+ * @param load null — ещё читается: фигуру пока не красим
  * @param onPick нажали на мышцу; null — мимо
  */
 @Composable
-fun BodyMap(load: Map<Muscle, Double>, selected: Muscle?, onPick: (Muscle?) -> Unit, modifier: Modifier = Modifier) {
+fun BodyMap(load: Map<Muscle, Double>?, selected: Muscle?, onPick: (Muscle?) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val body by produceState<BodyPictures?>(null) { value = BodyPictures.load(context) }
+    var failed by remember { mutableStateOf(false) }
+    val body by produceState<BodyPictures?>(null) { value = orNull { BodyPictures.load(context) }.also { failed = it == null } }
     val images by produceState<List<ImageBitmap>>(emptyList(), body, load, selected) {
         val b = body ?: return@produceState
-        val strength = load.filterValues { it > 0 }.mapValues { MuscleWeek.fill(it.value) }
-        value = withContext(Dispatchers.Default) { listOf(b.front, b.back).map { async { it.painted(strength, selected).asImageBitmap() } }.awaitAll() }
+        val strength = (load ?: return@produceState).filterValues { it > 0 }.mapValues { MuscleWeek.fill(it.value) }
+        val painted = orNull { withContext(Dispatchers.Default) { listOf(b.front, b.back).map { async { it.painted(strength, selected).asImageBitmap() } }.awaitAll() } }
+        if (painted == null) failed = true else value = painted
     }
     val pick by rememberUpdatedState(onPick)
-    val worked = load.count { it.value > 0 }
+    val worked = load.orEmpty().count { it.value > 0 }
+    if (failed && images.isEmpty()) {
+        Text("Фигуру не нарисовать: телефону не хватает памяти", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, modifier = modifier)
+        return
+    }
     val field = ASPECT * (2 + GAP)
     Canvas(
         modifier
@@ -135,6 +148,17 @@ fun BodyMap(load: Map<Muscle, Double>, selected: Muscle?, onPick: (Muscle?) -> U
         val one = size.width / (2 + GAP)
         images.forEachIndexed { i, image -> body(image, i * one * (1 + GAP), 0f, one) }
     }
+}
+
+/** Рисунку может не хватить памяти: тогда null, а не падение. */
+internal suspend fun <T : Any> orNull(make: suspend () -> T): T? = try {
+    make()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+} catch (_: OutOfMemoryError) {
+    null
 }
 
 /** Ширина кадра к высоте. */

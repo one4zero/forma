@@ -3,6 +3,7 @@ package com.trenapp.ui.badge
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -35,7 +36,10 @@ class BadgeLayer(
     val normal: Bitmap,
     /** Расстояния до краёв и гравировка. */
     val edge: Bitmap,
-)
+) {
+    /** Те же три карты для шейдера. Живут вместе со слоем: общий список держал бы в памяти всё, что показывали. */
+    internal val shaders = arrayOfNulls<BitmapShader>(3)
+}
 
 class BadgeArt(val id: String, val layers: List<BadgeLayer>, val size: Int) {
     val bytes: Int get() = layers.sumOf { it.enamel.byteCount + it.normal.byteCount + it.edge.byteCount }
@@ -46,11 +50,17 @@ object BadgeStore {
     private const val DIR = "badges"
     private const val FULL = 512
 
+    /** Вся витрина уменьшенных значков — около 38 МБ: при меньшем запасе они читались бы заново при каждой прокрутке. */
+    private const val CACHE = 44 * 1024 * 1024
+
     @Volatile private var index: JSONObject? = null
 
-    private val kept = object : LruCache<String, BadgeArt>(24 * 1024 * 1024) {
+    private val kept = object : LruCache<String, BadgeArt>(CACHE) {
         override fun sizeOf(key: String, value: BadgeArt) = value.bytes
     }
+
+    /** Приложение свёрнуто, и телефону нужна память: прочитать карты заново недолго. */
+    fun trim() = kept.evictAll()
 
     /** Готовая картинка: сразу, пока карты читаются, и насовсем — там, где живого металла не показать. */
     fun still(context: Context, id: String, locked: Boolean): Bitmap? =

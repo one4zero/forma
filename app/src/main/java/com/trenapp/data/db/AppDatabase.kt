@@ -187,8 +187,9 @@ abstract class AppDatabase : RoomDatabase() {
             "`appliedAt` INTEGER NOT NULL, `untilAt` INTEGER, `closedAt` INTEGER, `sessionId` INTEGER, " +
             "`programExerciseId` INTEGER, `fromValue` TEXT NOT NULL, `toValue` TEXT NOT NULL, `weight` REAL)"
 
-        fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, NAME)
+        /** @param name другое имя — для пробы: открывается ли файл резервной копии */
+        fun create(context: Context, name: String = NAME): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 // Без WAL вся база лежит в одном файле: так её целиком забирает резервная копия Android
                 // и ручная копия в файл. Данных мало, скорость не страдает.

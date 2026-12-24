@@ -43,7 +43,8 @@ class HealthRationaleActivity : ComponentActivity() {
                         color = Palette.TextSecondary,
                     )
                     Text(
-                        "Пульс хранится только на этом телефоне, никуда не отправляется и ничего не записывает в Health Connect. " +
+                        "Пульс хранится вместе с тренировками на этом телефоне, в интернет FORMA его не отправляет и в Health Connect ничего не пишет. " +
+                            "Если в телефоне включено резервное копирование, он попадёт и в копию вашего аккаунта Google. " +
                             "Доступ можно отозвать в любой момент в настройках Health Connect.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Palette.TextSecondary,

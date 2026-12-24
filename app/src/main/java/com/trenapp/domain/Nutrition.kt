@@ -59,7 +59,7 @@ object NutritionCalculator {
             protein = protein.roundToInt(),
             fat = fat.roundToInt(),
             carbs = carbs.roundToInt(),
-            waterMl = ((p.weightKg * 33) / 50).roundToInt() * 50,
+            waterMl = (((p.weightKg * 33) / 50).roundToInt() * 50).coerceAtMost(MAX_WATER),
             fiber = fiberFor(kcal),
         )
     }
@@ -95,6 +95,9 @@ object NutritionCalculator {
     fun fiberFor(kcal: Double): Int = (kcal / 1000 * 14).roundToInt().coerceIn(25, 38)
 
     private const val MIN_CARBS = 50.0
+
+    /** Воду считаем по весу, но при большом весе столько пить уже не нужно, мл. */
+    private const val MAX_WATER = 4000
 
     private fun round10(v: Double): Int = (v / 10).roundToInt() * 10
 }

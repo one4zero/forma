@@ -4,6 +4,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -78,6 +81,7 @@ internal fun moreSteps(remaining: Int): List<Int> {
     return below + remaining.coerceAtMost(STEPS.last()).takeIf { it !in below }.let { listOfNotNull(it) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(
     onOpenSession: (Long) -> Unit,
@@ -86,16 +90,25 @@ fun ProgressScreen(
     onOpenReport: () -> Unit = {},
 ) {
     val container = appContainer()
-    val insights by container.plateau.insights.collectAsStateWithLifecycle(initialValue = emptyList())
+    val insights by container.plateau.insights.collectAsStateWithLifecycle(initialValue = null)
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = emptyList())
     var limit by rememberSaveable { mutableIntStateOf(FIRST_PAGE) }
     val history by remember(limit) { container.workouts.historyPage(limit) }.collectAsStateWithLifecycle(initialValue = null)
-    val total by container.workouts.finishedCount.collectAsStateWithLifecycle(initialValue = 0)
+    val count by container.workouts.finishedCount.collectAsStateWithLifecycle(initialValue = null)
+    val listState = rememberLazyListState()
+    val lifts = insights
+    val total = count
+    // Список сразу целиком: иначе, вернувшись из тренировки, он не нашёл бы прежнее место и встал бы выше.
+    if (lifts == null || total == null || history == null) {
+        ScreenHeader("Прогресс", Modifier.padding(start = 20.dp, end = 16.dp))
+        return
+    }
     val shown = history.orEmpty()
 
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -103,7 +116,7 @@ fun ProgressScreen(
         item { WeightCard(profile, weights) }
         item(key = "motivation") { com.trenapp.ui.screens.motivation.MotivationCard(onOpenAchievements, onOpenReport) }
         item(key = "muscles") { com.trenapp.ui.screens.motivation.MuscleCard() }
-        val strength = insights.filter { it.status.trend != com.trenapp.domain.Trend.NEW }
+        val strength = lifts.filter { it.status.trend != com.trenapp.domain.Trend.NEW }
         if (strength.isNotEmpty()) {
             item(key = "strength") { StrengthCard(strength, profile, onOpenExercise) }
         }
@@ -143,12 +156,11 @@ fun ProgressScreen(
                     )
                     if (remaining > 0 || shown.size > FIRST_PAGE) {
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                             moreSteps(remaining).forEach { step ->
                                 TonalButton("Ещё $step", { limit = shown.size + step }, compact = true)
                             }
                             if (shown.size > FIRST_PAGE) {
-                                Spacer(Modifier.weight(1f))
                                 QuietLink("Свернуть", { limit = FIRST_PAGE })
                             }
                         }

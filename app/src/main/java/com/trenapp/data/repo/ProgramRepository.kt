@@ -182,7 +182,7 @@ class ProgramRepository(
     }
 
     suspend fun removeExercise(programExerciseId: Long) {
-        dao.getProgramExercise(programExerciseId)?.let { dao.deleteProgramExercise(it) }
+        dao.deleteProgramExerciseById(programExerciseId)
     }
 
     suspend fun setSets(programExerciseId: Long, sets: Int) {

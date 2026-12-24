@@ -21,13 +21,24 @@ class BodyRepository(
      */
     suspend fun logWeight(kg: Double, day: LocalDate = LocalDate.now()) {
         val epochDay = day.toEpochDay()
+        val first = dao.latestWeight() == null
         val existing = dao.get(epochDay)
         if (existing == null) {
             dao.insert(BodyMetricEntity(epochDay = epochDay, weight = kg))
         } else {
             dao.update(existing.copy(weight = kg))
         }
+        // Первая запись, да ещё старая: в анкете вес свежее, норму по ней не меняем.
+        if (first && LocalDate.now().toEpochDay() - epochDay > FRESH_DAYS) return
         syncProfileWeight()
+    }
+
+    /**
+     * Анкету сохранили. Вес из неё — тоже взвешивание сегодняшнего дня, иначе старая запись или удаление
+     * ошибочной подставили бы в норму не тот вес.
+     */
+    suspend fun onProfileSaved(before: com.trenapp.data.prefs.UserProfile, after: com.trenapp.data.prefs.UserProfile) {
+        if (before.weightKg != after.weightKg || dao.latestWeight() == null) logWeight(after.weightKg)
     }
 
     /** Удаляет вес за день. Если в этот день записаны и обхваты, они остаются. */
@@ -42,5 +53,9 @@ class BodyRepository(
         val latest = dao.latestWeight()?.weight ?: return
         val profile = profileStore.profile.first()
         if (profile.weightKg != latest) profileStore.save(profile.copy(weightKg = latest))
+    }
+
+    private companion object {
+        const val FRESH_DAYS = 7
     }
 }

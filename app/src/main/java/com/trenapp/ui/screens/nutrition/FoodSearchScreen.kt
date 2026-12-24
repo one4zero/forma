@@ -282,6 +282,9 @@ private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, onClick: () -> Unit) {
     }
 }
 
+/** 50 продуктам (больше за раз не берём) хватает с запасом. */
+private const val MAX_JSON = 50_000
+
 /**
  * Свой продукт или правка продукта. При создании есть переключатель «Вручную / JSON»:
  * JSON можно заполнить шаблоном, скопировать вместе с просьбой для ИИ и вставить ответ.
@@ -309,12 +312,20 @@ private fun FoodFormDialog(
     var fiber by remember { mutableStateOf(initial?.let { show(it.fiber) } ?: "") }
     var piece by remember { mutableStateOf(initial?.let { show(it.servingGrams) } ?: "") }
     var drink by remember { mutableStateOf((initial?.waterPer100 ?: 0.0) > 0) }
-    var json by rememberSaveable { mutableStateOf("") }
+    // Не сохраняется при сворачивании: длинная вставка не помещается в состояние экрана и роняла бы приложение.
+    var json by remember { mutableStateOf("") }
+    var tooLong by remember { mutableStateOf(false) }
+    fun putJson(text: String) {
+        tooLong = text.length > MAX_JSON
+        if (!tooLong) json = text
+    }
     var removing by remember { mutableStateOf(false) }
-    fun num(s: String) = s.replace(',', '.').toDoubleOrNull()
-    val pieceGrams = num(piece)?.takeIf { it > 0 && it <= 2000 }
-    val fiberValue = if (fiber.isBlank()) 0.0 else num(fiber)?.takeIf { it in 0.0..100.0 }
-    val valid = name.isNotBlank() && num(kcal) != null && num(protein) != null && num(fat) != null && num(carbs) != null &&
+    var tried by remember { mutableStateOf(false) }
+    fun num(s: String, max: Double = 100.0) = s.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..max }
+    val pieceGrams = num(piece, 2000.0)?.takeIf { it > 0 }
+    val fiberValue = if (fiber.isBlank()) 0.0 else num(fiber)
+    val energy = num(kcal, 1000.0)
+    val valid = name.isNotBlank() && energy != null && num(protein) != null && num(fat) != null && num(carbs) != null &&
         fiberValue != null && (piece.isBlank() || pieceGrams != null)
     val parsed = remember(json) { if (json.isBlank()) null else FoodJson.parse(json) }
     val isJson = mode == 1 && onImport != null
@@ -335,19 +346,34 @@ private fun FoodFormDialog(
             if (isJson) {
                 (parsed as? FoodJsonResult.Ok)?.let { onImport?.invoke(it.foods) }
             } else if (valid) {
-                onSave(FoodDraft(name.trim(), num(kcal)!!, num(protein)!!, num(fat)!!, num(carbs)!!, fiberValue!!, pieceGrams, drink))
+                onSave(FoodDraft(name.trim(), energy!!, num(protein)!!, num(fat)!!, num(carbs)!!, fiberValue!!, pieceGrams, drink))
+            } else {
+                tried = true
             }
         },
         onDismiss = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tried && !valid && !isJson) {
+                Text(
+                    when {
+                        name.isBlank() -> "Напишите название."
+                        energy == null -> "Калории: число от 0 до 1000."
+                        num(protein) == null || num(fat) == null || num(carbs) == null -> "Белки, жиры и углеводы: от 0 до 100 г. Если чего-то нет, поставьте 0."
+                        fiberValue == null -> "Клетчатка: от 0 до 100 г или пусто."
+                        else -> "Вес штуки: до 2000 г или пусто."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.Danger,
+                )
+            }
             if (onImport != null) {
                 SegmentedPills(listOf("Вручную", "JSON"), mode, { mode = it }, Modifier.padding(bottom = 4.dp))
             }
             if (isJson) {
                 TextField(
                     value = json,
-                    onValueChange = { json = it },
+                    onValueChange = ::putJson,
                     placeholder = {
                         Text(FoodJson.TEMPLATE, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = Palette.TextHint)
                     },
@@ -365,7 +391,7 @@ private fun FoodFormDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 FlowRow(Modifier.offset(x = (-6).dp)) {
-                    QuietLink("Шаблон", { json = FoodJson.TEMPLATE })
+                    QuietLink("Шаблон", { putJson(FoodJson.TEMPLATE) })
                     QuietLink("Копировать", {
                         context.getSystemService(ClipboardManager::class.java)
                             ?.setPrimaryClip(ClipData.newPlainText("FORMA", FoodJson.PROMPT))
@@ -374,10 +400,12 @@ private fun FoodFormDialog(
                         context.getSystemService(ClipboardManager::class.java)?.primaryClip
                             ?.takeIf { it.itemCount > 0 }
                             ?.getItemAt(0)?.coerceToText(context)?.toString()
-                            ?.let { json = it }
+                            ?.let(::putJson)
                     })
                 }
-                when (val r = parsed) {
+                if (tooLong) {
+                    Text("Слишком длинный текст. Скопируйте только ответ ИИ.", style = MaterialTheme.typography.bodySmall, color = Palette.Fat)
+                } else when (val r = parsed) {
                     is FoodJsonResult.Error -> Text(r.message, style = MaterialTheme.typography.bodySmall, color = Palette.Fat)
                     is FoodJsonResult.Ok -> {
                         val logged = r.foods.count { it.grams != null }

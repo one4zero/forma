@@ -59,6 +59,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.time.LocalDate
@@ -81,7 +82,9 @@ fun HomeScreen(
 ) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
-    val program by container.programs.active.collectAsStateWithLifecycle(initialValue = null)
+    // null — ещё читается; пустой список — программы нет.
+    val loaded by remember { container.programs.active.map { listOfNotNull(it) } }.collectAsStateWithLifecycle(initialValue = null)
+    val program = loaded?.firstOrNull()
     val unfinished by container.workouts.unfinished.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     val targets = NutritionCalculator.targets(profile)
@@ -219,6 +222,7 @@ fun HomeScreen(
                         }
                     }
                 }
+                loaded == null -> Unit
                 else -> SoftCard {
                     Text("Программа ещё не собрана", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                     Spacer(Modifier.height(4.dp))

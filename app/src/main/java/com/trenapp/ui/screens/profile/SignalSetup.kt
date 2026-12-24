@@ -105,11 +105,7 @@ fun readSignalStatus(
     val nm = context.getSystemService(NotificationManager::class.java)
     val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
     fun channelOn(id: String) = nm?.getNotificationChannel(id)?.importance != NotificationManager.IMPORTANCE_NONE
-    val restId = when {
-        sound -> Signals.CHANNEL_LOUD
-        vibration -> Signals.CHANNEL_VIBRATE
-        else -> Signals.CHANNEL_SILENT
-    }
+    val restId = Signals.channelFor(sound, vibration)
     val power = context.getSystemService(PowerManager::class.java)
     return SignalStatus(
         notifications = enabled,
@@ -271,13 +267,7 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
                 title = "Сигнал конца отдыха",
                 text = "Выключен в настройках уведомлений FORMA",
                 action = "Включить" to {
-                    context.openNotificationSettings(
-                        when {
-                            prefs.first -> Signals.CHANNEL_LOUD
-                            prefs.second -> Signals.CHANNEL_VIBRATE
-                            else -> Signals.CHANNEL_SILENT
-                        },
-                    )
+                    context.openNotificationSettings(Signals.channelFor(prefs.first, prefs.second))
                 },
             )
         }

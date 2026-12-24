@@ -126,7 +126,7 @@ fun MotivationCard(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
     val goal by remember(today) { container.motivation.goal(today) }.collectAsStateWithLifecycle(initialValue = null)
     val streak by container.motivation.streak.collectAsStateWithLifecycle(initialValue = null)
     var achievements by remember { mutableStateOf<List<Achievement>?>(null) }
-    LaunchedEffect(streak) { achievements = container.motivation.achievements() }
+    LaunchedEffect(streak) { if (streak != null) achievements = container.motivation.achievements() }
     var sheet by remember { mutableStateOf(false) }
 
     SoftCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 2.dp)) {
@@ -233,7 +233,8 @@ fun MuscleCard() {
     val container = appContainer()
     var week by rememberSaveable { mutableIntStateOf(0) }
     val monday = mondayOf(LocalDate.now().toEpochDay()) - 7L * week
-    val load by remember(monday) { container.motivation.muscles(monday) }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val loaded by remember(monday) { container.motivation.muscles(monday) }.collectAsStateWithLifecycle(initialValue = null)
+    val load = loaded.orEmpty()
     var picked by rememberSaveable { mutableStateOf<Muscle?>(null) }
     SoftCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,7 +248,7 @@ fun MuscleCard() {
         Spacer(Modifier.height(10.dp))
         SegmentedPills(listOf("Эта неделя", "Прошлая"), week, { week = it }, container = Palette.CardHigh)
         Spacer(Modifier.height(14.dp))
-        BodyMap(load, picked, { picked = if (it == picked) null else it }, Modifier.padding(horizontal = 12.dp))
+        BodyMap(loaded, picked, { picked = if (it == picked) null else it }, Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(10.dp))
         val m = picked
         val rest = MuscleWeek.shown.filter { (load[it] ?: 0.0) <= 0 }

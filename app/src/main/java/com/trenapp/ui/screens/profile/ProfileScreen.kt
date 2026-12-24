@@ -157,16 +157,15 @@ internal fun AiExportCard() {
     var period by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
-    var pendingText by remember { mutableStateOf<String?>(null) }
 
     val save = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain"),
     ) { uri ->
-        val text = pendingText
-        pendingText = null
-        if (uri != null && text != null) {
+        // Собираем текст здесь, а не до выбора файла: пока он открыт, система могла выгрузить приложение.
+        if (uri != null) {
             scope.launch {
                 status = runCatching {
+                    val text = container.aiExport.build(exportPeriods[period].first)
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
                             ?: error("нет доступа к файлу")
@@ -195,7 +194,7 @@ internal fun AiExportCard() {
     SoftCard {
         Text("Данные для анализа в ИИ", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Text(
-            "Тренировки, питание, вес и программа одним файлом для ChatGPT или Claude. Что проанализировать, уже написано в начале файла.",
+            "Профиль, тренировки с пульсом, питание, вес, дни поста и программа одним файлом для ChatGPT или Claude. Что проанализировать, уже написано в начале файла.",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
@@ -237,12 +236,7 @@ internal fun AiExportCard() {
             Row {
             QuietLink(
                 "Сохранить",
-                {
-                    withText { text ->
-                        pendingText = text
-                        save.launch(container.aiExport.fileName())
-                    }
-                },
+                { runCatching { save.launch(container.aiExport.fileName()) }.onFailure { status = NO_FILES } },
             )
             QuietLink(
                 "Копировать",
@@ -267,6 +261,8 @@ internal fun AiExportCard() {
     }
 }
 
+private const val NO_FILES = "На телефоне нет приложения для выбора файлов"
+
 private fun kb(text: String): String {
     val bytes = text.toByteArray().size
     return if (bytes < 1024) "$bytes Б" else "${(bytes + 512) / 1024} КБ"
@@ -290,6 +286,7 @@ internal fun BackupCard() {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restore by container.backup.restore.collectAsStateWithLifecycle()
 
     val save = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
@@ -333,12 +330,12 @@ internal fun BackupCard() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TonalButton(
                 "Сохранить копию",
-                { save.launch("FORMA-копия-${java.time.LocalDate.now()}.zip") },
+                { runCatching { save.launch("FORMA-копия-${java.time.LocalDate.now()}.zip") }.onFailure { status = NO_FILES } },
                 enabled = !busy,
                 compact = true,
             )
             Spacer(Modifier.weight(1f))
-            QuietLink("Восстановить", { if (!busy) open.launch(arrayOf("application/zip", "application/octet-stream")) })
+            QuietLink("Восстановить", { if (!busy) runCatching { open.launch(arrayOf("application/zip", "application/octet-stream")) }.onFailure { status = NO_FILES } })
         }
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = Palette.Divider)
@@ -352,12 +349,12 @@ internal fun BackupCard() {
         Spacer(Modifier.height(10.dp))
         TonalButton(
             "Выгрузить тренировки",
-            { exportCsv.launch("FORMA-тренировки-${java.time.LocalDate.now()}.csv") },
+            { runCatching { exportCsv.launch("FORMA-тренировки-${java.time.LocalDate.now()}.csv") }.onFailure { status = NO_FILES } },
             enabled = !busy,
             icon = Icons.Rounded.TableChart,
             compact = true,
         )
-        status?.let {
+        (status ?: (restore as? com.trenapp.data.backup.BackupManager.Restore.Failed)?.message)?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
         }
@@ -371,18 +368,26 @@ internal fun BackupCard() {
             destructive = true,
             onConfirm = {
                 pending = null
-                busy = true
-                scope.launch {
-                    val error = container.backup.import(uri)
-                    if (error == null) {
-                        (context as? android.app.Activity)?.let { container.backup.restart(it) }
-                    } else {
-                        status = error
-                        busy = false
-                    }
-                }
+                status = null
+                container.backup.startRestore(uri)
             },
             onDismiss = { pending = null },
+        )
+    }
+    if (restore == com.trenapp.data.backup.BackupManager.Restore.Running) {
+        // Закрыть нельзя: пока данные заменяются, записывать в приложение нечего.
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            containerColor = Palette.CardHigh,
+            title = { Text("Восстанавливаю…", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            text = {
+                Text(
+                    "Приложение само перезапустится, когда закончит.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.TextSecondary,
+                )
+            },
         )
     }
 }

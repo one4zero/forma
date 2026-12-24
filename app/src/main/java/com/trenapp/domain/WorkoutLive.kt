@@ -256,6 +256,8 @@ internal suspend fun followWorkout(context: Context, capsule: WorkoutCapsule, qu
         .flatMapLatest { s -> if (s == null) flowOf(null) else c.workouts.observe(s.id) }
         .combine(c.restTimer.state) { w, r -> w to r }
         .combine(c.restTimer.stopwatch) { (w, r), sw -> Triple(w, r, sw) }
+        // Конец отдыха после сна телефона первым замечает будильник: по нему уведомление и перерисовываем.
+        .combine(c.restTimer.alerted) { all, _ -> all }
     // Капсула у камеры: только пока приложение свёрнуто и капсула включена.
     val capsuleJob = launch {
         combine(workout, AppVisibility.foreground, c.profileStore.capsuleOn, c.heartRate.bpm) { (w, r, sw), fg, on, bpm ->
@@ -372,9 +374,19 @@ object QuietLive {
 class WorkoutActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? TrenApp ?: return
-        when (intent.action) {
-            WorkoutLive.ACTION_ADD -> app.container.restTimer.add(15)
-            WorkoutLive.ACTION_SKIP -> app.container.restTimer.skip()
+        val pending = goAsync()
+        app.appScope.launch {
+            try {
+                // Нажатие могло само запустить приложение: сначала вспоминаем, что шло.
+                app.container.timersReady.join()
+                when (intent.action) {
+                    WorkoutLive.ACTION_ADD -> app.container.restTimer.add(15)
+                    WorkoutLive.ACTION_SKIP -> app.container.restTimer.skip()
+                }
+                WorkoutLive.refresh(app)
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

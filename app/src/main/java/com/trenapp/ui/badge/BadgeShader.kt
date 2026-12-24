@@ -28,14 +28,13 @@ import kotlin.math.sin
 class BadgeShader private constructor(text: String) {
     private val shader = RuntimeShader(text)
     private val paint = Paint()
-    private val ready = HashMap<Bitmap, BitmapShader>()
 
     /**
      * @param side сторона квадрата на холсте, в точках
      * @param lock 1 — ещё не получен: эмаль не залита, металл сырой
      * @param engraving гравировка на обороте по имени слоя; у остальных слоёв оборот гладкий
      */
-    fun draw(c: Canvas, art: BadgeArt, pose: BadgePose, side: Float, lock: Float, engraving: Map<String, Bitmap> = emptyMap()) {
+    fun draw(c: Canvas, art: BadgeArt, pose: BadgePose, side: Float, lock: Float, engraving: Map<String, BitmapShader> = emptyMap()) {
         val back = pose.back
         shader.setFloatUniform("uRes", side, side)
         shader.setFloatUniform("uMap", art.size.toFloat())
@@ -52,26 +51,23 @@ class BadgeShader private constructor(text: String) {
             shader.setFloatUniform("uFx", lock, (m.glow ?: l.glow) * (1 - lock), m.fill, m.wave)
             shader.setFloatUniform("uShade", if (back) -l.shade[0] else l.shade[0], l.shade[1], l.shade[2], l.shade[3])
             // На обороте вместо цвета эмали — гравировка.
-            shader.setInputBuffer("uA", linear(if (back) engraving[l.name] ?: blank else l.enamel))
-            shader.setInputBuffer("uB", linear(l.normal))
-            shader.setInputBuffer("uC", linear(l.edge))
+            shader.setInputBuffer("uA", if (back) engraving[l.name] ?: blank else l.map(0, l.enamel))
+            shader.setInputBuffer("uB", l.map(1, l.normal))
+            shader.setInputBuffer("uC", l.map(2, l.edge))
             paint.shader = shader
             paint.alpha = (255 * pose.alpha).toInt()
             c.drawRect(0f, 0f, side, side, paint)
         }
     }
 
-    private fun linear(b: Bitmap): BitmapShader {
-        if (ready.size > 160) ready.clear()
-        return ready.getOrPut(b) { BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR } }
-    }
+    private fun BadgeLayer.map(i: Int, b: Bitmap): BitmapShader = shaders[i] ?: linear(b).also { shaders[i] = it }
 
     companion object {
         private const val CAMERA = 5.2f
         /** Высота бегущего блика над плоскостью значка. */
         private const val HIGH = 34 * PI / 180
         private val still = BadgeLayerPose()
-        private val blank: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+        private val blank: BitmapShader = linear(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) })
 
         @Volatile private var made: BadgeShader? = null
         private var failed = false
@@ -88,8 +84,13 @@ class BadgeShader private constructor(text: String) {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun linear(b: Bitmap): BitmapShader =
+    BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
+
 /** Гравировка на обороте: дата получения там, где её задумал рисунок. С изнанки лево и право меняются местами. */
-fun engraving(context: Context, art: BadgeArt, text: String): Map<String, Bitmap> = art.layers.mapNotNull { l ->
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+fun engraving(context: Context, art: BadgeArt, text: String): Map<String, BitmapShader> = art.layers.mapNotNull { l ->
     val at = l.back ?: return@mapNotNull null
     val n = art.size
     val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
@@ -100,5 +101,5 @@ fun engraving(context: Context, art: BadgeArt, text: String): Map<String, Bitmap
     c.translate(n / 2f - at[0] * n / 2, n / 2f - at[1] * n / 2)
     c.rotate(at[3])
     c.drawText(text, 0f, -(m.ascent + m.descent) / 2, p)
-    l.name to bmp
+    l.name to linear(bmp)
 }.toMap()

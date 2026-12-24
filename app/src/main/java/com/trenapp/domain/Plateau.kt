@@ -91,6 +91,9 @@ object Plateau {
     /** Сравниваем с тренировками за последние 16 недель: давний рекорд до перерыва не делает застой вечным. */
     private const val WINDOW = 16 * WEEK
 
+    /** Перерыв, после которого сравнение начинается заново. */
+    private const val BREAK = 4 * WEEK
+
     /** Расчётный максимум на один повтор по формуле Эпли. */
     fun e1rm(weight: Double, reps: Int): Double = when {
         reps <= 0 || weight <= 0 -> 0.0
@@ -137,6 +140,7 @@ object Plateau {
      * @param sessions тренировки от старых к новым; разгрузки и тренировки в пост не учитываются
      * @param since застой считается только по тренировкам после этого момента (последний шаг)
      * @param threshold сколько тренировок без роста считать застоем (в дефиците — больше)
+     * @param ceiling верх плана в секундах для упражнений на время: кто его держит, тот не застрял
      */
     fun status(
         track: TrackType,
@@ -144,8 +148,12 @@ object Plateau {
         since: Long = 0,
         threshold: Int = 3,
         now: Long = System.currentTimeMillis(),
+        ceiling: Int? = null,
     ): ExerciseStatus {
-        val regular = sessions.filter { it.regular && it.startedAt >= now - WINDOW }
+        val usual = sessions.filter { it.regular && it.startedAt >= now - WINDOW }
+        // После перерыва силу сравниваем с тем, что было сразу после него, а не до.
+        val restart = usual.indices.lastOrNull { it > 0 && usual[it].startedAt - usual[it - 1].startedAt > BREAK } ?: 0
+        val regular = usual.drop(restart)
             .mapNotNull { s -> performance(track, s.sets)?.let { s to it } }
         if (regular.size < 2) {
             return ExerciseStatus(Trend.NEW, 0, regular.size, regular.firstOrNull()?.second, regular.lastOrNull()?.second, regular.maxByOrNull { it.second.e1rm }?.second)
@@ -159,10 +167,14 @@ object Plateau {
         }
         // Застой считается только по тренировкам после последнего шага: после разгрузки — заново.
         val counted = regular.takeLast(without).count { it.first.startedAt >= since }
-        val best = perf.maxBy { it.e1rm }
+        // Подтягивания с весом и без него: килограммы с повторами не сравнить.
+        val same = perf.filter { (it.top > 0) == (perf.last().top > 0) }
+        val best = same.maxBy { it.e1rm }
         // Падение: две последние тренировки заметно ниже лучшей.
-        val declining = without >= 2 && perf.takeLast(2).all { it.e1rm < best.e1rm * 0.95 }
+        val declining = without >= 2 && same.takeLast(2).all { it.e1rm < best.e1rm * 0.95 }
+        val full = track == TrackType.TIME && ceiling != null && perf.last().e1rm >= ceiling
         val trend = when {
+            full && without > 0 -> Trend.HOLDING
             counted >= threshold && declining -> Trend.DECLINING
             counted >= threshold -> Trend.STALLED
             without == 0 -> Trend.RISING

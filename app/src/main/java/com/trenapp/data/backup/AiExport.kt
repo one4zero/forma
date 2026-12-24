@@ -34,7 +34,8 @@ import kotlin.math.roundToInt
  * и модели. В начале — готовый запрос, чтобы ИИ сразу понял, что делать.
  */
 class AiExport(private val app: Application, private val db: AppDatabase, private val store: ProfileStore) {
-    private val zone = ZoneId.systemDefault()
+    // Каждый раз заново: приложение могло пережить перелёт в другой часовой пояс.
+    private val zone: ZoneId get() = ZoneId.systemDefault()
     private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val time = DateTimeFormatter.ofPattern("HH:mm")
     private val weekday = DateTimeFormatter.ofPattern("EE", Locale.forLanguageTag("ru"))
@@ -308,7 +309,10 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             out.appendLine(
                 "Дни поста (без еды и воды от рассвета до заката): " +
                     fastDays.joinToString(", ") { LocalDate.ofEpochDay(it).format(date) } +
-                    (fast.city?.let { " Время считается для города ${it.name}." } ?: "") +
+                    (fast.city?.let { c ->
+                        // Свою точку не называем: файл уходит в чужой сервис, а она может стоять у дома.
+                        if (com.trenapp.domain.Cities.all.any { it.name == c.name }) " Время считается для города ${c.name}." else " Время считается по своим координатам."
+                    } ?: "") +
                     " В эти дни «Завтрак» в дневнике — сухур, «Ужин» — ифтар, «Перекус» — поздний ужин.",
             )
             out.appendLine()

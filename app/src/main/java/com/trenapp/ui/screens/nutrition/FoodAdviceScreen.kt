@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -177,6 +178,14 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<FoodPick?>(null) }
     var added by remember { mutableStateOf<String?>(null) }
+    // Какую тарелку только что записали. Пока кнопка говорит «Добавлено», второе нажатие не запишет ещё одну.
+    var plate by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(plate) {
+        if (plate != null) {
+            delay(2_500)
+            plate = null
+        }
+    }
     LaunchedEffect(added) {
         if (added != null) {
             delay(5_000)
@@ -232,12 +241,13 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
                         idea = advice.ideas[i],
                         title = "Вариант ${i + 1}",
                         onPick = { picked = it },
+                        added = plate == i,
+                        enabled = plate == null,
                         onAddAll = {
                             val idea = advice.ideas[i]
+                            plate = i
                             scope.launch {
-                                idea.items.forEach {
-                                    repo.addEntry(LocalDate.now().toEpochDay(), idea.meal, it.food, it.grams, portion = it.pieces)
-                                }
+                                repo.addPlate(LocalDate.now().toEpochDay(), idea)
                                 added = "Добавлено ${idea.meal.into(todayPlan)}: ${idea.items.size} ${productsWord(idea.items.size)}. Советы пересчитаны."
                             }
                         },
@@ -339,7 +349,7 @@ private fun LeftValue(v: Double, label: String, color: Color, modifier: Modifier
 }
 
 @Composable
-private fun IdeaCard(idea: MealIdea, title: String, onPick: (FoodPick) -> Unit, onAddAll: () -> Unit) {
+private fun IdeaCard(idea: MealIdea, title: String, added: Boolean, enabled: Boolean, onPick: (FoodPick) -> Unit, onAddAll: () -> Unit) {
     SoftCard(padding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
@@ -352,7 +362,13 @@ private fun IdeaCard(idea: MealIdea, title: String, onPick: (FoodPick) -> Unit, 
         Spacer(Modifier.height(6.dp))
         idea.items.forEach { PickRow(it, onClick = { onPick(it) }) }
         Spacer(Modifier.height(10.dp))
-        TonalButton("Добавить ${idea.meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))}", onAddAll, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+        val into = idea.meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))
+        TonalButton(
+            if (added) "Добавлено $into" else "Добавить $into",
+            { if (enabled) onAddAll() },
+            Modifier.fillMaxWidth(),
+            icon = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
+        )
     }
 }
 

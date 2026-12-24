@@ -236,8 +236,10 @@ fun SupplementEntryEditor(
     onEditPortion: (MealEntryEntity) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val repo = appContainer().nutrition
-    val scope = rememberCoroutineScope()
+    val container = appContainer()
+    val repo = container.nutrition
+    // Окно закрывается сразу после нажатия: запись не должна оборваться вместе с ним.
+    val scope = container.appScope
     val zone = ZoneId.systemDefault()
     val spans = rememberSessionSpans(e.epochDay)
     EntryDialog(

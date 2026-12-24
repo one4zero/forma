@@ -86,8 +86,8 @@ fun WorkoutResultScreen(
     LaunchedEffect(sessionId) {
         if (!justFinished) return@LaunchedEffect
         // Новые запоминаем: после поворота или возврата на экран карточка должна остаться.
-        fresh = fresh + container.motivation.freshAchievements().map { it.id }
-        achievements = container.motivation.achievements().filter { it.id in fresh }
+        achievements = container.motivation.freshAchievements(known = fresh)
+        fresh = achievements.map { it.id }
     }
 
     var sharing by rememberSaveable { mutableStateOf(false) }

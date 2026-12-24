@@ -115,8 +115,12 @@ import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.plural
 import com.trenapp.ui.screens.training.restLabel
 import com.trenapp.ui.theme.Palette
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Правка подхода: что поменять в той строке, которая сейчас в базе. */
+private typealias SetEdit = (set: WorkoutSetEntity, change: (WorkoutSetEntity) -> WorkoutSetEntity) -> Unit
 
 private enum class FinishDialog { NONE, UNDONE, EMPTY, CANCEL }
 
@@ -146,6 +150,8 @@ fun WorkoutScreen(
     var wall by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var opened by rememberSaveable { mutableStateOf(listOf<Int>()) }
 
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+
     KeepScreenOn()
     val context = LocalContext.current
     // Живое уведомление тренировки: таймер отдыха на экране блокировки и в строке состояния.
@@ -165,10 +171,13 @@ fun WorkoutScreen(
     }
     if (signalSetup) com.trenapp.ui.screens.profile.SignalSetupDialog { signalSetup = false }
     LaunchedEffect(Unit) {
-        while (true) {
-            tick = timer.now()
-            wall = System.currentTimeMillis()
-            delay(250)
+        // Свёрнутому приложению перерисовывать нечего.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                tick = timer.now()
+                wall = System.currentTimeMillis()
+                delay(250)
+            }
         }
     }
     val exerciseKey = workout?.exercises?.map { it.order to it.exercise.id }
@@ -185,7 +194,10 @@ fun WorkoutScreen(
         val current = w ?: return
         // Вес и повторы уже введены: клавиатура закрывала бы следующий подход и таймер.
         focus.clearFocus()
+        // Отметили подход, не нажав «Стоп»: записываем, сколько прошло, и освобождаем секундомер.
+        val sec = if (!set.isDone && timer.stopwatch.value?.setId == set.id) timer.stopStopwatch() else null
         scope.launch {
+            if (sec != null) repo.editSet(set.id) { it.copy(durationSec = sec) }
             if (current.isPaused) {
                 repo.resume(sessionId)
                 timer.resume()
@@ -195,29 +207,52 @@ fun WorkoutScreen(
                 if (timer.state.value?.setId == set.id) timer.cancelRest()
                 return@launch
             }
-            timer.onNextSetDone(WorkoutEstimate.setMs(we.exercise.trackType, set, we.repsMin))
+            timer.onNextSetDone(WorkoutEstimate.setMs(we.exercise.trackType, if (sec != null) set.copy(durationSec = sec) else set, we.repsMin))
             if (we.exercise.trackType == TrackType.CARDIO) {
                 // Пульс за это кардио: по датчику сразу, из Health Connect — если часы уже выгрузили.
                 val pulse = container.pulse
-                container.appScope.launch { pulse.record(set.copy(isDone = true, completedAt = System.currentTimeMillis())) }
+                container.appScope.launch { pulse.record(set.copy(isDone = true, completedAt = System.currentTimeMillis(), durationSec = sec ?: set.durationSec)) }
             }
             val left = current.exercises.flatMap { e -> e.sets.filter { !it.isDone && it.id != set.id }.map { e to it } }
             if (left.isEmpty() || we.exercise.trackType == TrackType.CARDIO) return@launch
             val next = left.firstOrNull { it.first.order == we.order } ?: left.first()
-            val sec = if (current.session.programDayId != null && we.restSec > 0) we.restSec else profile.restTimerSec
-            timer.start(sec, set.id, we.order, next.first.exercise.name)
+            // В программе ноль — это «без отдыха», а не «не задано».
+            val pause = if (current.session.programDayId != null) we.restSec else profile.restTimerSec
+            timer.start(pause, set.id, we.order, next.first.exercise.name)
         }
     }
 
-    /** Поменяли вес в подходе: следующие неотмеченные подходы с тем же весом меняются вместе с ним. */
-    fun changeSet(we: WorkoutExercise, old: WorkoutSetEntity, new: WorkoutSetEntity) {
+    fun changeSet(set: WorkoutSetEntity, change: (WorkoutSetEntity) -> WorkoutSetEntity) {
+        // Не в области экрана: последняя набранная цифра не пропадёт, если сразу выйти.
+        container.appScope.launch { repo.editSet(set.id, change) }
+    }
+
+    fun startWatch(we: WorkoutExercise, set: WorkoutSetEntity) {
+        val target = if (we.exercise.trackType == TrackType.CARDIO) set.durationSec else set.durationSec.takeIf { it > 0 } ?: we.repsMin
+        timer.startStopwatch(set.id, target)
+    }
+
+    fun stopWatch(we: WorkoutExercise, set: WorkoutSetEntity) {
+        val sec = timer.stopStopwatch() ?: return
         scope.launch {
-            repo.updateSet(new)
-            if (new.weight != old.weight && !old.isDone) {
-                we.sets
-                    .filter { it.setIndex > old.setIndex && !it.isDone && it.weight == old.weight }
-                    .forEach { repo.updateSet(it.copy(weight = new.weight)) }
+            repo.editSet(set.id) { it.copy(durationSec = sec) }
+            if (!set.isDone) markDone(we, set.copy(durationSec = sec))
+        }
+    }
+
+    /** «Завершить упражнение», пока идёт секундомер: этот подход тоже сделан. */
+    fun finishExercise(we: WorkoutExercise) {
+        val running = we.sets.firstOrNull { !it.isDone && it.id == timer.stopwatch.value?.setId }
+        val sec = if (running != null) timer.stopStopwatch() else null
+        scope.launch {
+            if (running != null && sec != null) {
+                repo.editSet(running.id) { it.copy(durationSec = sec) }
+                repo.toggleDone(running)
+                if (we.exercise.trackType == TrackType.CARDIO) {
+                    container.appScope.launch { container.pulse.record(running.copy(isDone = true, completedAt = System.currentTimeMillis(), durationSec = sec)) }
+                }
             }
+            repo.finishExercise(sessionId, we.order)
         }
     }
 
@@ -397,7 +432,7 @@ fun WorkoutScreen(
                                 ramp = null,
                                 stopwatch = stopwatch,
                                 tick = if (stopwatch != null && we.sets.any { it.id == stopwatch?.setId }) tick else 0L,
-                                onChange = { old, new -> changeSet(we, old, new) },
+                                onChange = ::changeSet,
                                 onToggle = { set -> markDone(we, set) },
                                 onAddSet = { scope.launch { repo.addSet(sessionId, we) } },
                                 onRemoveLastSet = { we.sets.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
@@ -406,8 +441,8 @@ fun WorkoutScreen(
                                 onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, we.order) } },
                                 onFinishExercise = null,
                                 onCollapse = { opened = opened - we.order },
-                                onStartWatch = {},
-                                onStopWatch = {},
+                                onStartWatch = { set -> startWatch(we, set) },
+                                onStopWatch = { set -> stopWatch(we, set) },
                                 modifier = Modifier.animateItem(),
                             )
                         } else {
@@ -441,27 +476,17 @@ fun WorkoutScreen(
                         ramp = ramp?.let { Warmup.describe(it) },
                         stopwatch = stopwatch,
                         tick = if (stopwatch != null && we.sets.any { it.id == stopwatch?.setId }) tick else 0L,
-                        onChange = { old, new -> changeSet(we, old, new) },
+                        onChange = ::changeSet,
                         onToggle = { set -> markDone(we, set) },
                         onAddSet = { scope.launch { repo.addSet(sessionId, we) } },
                         onRemoveLastSet = { we.sets.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
                         onTechnique = { onOpenExercise(we.exercise.id) },
                         onProgress = { onOpenProgress(we.exercise.id) },
                         onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, we.order) } },
-                        onFinishExercise = { scope.launch { repo.finishExercise(sessionId, we.order) } },
+                        onFinishExercise = { finishExercise(we) },
                         onCollapse = null,
-                        onStartWatch = { set ->
-                            val target = if (we.exercise.trackType == TrackType.CARDIO) set.durationSec else set.durationSec.takeIf { it > 0 } ?: we.repsMin
-                            timer.startStopwatch(set.id, target)
-                        },
-                        onStopWatch = { set ->
-                            val sec = timer.stopStopwatch() ?: return@ExerciseBlock
-                            scope.launch {
-                                val updated = set.copy(durationSec = sec)
-                                repo.updateSet(updated)
-                                if (!set.isDone) markDone(we, updated)
-                            }
-                        },
+                        onStartWatch = { set -> startWatch(we, set) },
+                        onStopWatch = { set -> stopWatch(we, set) },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -908,7 +933,7 @@ private fun ExerciseBlock(
     ramp: String?,
     stopwatch: StopwatchState?,
     tick: Long,
-    onChange: (old: WorkoutSetEntity, new: WorkoutSetEntity) -> Unit,
+    onChange: SetEdit,
     onToggle: (WorkoutSetEntity) -> Unit,
     onAddSet: () -> Unit,
     onRemoveLastSet: () -> Unit,
@@ -925,6 +950,7 @@ private fun ExerciseBlock(
     val container = appContainer()
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var confirmRemoveSet by remember { mutableStateOf(false) }
     SoftCard(modifier, padding = PaddingValues(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -951,11 +977,27 @@ private fun ExerciseBlock(
                     DropdownMenuItem(text = { Text("Техника выполнения") }, onClick = { menu = false; onTechnique() })
                     DropdownMenuItem(text = { Text("Прогресс упражнения") }, onClick = { menu = false; onProgress() })
                     if (we.sets.size > 1) {
-                        DropdownMenuItem(text = { Text("Убрать последний подход") }, onClick = { menu = false; onRemoveLastSet() })
+                        DropdownMenuItem(text = { Text("Убрать последний подход") }, onClick = {
+                            menu = false
+                            if (we.sets.last().isDone) confirmRemoveSet = true else onRemoveLastSet()
+                        })
                     }
                     DropdownMenuItem(text = { Text("Убрать упражнение") }, onClick = { menu = false; confirmRemove = true })
                 }
             }
+        }
+        if (confirmRemoveSet) {
+            ConfirmDialog(
+                title = "Убрать последний подход?",
+                text = "Он уже отмечен: результат удалится из тренировки.",
+                confirm = "Убрать",
+                destructive = true,
+                onConfirm = {
+                    confirmRemoveSet = false
+                    onRemoveLastSet()
+                },
+                onDismiss = { confirmRemoveSet = false },
+            )
         }
         if (confirmRemove) {
             ConfirmDialog(
@@ -1051,7 +1093,7 @@ private fun SetRow(
     watch: StopwatchState?,
     watchBusy: Boolean,
     tick: Long,
-    onChange: (old: WorkoutSetEntity, new: WorkoutSetEntity) -> Unit,
+    onChange: SetEdit,
     onToggle: (WorkoutSetEntity) -> Unit,
     onStartWatch: (WorkoutSetEntity) -> Unit,
     onStopWatch: (WorkoutSetEntity) -> Unit,
@@ -1065,9 +1107,16 @@ private fun SetRow(
         if (!weightFocused) weight = weightText(set.weight)
     }
     var reps by remember(set.id) { mutableStateOf(if (set.reps > 0) set.reps.toString() else "") }
-    // Секунды и минуты меняет и секундомер, поэтому поле следует за базой.
-    var seconds by remember(set.id, set.durationSec) { mutableStateOf(if (set.durationSec > 0) set.durationSec.toString() else "") }
-    var minutes by remember(set.id, set.durationSec) { mutableStateOf(if (set.durationSec > 0) ((set.durationSec + 30) / 60).toString() else "") }
+    // Секунды и минуты меняет и секундомер: поле, в котором сейчас не печатают, следует за базой.
+    var seconds by remember(set.id) { mutableStateOf(secondsText(set)) }
+    var minutes by remember(set.id) { mutableStateOf(minutesText(set)) }
+    var timeFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(set.durationSec) {
+        if (!timeFocused) {
+            seconds = secondsText(set)
+            minutes = minutesText(set)
+        }
+    }
     val dim = set.isDone
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1086,7 +1135,7 @@ private fun SetRow(
                         onValueChange = { v ->
                             weight = v
                             val parsed = if (v.isEmpty()) 0.0 else v.replace(',', '.').toDoubleOrNull()
-                            if (parsed != null) onChange(set, set.copy(weight = parsed))
+                            if (parsed != null) onChange(set) { it.copy(weight = parsed) }
                         },
                         unit = when {
                             track == TrackType.BODYWEIGHT_REPS -> "доп. кг"
@@ -1101,7 +1150,8 @@ private fun SetRow(
                         value = reps,
                         onValueChange = { v ->
                             reps = v.take(3)
-                            onChange(set, set.copy(reps = reps.toIntOrNull() ?: 0))
+                            val n = reps.toIntOrNull() ?: 0
+                            onChange(set) { it.copy(reps = n) }
                         },
                         unit = "повторов",
                         dimmed = dim,
@@ -1138,22 +1188,24 @@ private fun SetRow(
                             value = seconds,
                             onValueChange = { v ->
                                 seconds = v.take(4)
-                                onChange(set, set.copy(durationSec = seconds.toIntOrNull() ?: 0))
+                                val n = seconds.toIntOrNull() ?: 0
+                                onChange(set) { it.copy(durationSec = n) }
                             },
                             unit = "секунд",
                             dimmed = dim,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).onFocusChanged { timeFocused = it.hasFocus },
                         )
                     } else {
                         NumberField(
                             value = minutes,
                             onValueChange = { v ->
                                 minutes = v.take(3)
-                                onChange(set, set.copy(durationSec = (minutes.toIntOrNull() ?: 0) * 60))
+                                val n = (minutes.toIntOrNull() ?: 0) * 60
+                                onChange(set) { it.copy(durationSec = n) }
                             },
                             unit = "минут",
                             dimmed = dim,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).onFocusChanged { timeFocused = it.hasFocus },
                         )
                     }
                     WatchButton(
@@ -1193,6 +1245,10 @@ private fun SetRow(
         }
     }
 }
+
+private fun secondsText(set: WorkoutSetEntity) = if (set.durationSec > 0) set.durationSec.toString() else ""
+
+private fun minutesText(set: WorkoutSetEntity) = if (set.durationSec > 0) ((set.durationSec + 30) / 60).toString() else ""
 
 /**
  * Отметка подхода: пустое кольцо, по нажатию заливается и в нём проступает галочка.
@@ -1234,14 +1290,14 @@ private fun SetCheck(done: Boolean, number: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CardioInput(set: WorkoutSetEntity, f: CardioField, dim: Boolean, onChange: (WorkoutSetEntity, WorkoutSetEntity) -> Unit, modifier: Modifier) {
+private fun CardioInput(set: WorkoutSetEntity, f: CardioField, dim: Boolean, onChange: SetEdit, modifier: Modifier) {
     var text by remember(set.id, f) { mutableStateOf(cardioText(CardioFields.value(set, f))) }
     NumberField(
         value = text,
         onValueChange = { v ->
             text = v
             val parsed = if (v.isEmpty()) 0.0 else v.replace(',', '.').toDoubleOrNull()
-            if (parsed != null) onChange(set, CardioFields.with(set, f, parsed))
+            if (parsed != null) onChange(set) { CardioFields.with(it, f, parsed) }
         },
         unit = f.unit,
         decimal = f.decimal,

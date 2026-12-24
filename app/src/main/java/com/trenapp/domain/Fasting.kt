@@ -79,6 +79,7 @@ data class FastSettings(
     /** Пост где-то задан: иначе экран поста не показываем. */
     val anyFasting: Boolean get() = daysOn.isNotEmpty() || weekdays.isNotEmpty() || periods.isNotEmpty()
 
+    /** null — город не выбран или солнце там сейчас не заходит либо не восходит. */
     fun times(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): FastTimes? {
         val c = city ?: return null
         val sun = SolarTimes.compute(date, c.lat, c.lon, method.angle, zone) ?: return null
@@ -86,7 +87,7 @@ data class FastSettings(
             suhoorEnd = sun.fajr.minusMinutes(suhoorOffsetMin.toLong()),
             sunrise = sun.sunrise,
             iftar = sun.sunset.plusMinutes(iftarOffsetMin.toLong()),
-        )
+        ).takeIf { it.suhoorEnd < it.iftar } // За полярным кругом закат бывает и после полуночи.
     }
 
     /** Сейчас часы поста: день поста и время между сухуром и ифтаром. */
@@ -222,7 +223,7 @@ object FastingAdvice {
         // Около 7 часов сна: в это время не пьём.
         val awake = (minutes - 7 * 60).coerceAtLeast(60)
         val glasses = (leftMl + 249) / 250
-        val every = (awake / glasses).coerceIn(20, 120)
+        val every = (awake / glasses).coerceIn(30, 120)
         return "Осталось $leftMl мл до сухура (${hm(suhoorEnd)}): по стакану примерно раз в ${every} мин, пока не спите, и стакан на сухур"
     }
 
@@ -306,7 +307,13 @@ object Cities {
     }
 
     /** Точка вне списка: «Свои координаты». */
-    fun custom(lat: Double, lon: Double) = City("%.3f, %.3f".format(java.util.Locale.ROOT, lat, lon), lat, lon)
+    fun custom(lat: Double, lon: Double): City {
+        val (a, b) = coarse(lat) to coarse(lon)
+        return City("%.2f, %.2f".format(java.util.Locale.ROOT, a, b), a, b)
+    }
+
+    /** До 0,05°, это около 5 км: на время рассвета влияет секундами, а дом по такой точке не найти. */
+    private fun coarse(v: Double) = Math.round(v * 20) / 20.0
 
     fun isNear(a: City, b: City) = abs(a.lat - b.lat) < 0.01 && abs(a.lon - b.lon) < 0.01
 
@@ -322,11 +329,11 @@ object Cities {
 
     /**
      * Город по координатам телефона: название ближайшего из списка, если он не дальше [maxKm],
-     * а координаты точные — время сухура и ифтара считается для того места, где вы есть.
+     * а координаты ваши, округлённые: время сухура и ифтара считается для того места, где вы есть.
      */
     fun locate(lat: Double, lon: Double, maxKm: Double = 60.0): City {
         val best = all.minByOrNull { km(lat, lon, it.lat, it.lon) }
         val name = if (best != null && km(lat, lon, best.lat, best.lon) <= maxKm) best.name else "Ваше местоположение"
-        return City(name, lat, lon)
+        return City(name, coarse(lat), coarse(lon))
     }
 }

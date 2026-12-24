@@ -133,7 +133,8 @@ object NutritionCoach {
      */
     fun fastWaterHint(target: Int, water: Int, now: LocalTime, fast: FastTimes?): CoachHint? {
         val t = fast ?: return null
-        if (t.isFastingHours(now)) return null
+        // До сухура счётчик нового дня ещё пустой, а выпитое с ифтара записано во вчера: «осталось всё» было бы неправдой.
+        if (now < t.suhoorEnd || t.isFastingHours(now)) return null
         val left = target - water
         val plan = FastingAdvice.waterPlan(left, now, t.suhoorEnd) ?: return null
         return CoachHint("Воды пока $water из $target мл", "$plan.", kind = CoachKind.WATER)
@@ -271,12 +272,20 @@ object NutritionCoach {
         if (water >= target * expected * 0.6) return null
         val left = (target - water).coerceAtLeast(0)
         val hoursLeft = (22 - now.hour).coerceAtLeast(1)
+        val pace = round10(left.toDouble() / hoursLeft)
         return CoachHint(
             "Воды пока $water из $target мл",
-            "До вечера ещё около $left мл: примерно ${round10(left.toDouble() / hoursLeft)} мл в час.",
+            if (pace <= MAX_PACE) {
+                "До вечера ещё около $left мл: примерно $pace мл в час."
+            } else {
+                "Пейте по стакану раз в полчаса. Догонять всю норму за вечер не нужно."
+            },
             kind = CoachKind.WATER,
         )
     }
+
+    /** Больше воды в час не советуем, мл. */
+    private const val MAX_PACE = 500
 
     private fun round10(v: Double): Int = (v / 10).roundToInt() * 10
     private fun round10(v: Int): Int = round10(v.toDouble())

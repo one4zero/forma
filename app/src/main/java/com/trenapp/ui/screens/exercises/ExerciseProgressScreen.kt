@@ -134,8 +134,9 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
                 onCancel = { s -> scope.launch { container.plateau.cancel(s) } },
             )
             LevelCard(e, list)
-            val points = remember(list) { chartPoints(e, list) }
-            if (points.size >= 2) ChartCard(e, points)
+            val kg = remember(list) { inKg(e, list) }
+            val points = remember(list) { chartPoints(e, list, kg) }
+            if (points.size >= 2) ChartCard(e, points, kg)
             RecordsCard(e, list)
             val shownSteps = steps.filter { it.kind != StepKind.WEEK_SKIP.name }
             if (shownSteps.isNotEmpty()) StepsCard(shownSteps)
@@ -259,21 +260,25 @@ private fun holdingText(without: Int, deficit: Boolean): String {
 
 private data class Point(val day: Long, val value: Double, val irregular: Boolean)
 
-private fun chartPoints(e: Exercise, sessions: List<ExerciseSession>): List<Point> = sessions.takeLast(30).mapNotNull { s ->
+/** Подтягивания то с весом, то без: на одной линии повторы с килограммами не смешиваем. */
+private fun inKg(e: Exercise, sessions: List<ExerciseSession>): Boolean =
+    e.trackType == TrackType.WEIGHT_REPS || (e.trackType == TrackType.BODYWEIGHT_REPS && sessions.takeLast(30).all { s -> s.sets.any { it.weight > 0 } })
+
+private fun chartPoints(e: Exercise, sessions: List<ExerciseSession>, kg: Boolean): List<Point> = sessions.takeLast(30).mapNotNull { s ->
     val v = when (e.trackType) {
         TrackType.CARDIO -> s.sets.sumOf { it.durationSec } / 60.0
         TrackType.TIME -> s.sets.maxOf { it.durationSec }.toDouble()
-        else -> if (s.sets.maxOf { it.weight } > 0) s.sets.maxOf { Plateau.e1rm(it.weight, it.reps) } else s.sets.maxOf { it.reps }.toDouble()
+        else -> if (kg && s.sets.maxOf { it.weight } > 0) s.sets.maxOf { Plateau.e1rm(it.weight, it.reps) } else s.sets.maxOf { it.reps }.toDouble()
     }
     if (v <= 0) null else Point(dateOf(s.startedAt).toEpochDay(), v, !s.regular)
 }
 
-private fun chartTitle(e: Exercise, points: List<Point>): Pair<String, String> {
+private fun chartTitle(e: Exercise, points: List<Point>, kg: Boolean): Pair<String, String> {
     val hollow = if (points.any { it.irregular }) " Пустые точки — разгрузка или пост." else ""
     return when (e.trackType) {
         TrackType.CARDIO -> "Время, мин" to "Сколько длилось кардио в каждой тренировке.$hollow"
         TrackType.TIME -> "Лучшее время, сек" to "Лучший подход в каждой тренировке.$hollow"
-        else -> if (e.trackType == TrackType.BODYWEIGHT_REPS && points.all { it.value < 60 }) {
+        else -> if (!kg) {
             "Лучший подход, повторы" to "Больше всего повторов за подход.$hollow"
         } else {
             "Расчётный максимум, кг" to "Сколько вы подняли бы на один раз: из веса и повторов по формуле Эпли.$hollow"
@@ -282,10 +287,10 @@ private fun chartTitle(e: Exercise, points: List<Point>): Pair<String, String> {
 }
 
 @Composable
-private fun ChartCard(e: Exercise, points: List<Point>) {
+private fun ChartCard(e: Exercise, points: List<Point>, kg: Boolean) {
     val measurer = rememberTextMeasurer()
     var touched by remember(points) { mutableStateOf<Int?>(null) }
-    val (title, note) = chartTitle(e, points)
+    val (title, note) = chartTitle(e, points, kg)
     val lo = points.minOf { it.value }.let { it - (points.maxOf { p -> p.value } - it).coerceAtLeast(2.0) * 0.15 }
     val hi = points.maxOf { it.value }.let { it + (it - points.minOf { p -> p.value }).coerceAtLeast(2.0) * 0.15 }
     val d0 = points.first().day

@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -73,6 +74,8 @@ fun PulseCard() {
 
     var sdk by remember { mutableIntStateOf(health.sdkStatus()) }
     var granted by remember { mutableStateOf(false) }
+    // После отказов система своё окно больше не показывает: доступ включается только в самом Health Connect.
+    var refused by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -82,14 +85,15 @@ fun PulseCard() {
     }
     val askHealth = rememberLauncherForActivityResult(HealthPulse.permissionContract()) { set ->
         granted = health.permission in set
+        refused = !granted
         // Пульс за кардио последнего месяца, если часы его уже выгрузили.
         if (granted) container.appScope.launch { container.pulse.fillMissing(days = 30) }
     }
 
     // Пока карточка на экране, датчик подключён: видно, что он работает.
-    DisposableEffect(Unit) {
+    LifecycleStartEffect(Unit) {
         monitor.testing.value = true
-        onDispose { monitor.testing.value = false }
+        onStopOrDispose { monitor.testing.value = false }
     }
 
     var picking by remember { mutableStateOf(false) }
@@ -111,6 +115,7 @@ fun PulseCard() {
             text = when {
                 sdk == HealthConnectClient.SDK_UNAVAILABLE -> "Health Connect на этом телефоне недоступен"
                 sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Нужен Health Connect: установите или обновите его"
+                refused && !granted -> "Доступа нет. Его можно включить в Health Connect: «Разрешения приложений», FORMA"
                 granted -> "Пульс берётся из Health Connect. Часы выгружают его с задержкой, поэтому он может появиться в истории позже"
                 else -> "Через Health Connect: туда пишут пульс Samsung Health, Mi Fitness, Zepp, Huawei Health и другие"
             },
@@ -121,7 +126,15 @@ fun PulseCard() {
                     try {
                         context.startActivity(market)
                     } catch (_: Exception) {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${HealthPulse.PACKAGE}")))
+                        // Нет ни Маркета, ни браузера: открывать нечем, но и падать незачем.
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${HealthPulse.PACKAGE}"))) }
+                    }
+                }
+                sdk == HealthConnectClient.SDK_AVAILABLE && !granted && refused -> "Открыть" to {
+                    try {
+                        context.startActivity(HealthConnectClient.getHealthConnectManageDataIntent(context))
+                    } catch (_: Exception) {
+                        refused = false
                     }
                 }
                 sdk == HealthConnectClient.SDK_AVAILABLE && !granted -> "Разрешить" to {
@@ -161,7 +174,11 @@ fun PulseCard() {
         SensorPicker(
             onPick = { s ->
                 picking = false
-                scope.launch { container.profileStore.setHrDevice(s.address, s.name) }
+                scope.launch {
+                    container.profileStore.setHrDevice(s.address, s.name)
+                    // Тот же датчик после того, как дали доступ: настройка не поменялась, поэтому подключаем сами.
+                    monitor.retry()
+                }
             },
             onDismiss = { picking = false },
         )
@@ -233,9 +250,11 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
     var allowed by remember { mutableStateOf(monitor.hasPermission()) }
     var asked by remember { mutableStateOf(false) }
     var btOn by remember { mutableStateOf(monitor.bluetoothOn) }
+    var placeOn by remember { mutableStateOf(monitor.locationOn) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         asked = true
         allowed = monitor.hasPermission()
+        if (allowed) monitor.retry()
     }
     LaunchedEffect(Unit) {
         if (!allowed) ask.launch(monitor.permissions())
@@ -244,14 +263,16 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             btOn = monitor.bluetoothOn
+            allowed = monitor.hasPermission()
+            placeOn = monitor.locationOn
             delay(1000)
         }
     }
     var found by remember { mutableStateOf(emptyList<FoundSensor>()) }
     var searching by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
-    LaunchedEffect(allowed, btOn, round) {
-        if (!allowed || !btOn) return@LaunchedEffect
+    LaunchedEffect(allowed, btOn, placeOn, round) {
+        if (!allowed || !btOn || !placeOn) return@LaunchedEffect
         searching = true
         // Поиск 30 секунд: дольше держать радио незачем.
         kotlinx.coroutines.withTimeoutOrNull(30_000) {
@@ -280,6 +301,16 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
                                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
                             })
                         }
+                    }
+                    btOn && !placeOn -> {
+                        Text("Включите геолокацию: без неё Android не показывает датчики рядом.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                        Spacer(Modifier.height(8.dp))
+                        TonalButton("Настройки геолокации", {
+                            try {
+                                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                            } catch (_: Exception) {
+                            }
+                        })
                     }
                     !btOn -> {
                         Text("Включите Bluetooth.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)

@@ -27,3 +27,6 @@ __pycache__/
 /tools/body/work/
 /tools/badges/cache/
 /tools/badges/wip/
+
+# Черновики нового вида приложения
+/docs/redesign-drafts/

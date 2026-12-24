@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -82,11 +85,18 @@ import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.ValueLabel
 import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-class OnboardingViewModel(private val store: ProfileStore, initial: UserProfile) : ViewModel() {
+class OnboardingViewModel(
+    private val store: ProfileStore,
+    private val body: com.trenapp.data.repo.BodyRepository,
+    initial: UserProfile,
+) : ViewModel() {
     var draft by mutableStateOf(initial)
         private set
     var nameText by mutableStateOf(initial.name)
@@ -120,7 +130,13 @@ class OnboardingViewModel(private val store: ProfileStore, initial: UserProfile)
     fun finish(onDone: () -> Unit) {
         applyAbout()
         viewModelScope.launch {
-            store.save(draft.copy(onboarded = true))
+            val saved = draft.copy(onboarded = true)
+            // Анкету закрывают сразу: запись не должна оборваться вместе с экраном.
+            withContext(NonCancellable) {
+                val before = store.profile.first()
+                store.save(saved)
+                body.onProfileSaved(before, saved)
+            }
             onDone()
         }
     }
@@ -136,9 +152,12 @@ private const val LAST_STEP = 5
 @Composable
 fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
     val container = appContainer()
-    val vm: OnboardingViewModel = viewModel { OnboardingViewModel(container.profileStore, initial) }
+    val vm: OnboardingViewModel = viewModel { OnboardingViewModel(container.profileStore, container.body, initial) }
     var step by rememberSaveable { mutableIntStateOf(startStep) }
     val editing = initial.onboarded
+    // Систему попросили освободить память, и ответы пропали, а шаг остался: возвращаемся к первому,
+    // иначе норма калорий посчиталась бы на чужие рост и вес.
+    LaunchedEffect(Unit) { if (!editing && step > 1 && !vm.aboutValid) step = 1 }
 
     val back: () -> Unit = {
         if (step > startStep) step-- else if (editing) onDone()
@@ -195,27 +214,29 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
 @Composable
 private fun IntroStep(onStart: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Spacer(Modifier.weight(1f))
-        BrandMark(size = 64.dp)
-        Spacer(Modifier.height(32.dp))
-        Text(
-            "Тренировки, питание и прогресс в одном месте",
-            style = MaterialTheme.typography.displaySmall,
-            color = Palette.Ivory,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Ответьте на пять вопросов, и FORMA посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Palette.TextSecondary,
-        )
-        Spacer(Modifier.height(32.dp))
-        Feature("Техника", "У каждого упражнения две картинки: начало и конец движения.")
-        Spacer(Modifier.height(16.dp))
-        Feature("Дневник", "Подходы, рекорды и подсказка, когда прибавить вес.")
-        Spacer(Modifier.height(16.dp))
-        Feature("Питание", "Калории, белки, жиры, углеводы и вода с нормой под цель.")
-        Spacer(Modifier.weight(1.3f))
+        // Прокручивается: на маленьком экране с крупным шрифтом кнопка иначе ушла бы за край.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+            BrandMark(size = 64.dp)
+            Spacer(Modifier.height(32.dp))
+            Text(
+                "Тренировки, питание и прогресс в одном месте",
+                style = MaterialTheme.typography.displaySmall,
+                color = Palette.Ivory,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Ответьте на пять вопросов, и FORMA посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Palette.TextSecondary,
+            )
+            Spacer(Modifier.height(32.dp))
+            Feature("Техника", "У каждого упражнения две картинки: начало и конец движения.")
+            Spacer(Modifier.height(16.dp))
+            Feature("Дневник", "Подходы, рекорды и подсказка, когда прибавить вес.")
+            Spacer(Modifier.height(16.dp))
+            Feature("Питание", "Калории, белки, жиры, углеводы и вода с нормой под цель.")
+            Spacer(Modifier.height(16.dp))
+        }
         PillButton("Начать", onStart, Modifier.fillMaxWidth())
     }
 }
@@ -299,17 +320,21 @@ private fun GroupLabel(text: String) {
 
 @Composable
 private fun AboutStep(vm: OnboardingViewModel) {
-    StepTitle("Расскажите о себе", "Это нужно для расчёта нормы калорий. Данные хранятся только на телефоне.")
+    StepTitle("Расскажите о себе", "Это нужно для расчёта нормы калорий. Данные хранятся на телефоне, а если включено резервное копирование, Android сохраняет их и в ваш аккаунт Google.")
     GroupLabel("Пол")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Sex.entries.forEach { sex ->
-            ChoiceCard(
-                selected = vm.draft.sex == sex,
-                title = sex.title,
-                onClick = { vm.update { it.copy(sex = sex) } },
-                modifier = Modifier.weight(1f),
-            )
-        }
+    val sexCard: @Composable (Sex, Modifier) -> Unit = { sex, modifier ->
+        ChoiceCard(
+            selected = vm.draft.sex == sex,
+            title = sex.title,
+            onClick = { vm.update { it.copy(sex = sex) } },
+            modifier = modifier,
+        )
+    }
+    // На узком экране с крупным шрифтом «Мужской» рвался посередине: там варианты друг под другом.
+    if (LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 320) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Sex.entries.forEach { sexCard(it, Modifier.fillMaxWidth()) } }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Sex.entries.forEach { sexCard(it, Modifier.weight(1f)) } }
     }
     Spacer(Modifier.height(24.dp))
     InputField("Имя, если хотите", vm.nameText, { vm.nameText = it }, keyboard = KeyboardType.Text)

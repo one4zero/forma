@@ -28,6 +28,8 @@ data class ProgressionContext(
     val deload: DeloadKind? = null,
     /** Первая тренировка в новом диапазоне повторов: стартовый вес. */
     val rangeStart: Double? = null,
+    /** Сколько дней прошло с прошлого раза: после долгого перерыва начинаем легче. */
+    val gapDays: Int = 0,
 )
 
 enum class DeloadKind { EXERCISE, WEEK }
@@ -63,7 +65,8 @@ object Progression {
             }
             return Suggestion(
                 weight = null,
-                reps = List(count) { lastMin ?: repsMin },
+                // Время в программе подняли: прошлые минуты его не перебивают.
+                reps = List(count) { maxOf(lastMin ?: 0, repsMin) },
                 message = when {
                     lastMin == null -> "Спокойный темп, можно говорить"
                     params.isNotEmpty() -> "В прошлый раз $lastMin мин, $params"
@@ -73,8 +76,10 @@ object Progression {
         }
         if (exercise.trackType == TrackType.TIME) {
             val best = last.maxOfOrNull { it.durationSec }
+            val after = afterBreak(ctx.gapDays)
             val target = when {
                 best == null -> repsMin
+                after != null -> (best * after / 5).toInt() * 5
                 ctx.fastingNow || ctx.deload != null -> best.coerceAtMost(repsMax)
                 best >= repsMax -> repsMax
                 ctx.effort == Effort.HARD -> best
@@ -86,6 +91,7 @@ object Progression {
                 message = when {
                     best == null -> "Держите ровную линию тела"
                     ctx.fastingNow -> "Пост: держим $target сек, без отказа"
+                    after != null -> "Последний раз ${gapText(ctx.gapDays)}, было $best сек: начните с $target сек, без отказа"
                     else -> "В прошлый раз $best сек, цель $target сек"
                 },
             )
@@ -130,8 +136,22 @@ object Progression {
         val bodyweight = exercise.trackType == TrackType.BODYWEIGHT_REPS
         val top = last.maxOf { it.weight }
         val step = exercise.weightStep.takeIf { it > 0 } ?: 2.5
+        val bar = barWeight(exercise, top)
         val summary = ((if (ctx.afterDeload) "До разгрузки: " else "В прошлый раз: ") + describe(last, bodyweight)).removeSuffix(".")
 
+        afterBreak(ctx.gapDays)?.takeIf { top > 0 || bodyweight }?.let { part ->
+            val w = if (top > 0) maxOf(Plateau.floorTo(top * part, step), bar) else top
+            val reps = if (top > 0) repsMin else (last.map { it.reps }.average() * part).toInt().coerceAtLeast(1)
+            val ago = gapText(ctx.gapDays)
+            return Suggestion(
+                w, List(count) { reps },
+                if (top > 0) {
+                    "Последний раз $ago, было ${formatKg(top)} кг. Начните с ${formatKg(w)} кг, без отказа: вес вернётся быстро"
+                } else {
+                    "Последний раз $ago. Начните с $reps повторов, без отказа"
+                },
+            )
+        }
         ctx.rangeStart?.takeIf { it > 0 }?.let { w ->
             return Suggestion(w, List(count) { repsMin }, "Новый диапазон $repsMin–$repsMax: начните с ${formatKg(w)} кг")
         }
@@ -141,7 +161,11 @@ object Progression {
                 val reps = (last.map { it.reps }.average().toInt() - 3).coerceAtLeast(repsMin.coerceAtMost(5))
                 return Suggestion(top, List(count) { reps }, "$title: $reps повторов, на 3 меньше обычного, без отказа")
             }
-            val w = Plateau.deloadWeight(top, step)
+            val w = maxOf(Plateau.deloadWeight(top, step), bar)
+            if (w >= top) {
+                val reps = (repsMin - 2).coerceAtLeast(3)
+                return Suggestion(top, List(count) { reps }, "$title: ${formatKg(top)} кг на $reps повторов, без отказа")
+            }
             return Suggestion(w, List(count) { repsMin }, "$title: ${formatKg(w)} кг вместо ${formatKg(top)}, без отказа. Потом снова ${formatKg(top)} кг")
         }
         if (!bodyweight && top == 0.0) {
@@ -212,7 +236,7 @@ object Progression {
                     avg < repsMin - 3 -> minOf(top - step, roundTo(top * 0.9, step)).coerceAtLeast(0.0)
                     // Чуть не добрали после прибавки — шаг назад, к весу, который получался.
                     else -> (top - step).coerceAtLeast(0.0)
-                }
+                }.coerceAtLeast(minOf(bar, top))
                 Suggestion(
                     weight = down,
                     reps = List(count) { repsMin },
@@ -246,6 +270,25 @@ object Progression {
             sets.joinToString(", ") { "${formatKg(it.weight)}×${it.reps}" }
         }
     }
+
+    /** Какую часть прежнего брать после перерыва; null — перерыва не было. */
+    private fun afterBreak(days: Int): Double? = when {
+        days >= 180 -> 0.75
+        days >= BREAK_DAYS -> 0.85
+        else -> null
+    }
+
+    private fun gapText(days: Int): String {
+        val months = (days / 30).coerceAtLeast(2)
+        return "${if (months > 12) "больше года" else "$months ${ruPlural(months, "месяц", "месяца", "месяцев")}"} назад"
+    }
+
+    /** Легче пустого грифа штангу не сделать. Кто пишет только блины (вес меньше грифа), того не трогаем. */
+    private fun barWeight(e: Exercise, top: Double): Double =
+        StartingWeights.minimum(e.equipment).takeIf { it >= 10 && top >= it } ?: 0.0
+
+    /** С такого перерыва прежний вес уже не предлагаем. */
+    private const val BREAK_DAYS = 60
 
     /** Кардио в пост: не дольше, минут. */
     const val FAST_CARDIO_MIN = 20

@@ -133,7 +133,7 @@ data class FastState(val title: String, val trailing: String?, val progress: Flo
 
 /** Строка поста для выбранного дня. Без города времени нет: просим выбрать. */
 fun fastState(settings: FastSettings, day: LocalDate, now: LocalDateTime): FastState {
-    val times = settings.times(day) ?: return FastState("Пост", "выберите город", null)
+    val times = settings.times(day) ?: return FastState("Пост", if (settings.city == null) "выберите город" else "нет времени заката", null)
     if (day != now.toLocalDate()) {
         return FastState("Пост", "сухур до ${FastingAdvice.hm(times.suhoorEnd)}, ифтар в ${FastingAdvice.hm(times.iftar)}", null)
     }
@@ -244,7 +244,11 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                 ListRow(
                     title = s.city?.name ?: "Город не выбран",
                     subtitle = todayTimes?.let { "Сегодня: " + timesLine(it).replaceFirstChar { c -> c.lowercase() } }
-                        ?: "Нужен для времени сухура и ифтара",
+                        ?: if (s.city == null) {
+                            "Нужен для времени сухура и ифтара"
+                        } else {
+                            "Солнце здесь сейчас не заходит или не восходит. Время поста узнайте в местной мечети"
+                        },
                     onClick = { cityPicker = true },
                 )
                 TonalButton(

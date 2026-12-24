@@ -107,8 +107,20 @@ fun DigestFigure(digest: WorkoutDigest, width: Dp, height: Dp, modifier: Modifie
 @Composable
 private fun FlatFigure(digest: WorkoutDigest, width: Dp, height: Dp, art: DigestArt, onPlan: (DigestPlan) -> Unit) {
     val context = LocalContext.current
+    var failed by remember { mutableStateOf(false) }
     val picture by produceState<DigestPicture?>(null, digest, width, height, art) {
-        value = art.prepare(BodyPictures.load(context), digest, width.value, height.value, animated = true).also { onPlan(it.plan) }
+        val made = orNull { art.prepare(BodyPictures.load(context), digest, width.value, height.value, animated = true) }
+        if (made == null) failed = true else onPlan(made.plan)
+        value = made
+    }
+    if (failed) {
+        // Памяти не хватило и на плоскую: проценты важнее рисунка.
+        Text(
+            digest.percents.joinToString("\n") { (m, p) -> "${m.title}\u00a0$p%" },
+            style = DigestType.row,
+            color = Palette.TextSecondary,
+        )
+        return
     }
     var played by rememberSaveable { mutableStateOf(!animationsOn(context)) }
     val time = remember { Animatable(if (played) 1f else 0f) }

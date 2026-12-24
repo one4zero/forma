@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ import androidx.core.content.FileProvider
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -89,7 +91,9 @@ class ImageShare internal constructor(
         }
     }
 
-    fun save() = pickFile()
+    fun save() {
+        runCatching(pickFile).onFailure { status = "На телефоне нет приложения для выбора файлов" }
+    }
 
     internal fun saveTo(uri: Uri) {
         scope.launch {
@@ -140,17 +144,28 @@ fun ShareCard(
 ) {
     var format by rememberSaveable { mutableStateOf(ShareFormat.STORY) }
     val painter by rememberUpdatedState(draw)
-    var image by remember { mutableStateOf<Pair<ShareFormat, Bitmap>?>(null) }
-    LaunchedEffect(format, content) { image = format to withContext(Dispatchers.Default) { painter(format) } }
+    var image by remember { mutableStateOf<Drawn?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(format, content) {
+        failed = false
+        val bmp = orNull { withContext(Dispatchers.Default) { painter(format) } }
+        if (bmp == null) failed = true else image = Drawn(format, content, bmp)
+    }
+    val wanted by rememberUpdatedState(content)
     val fileName = "$name-${format.file}.png"
-    // Пока новая картинка рисуется, прежнюю под новым именем не отдаём.
-    val share = rememberImageShare(fileName) { image?.takeIf { it.first == format }?.second }
+    // Пока новая картинка рисуется, прежнюю не отдаём: на ней мог быть вес, который только что скрыли.
+    // Если её попросили раньше, чем она готова (экран открылся заново), ждём.
+    val share = rememberImageShare(fileName) {
+        snapshotFlow { failed to image?.takeIf { it.format == format && it.content == wanted }?.bitmap }
+            .first { (no, bmp) -> no || bmp != null }.second ?: error("телефону не хватает памяти")
+    }
 
     Column(modifier) {
         SegmentedPills(ShareFormat.entries.map { it.title }, format.ordinal, { format = ShareFormat.entries[it] }, container = Palette.CardHigh)
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(PREVIEW), contentAlignment = Alignment.Center) {
-            image?.let { (f, bmp) ->
+            if (failed) Text("Картинку не нарисовать: телефону не хватает памяти", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+            image?.let { (f, _, bmp) ->
                 Image(
                     bmp.asImageBitmap(),
                     contentDescription = "$description. Формат: ${f.title.lowercase()}",
@@ -178,6 +193,8 @@ fun ShareCard(
         }
     }
 }
+
+private data class Drawn(val format: ShareFormat, val content: Any?, val bitmap: Bitmap)
 
 /** Высота предпросмотра: сторис целиком и кнопки под ней помещаются на экран без прокрутки. */
 private val PREVIEW = 430.dp

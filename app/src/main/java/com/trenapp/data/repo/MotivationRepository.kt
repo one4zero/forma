@@ -57,7 +57,10 @@ class MotivationRepository(
         .distinctUntilChanged()
 
     /** Запоминает план с этой недели, когда его меняют: прошлые недели серии остаются со своим. */
-    suspend fun trackPlan() = plan.collect { store.recordPlan(mondayOf(today()), it) }
+    suspend fun trackPlan() = plan.collect {
+        val monday = mondayOf(today())
+        store.recordPlan(monday, it, done = workoutDao.observeFinishedStartsSince(startOf(monday)).first().size)
+    }
 
     val streak: Flow<WeekStreak> = combine(
         workoutDao.observeFinishedStartsSince(0), store.planHistory, plan, plateauDao.observeAll(), store.fastSettings,
@@ -93,6 +96,7 @@ class MotivationRepository(
 
     suspend fun achievements(): List<Achievement> = withContext(Dispatchers.Default) {
         val profile = store.profile.first()
+        val weights = bodyDao.observeWeights().first()
         Achievements.all(
             AchievementData(
                 workouts = workoutDao.observeFinishedStartsSince(0).first().map(::dayOf).sorted(),
@@ -101,7 +105,9 @@ class MotivationRepository(
                 exercises = exercises.first(),
                 food = diaryDao.observeKcalByDay(0, today()).first(),
                 water = diaryDao.observeWaterByDay(0, today()).first(),
-                weighIns = bodyDao.observeWeights().first().map { it.epochDay },
+                weighIns = weights.map { it.epochDay },
+                weights = weights.mapNotNull { m -> m.weight?.let { m.epochDay to it } },
+                seen = store.achievementsSeen().orEmpty(),
                 profile = profile,
                 targets = NutritionCalculator.targets(profile),
                 fast = store.fastSettings.first(),
@@ -113,12 +119,13 @@ class MotivationRepository(
     /**
      * Полученные с прошлого раза; сразу запоминает их как показанные. При первом запуске после обновления
      * ничего нового нет: всё, что человек заслужил раньше, он увидит в списке, а не горой поздравлений.
+     * @param known уже показанные на этом экране: их возвращаем снова
      */
-    suspend fun freshAchievements(): List<Achievement> {
+    suspend fun freshAchievements(known: Collection<String> = emptyList()): List<Achievement> {
         val unlocked = achievements().filter { it.unlocked }
         val seen = store.achievementsSeen()
         store.setAchievementsSeen(seen.orEmpty() + unlocked.map { it.id })
-        return if (seen == null) emptyList() else unlocked.filter { it.id !in seen }
+        return if (seen == null) emptyList() else unlocked.filter { it.id !in seen || it.id in known }
     }
 
     suspend fun baselineAchievements() {

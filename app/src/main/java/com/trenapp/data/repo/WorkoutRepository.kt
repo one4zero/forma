@@ -7,6 +7,8 @@ import com.trenapp.domain.Plateau
 import com.trenapp.domain.ProgressionContext
 import com.trenapp.domain.StepKind
 import kotlin.math.ceil
+import androidx.room.withTransaction
+import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.ExerciseDao
 import com.trenapp.data.db.ProgramDao
 import com.trenapp.data.db.SessionSummary
@@ -20,10 +22,13 @@ import com.trenapp.domain.Progression
 import com.trenapp.domain.ProgramGenerator
 import com.trenapp.domain.StartingWeights
 import com.trenapp.domain.Suggestion
+import com.trenapp.domain.WorkoutEnd
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -94,6 +99,7 @@ data class WorkoutResult(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkoutRepository(
+    private val db: AppDatabase,
     private val dao: WorkoutDao,
     private val programDao: ProgramDao,
     private val exerciseDao: ExerciseDao,
@@ -132,20 +138,21 @@ class WorkoutRepository(
                         list.associate { it.exerciseId to Triple(it.repsMin, it.repsMax, it.restSec) }
                     }
                 } ?: flowOf(emptyMap())
-                combine(dao.observeSets(sessionId), exercisesById, planFlow) { sets, byId, plan ->
+                combine(dao.observeSets(sessionId), exercisesById, planFlow, store.profile) { sets, byId, plan, profile ->
                     val grouped = sets.groupBy { it.exerciseOrder }.toSortedMap()
                     ActiveWorkout(
                         session,
                         grouped.mapNotNull { (order, list) ->
                             val e = byId[list.first().exerciseId] ?: return@mapNotNull null
-                            val p = plan[e.id]
+                            // Упражнение не из программы: тот же план, по которому ему подобрали вес.
+                            val p = plan[e.id] ?: ProgramGenerator.plan(e, profile.goal, profile.experience).let { Triple(it.repsMin, it.repsMax, it.restSec) }
                             WorkoutExercise(
                                 exercise = e,
                                 order = order,
                                 sets = list.sortedBy { it.setIndex },
-                                repsMin = p?.first ?: e.repsMin,
-                                repsMax = p?.second ?: e.repsMax,
-                                restSec = p?.third ?: if (e.trackType == TrackType.CARDIO) 0 else 90,
+                                repsMin = p.first,
+                                repsMax = p.second,
+                                restSec = p.third,
                                 closed = order in session.closedOrders,
                             )
                         },
@@ -173,6 +180,11 @@ class WorkoutRepository(
 
     /** Начинает тренировку по дню программы. Если какая-то тренировка уже идёт, возвращает её. */
     suspend fun startFromDay(day: ProgramDayView): Long = starting.withLock {
+        // Одной транзакцией: прерванный старт не оставит пустую тренировку без подходов.
+        db.withTransaction { create(day) }
+    }
+
+    private suspend fun create(day: ProgramDayView): Long {
         dao.getUnfinished()?.let { return it.id }
         val program = programDao.getActive()
         val reentry = program != null && reentryDaysLeft(program) > 0
@@ -199,7 +211,7 @@ class WorkoutRepository(
             buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null)
         }
         dao.insertSets(rows)
-        sessionId
+        return sessionId
     }
 
     /** Тренировка без программы: упражнения добавляются по ходу. */
@@ -253,7 +265,8 @@ class WorkoutRepository(
         val recent = ExerciseSession.group(dao.recentExerciseSets(e.id, sessionId, 6))
         // Разгрузки в прогрессию не идут: считаем от последней обычной тренировки.
         val regular = recent.filter { !it.deload }
-        val last = regular.lastOrNull()
+        // Кардио в пост короче нарочно: его минуты на обычный день не переносим.
+        val last = regular.lastOrNull { e.trackType != TrackType.CARDIO || fasting || !it.fasting } ?: regular.lastOrNull()
         val range = steps.lastOrNull { it.kind == StepKind.RANGE.name && it.exerciseId == e.id && it.closedAt == null }
         val ctx = ProgressionContext(
             effort = last?.effort,
@@ -262,6 +275,7 @@ class WorkoutRepository(
             lastFasting = last?.fasting == true,
             fastingNow = fasting,
             deload = deload,
+            gapDays = recent.lastOrNull()?.let { ((System.currentTimeMillis() - it.startedAt) / Plateau.DAY).toInt() } ?: 0,
             rangeStart = range?.takeIf { r -> last == null || last.startedAt < r.appliedAt }?.weight,
         )
         return Progression.suggest(
@@ -305,7 +319,26 @@ class WorkoutRepository(
             )
         }
 
-    suspend fun updateSet(set: WorkoutSetEntity) = dao.updateSet(set)
+    /** Правки подходов идут строго по очереди: иначе быстрый набор «125» мог бы записаться как «12». */
+    private val editing = Mutex()
+
+    /**
+     * Меняет подход, начиная с того, что сейчас в базе, а не на экране: набранное раньше и отметка не затираются.
+     * Поменяли вес — следующие неотмеченные подходы с тем же весом меняются вместе с ним.
+     */
+    suspend fun editSet(setId: Long, change: (WorkoutSetEntity) -> WorkoutSetEntity) = editing.withLock {
+        db.withTransaction {
+            val old = dao.getSet(setId) ?: return@withTransaction
+            val new = change(old)
+            if (new == old) return@withTransaction
+            dao.updateSet(new)
+            if (new.weight != old.weight && !old.isDone) {
+                dao.getSets(old.sessionId)
+                    .filter { it.exerciseOrder == old.exerciseOrder && it.setIndex > old.setIndex && !it.isDone && it.weight == old.weight }
+                    .forEach { dao.updateSet(it.copy(weight = new.weight)) }
+            }
+        }
+    }
 
     /** Меняет только отметку: вес или повторы, набранные за миг до неё, не затираются. */
     suspend fun toggleDone(set: WorkoutSetEntity): Boolean {
@@ -384,22 +417,27 @@ class WorkoutRepository(
      * Завершает тренировку: незаполненные подходы удаляются. Если не сделано ни одного
      * подхода, тренировка не сохраняется и возвращается null.
      */
-    suspend fun finish(sessionId: Long): Long? {
+    suspend fun finish(sessionId: Long): Long? = withContext(NonCancellable) { db.withTransaction { complete(sessionId) } }
+
+    private suspend fun complete(sessionId: Long): Long? {
         val session = dao.getSession(sessionId) ?: return null
         // Уже завершена (второе нажатие): время конца и следующий день программы не сдвигаем.
         if (session.finishedAt != null) return sessionId
         dao.deleteUndoneSets(sessionId)
-        if (dao.getSets(sessionId).isEmpty()) {
+        val sets = dao.getSets(sessionId)
+        if (sets.isEmpty()) {
             plateauDao.releaseSession(sessionId)
             dao.deleteSession(sessionId)
             return null
         }
         val now = System.currentTimeMillis()
-        val paused = session.pausedMs + (session.pausedAt?.let { now - it } ?: 0L)
-        dao.updateSession(session.copy(finishedAt = now, pausedAt = null, pausedMs = paused))
+        val paused = session.pausedMs + (session.pausedAt?.let { (now - it).coerceAtLeast(0) } ?: 0L)
+        val (end, pause) = WorkoutEnd.of(session.startedAt, sets.mapNotNull { it.completedAt }.maxOrNull(), paused, now)
+        dao.updateSession(session.copy(finishedAt = end, pausedAt = null, pausedMs = pause))
         session.programDayId?.let { programs.markDayDone(it) }
-        // Разгрузка упражнения сделана.
+        // Разгрузка сделана. Если до упражнения не дошли, она остаётся на следующий раз.
         plateauDao.closeForSession(sessionId, now)
+        plateauDao.releaseSession(sessionId)
         return sessionId
     }
 

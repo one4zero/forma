@@ -62,14 +62,14 @@ data class Bar(val value: Float?, val color: Color, val label: String? = null)
 private val axisStyle = TextStyle(color = Palette.TextHint, fontSize = 10.sp)
 
 /**
- * Столбики от нуля с пунктирной линией цели. Подписи под столбиками — только
+ * Столбики от нуля с пунктирной линией цели (что она значит, пишем в заголовке: на графике подпись
+ * налезала бы на столбики). Подписи под столбиками — только
  * у тех, где задан [Bar.label]. Нажатие на столбик сообщает его номер.
  */
 @Composable
 fun LevelBars(
     bars: List<Bar>,
     target: Float,
-    targetLabel: String,
     modifier: Modifier = Modifier,
     height: Dp = 104.dp,
     selected: Int? = null,
@@ -89,21 +89,25 @@ fun LevelBars(
         val chartH = size.height - labelH - valueH
         val slot = size.width / bars.size
         val barW = (slot * 0.62f).coerceAtMost(18.dp.toPx())
+        val ty = valueH + chartH - target / top * chartH
         selected?.let { highlight(it, slot, size.height - labelH) }
+        targetLine(ty)
         bars.forEachIndexed { i, b ->
             val x = i * slot + (slot - barW) / 2
             b.value?.let { v ->
                 val h = (v / top * chartH).coerceAtLeast(if (v > 0f) 2.dp.toPx() else 0f)
                 drawRoundRect(b.color, Offset(x, valueH + chartH - h), Size(barW, h), CornerRadius(barW / 3))
                 valueLabels?.getOrNull(i)?.let { t ->
-                    centeredText(measurer, t, i * slot + slot / 2, valueH + chartH - h - 12.dp.toPx(), Palette.TextSecondary)
+                    val y = valueH + chartH - h - 13.dp.toPx()
+                    // Число невысокого столбика попадает на линию цели: под ним она прерывается.
+                    if (ty > y && ty < y + 13.dp.toPx()) {
+                        drawRect(Palette.Card, Offset(i * slot + slot / 2 - 7.dp.toPx(), ty - 1.dp.toPx()), Size(14.dp.toPx(), 2.dp.toPx()))
+                    }
+                    centeredText(measurer, t, i * slot + slot / 2, y, Palette.TextSecondary)
                 }
             }
             b.label?.let { centeredText(measurer, it, i * slot + slot / 2, size.height - labelH + 2.dp.toPx()) }
         }
-        val ty = valueH + chartH - target / top * chartH
-        targetLine(ty)
-        drawText(measurer, targetLabel, Offset(0f, ty - 14.dp.toPx()), axisStyle)
     }
 }
 

@@ -366,8 +366,9 @@ object FoodAdvisor {
                 FoodRole.CARB -> snapDown(c, minOf(c.spec.maxG, (left.carbs.coerceAtMost(need.carbs.coerceAtLeast(40.0)) / c.food.carbs.coerceAtLeast(1.0) * 100)).coerceAtLeast(c.spec.minG))
                 else -> c.spec.minG
             }
-            portion(c, grams)
-        }.filter { pick ->
+            // Штука больше, чем осталось углеводов: «0 шт» не советуем.
+            c to grams
+        }.filter { it.second > 0 }.map { (c, grams) -> portion(c, grams) }.filter { pick ->
             // Калории уже набраны: только нежирный белок и овощи.
             left.kcal > 50 || role == FoodRole.VEG || (role == FoodRole.PROTEIN && pick.fat <= 5)
         }

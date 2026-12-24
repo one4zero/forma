@@ -2,6 +2,7 @@ package com.trenapp.domain
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -13,7 +14,10 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelUuid
@@ -26,6 +30,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.trenapp.data.db.WorkoutDao
 import com.trenapp.data.db.WorkoutSetEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
@@ -34,7 +39,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -78,6 +85,17 @@ object HrMath {
         val avg = if (total > 0) (weighted / total).roundToInt() else inside.map { it.second }.average().roundToInt()
         return HrSummary(avg, inside.maxOf { it.second })
     }
+
+    /**
+     * Замеры покрывают отрезок целиком. Часы выгружают пульс частями, а датчик мог поймать сигнал
+     * только под конец: по куску средний и максимальный были бы неверны.
+     */
+    fun covers(samples: List<Pair<Long, Int>>, from: Long, to: Long): Boolean {
+        val inside = samples.filter { it.first in from..to && it.second in 25..250 }
+        if (inside.size < 3) return false
+        val slack = ((to - from) / 5).coerceAtMost(3 * 60_000L)
+        return inside.minOf { it.first } <= from + slack && inside.maxOf { it.first } >= to - slack
+    }
 }
 
 sealed interface HrStatus {
@@ -112,6 +130,22 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
     private var target: String? = null
     private var name: String = ""
     private var staleJob: Job? = null
+    private var seekJob: Job? = null
+    private var listening = false
+
+    /** Bluetooth выключили и включили посреди тренировки: старая связь мертва, подключаемся заново. */
+    private val radio = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val address = target ?: return
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
+                BluetoothAdapter.STATE_OFF -> {
+                    drop()
+                    _status.value = HrStatus.BluetoothOff
+                }
+                BluetoothAdapter.STATE_ON -> connect(address, name)
+            }
+        }
+    }
 
     val supported: Boolean get() = manager?.adapter != null &&
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
@@ -126,14 +160,24 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** До Android 12 поиск по Bluetooth молчит, если выключена геолокация. */
+    val locationOn: Boolean
+        get() = Build.VERSION.SDK_INT > 30 ||
+            context.getSystemService(android.location.LocationManager::class.java)
+                ?.let { androidx.core.location.LocationManagerCompat.isLocationEnabled(it) } ?: true
+
     val bluetoothOn: Boolean get() = manager?.adapter?.isEnabled == true
 
     /** Подключиться к датчику; повторный вызов с тем же адресом ничего не делает. */
     fun connect(address: String, deviceName: String) {
         if (target == address && gatt != null) return
-        disconnect()
+        drop()
         target = address
         name = deviceName
+        if (!listening) {
+            listening = true
+            ContextCompat.registerReceiver(context, radio, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        }
         if (!hasPermission()) {
             _status.value = HrStatus.NoPermission
             return
@@ -149,12 +193,40 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
             return
         }
         _status.value = HrStatus.Connecting
+        open(device)
+        seek(address)
+    }
+
+    private fun open(device: BluetoothDevice) {
         // autoConnect: система сама подключит датчик, когда он появится рядом, и после обрыва.
         gatt = try {
             device.connectGatt(context, true, callback, BluetoothDevice.TRANSPORT_LE)
         } catch (_: SecurityException) {
             _status.value = HrStatus.NoPermission
             null
+        }
+    }
+
+    /**
+     * После перезагрузки телефон забывает вид адреса несопряжённого датчика, и ожидание само не сработает.
+     * Короткий поиск напоминает его: увидели датчик в эфире — подключаемся к нему заново.
+     */
+    private fun seek(address: String) {
+        seekJob?.cancel()
+        seekJob = scope.launch {
+            repeat(8) { round ->
+                delay(if (round == 0) 8_000L else 120_000L)
+                if (target != address || _status.value is HrStatus.Connected) return@launch
+                val seen = withTimeoutOrNull(20_000L) { scan().firstOrNull { list -> list.any { it.address == address } } } ?: return@repeat
+                if (seen.isEmpty() || target != address || _status.value is HrStatus.Connected) return@launch
+                val device = try {
+                    manager?.adapter?.getRemoteDevice(address)
+                } catch (_: IllegalArgumentException) {
+                    null
+                } ?: return@launch
+                closeGatt()
+                open(device)
+            }
         }
     }
 
@@ -166,19 +238,35 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
 
     fun disconnect() {
         target = null
+        if (listening) {
+            listening = false
+            try {
+                context.unregisterReceiver(radio)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        drop()
+        _status.value = HrStatus.Off
+    }
+
+    private fun drop() {
         staleJob?.cancel()
+        seekJob?.cancel()
+        closeGatt()
+        _bpm.value = null
+    }
+
+    private fun closeGatt() {
         try {
             gatt?.disconnect()
             gatt?.close()
         } catch (_: SecurityException) {
         }
         gatt = null
-        _bpm.value = null
-        _status.value = HrStatus.Off
     }
 
     /** Пульс по замерам датчика за отрезок времени (по часам телефона). */
-    fun summary(from: Long, to: Long): HrSummary? = synchronized(samples) { HrMath.summarize(samples.toList(), from, to) }
+    fun samples(from: Long, to: Long): List<Pair<Long, Int>> = synchronized(samples) { samples.filter { it.first in from..to } }
 
     /** Поиск датчиков пульса рядом; поток закрывается, когда подписка отменена. */
     fun scan(): Flow<List<FoundSensor>> = callbackFlow {
@@ -205,6 +293,9 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
         try {
             scanner.startScan(filters, settings, cb)
         } catch (_: SecurityException) {
+            close()
+        } catch (_: IllegalStateException) {
+            // Bluetooth выключили в этот же миг.
             close()
         }
         trySend(emptyList())
@@ -234,6 +325,8 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            // Ответ от связи, которую уже закрыли.
+            if (gatt != null && g !== gatt) return
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 _status.value = HrStatus.Connected(name)
                 try {
@@ -303,9 +396,14 @@ class HealthPulse(private val context: Context) {
         HealthConnectClient.SDK_UNAVAILABLE
     }
 
-    private val client: HealthConnectClient? by lazy {
-        if (sdkStatus() == HealthConnectClient.SDK_AVAILABLE) HealthConnectClient.getOrCreate(context) else null
-    }
+    // «Нет» не запоминаем: Health Connect могут установить, пока приложение открыто.
+    private var cached: HealthConnectClient? = null
+    private val client: HealthConnectClient?
+        get() = cached ?: if (sdkStatus() == HealthConnectClient.SDK_AVAILABLE) {
+            HealthConnectClient.getOrCreate(context).also { cached = it }
+        } else {
+            null
+        }
 
     suspend fun granted(): Boolean = try {
         client?.permissionController?.getGrantedPermissions()?.contains(permission) == true
@@ -313,24 +411,41 @@ class HealthPulse(private val context: Context) {
         false
     }
 
-    suspend fun summary(from: Long, to: Long): HrSummary? {
-        val c = client ?: return null
-        if (!granted()) return null
+    /** Замеры за отрезок. Запись часов может начаться задолго до кардио, поэтому ищем с запасом назад. */
+    suspend fun samples(from: Long, to: Long): List<Pair<Long, Int>> {
+        val c = client ?: return emptyList()
+        if (!granted()) return emptyList()
         return try {
-            val records = c.readRecords(
-                ReadRecordsRequest(
-                    HeartRateRecord::class,
-                    TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to)),
-                ),
-            ).records
-            val samples = records.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }
-            HrMath.summarize(samples, from, to)
+            val out = ArrayList<Pair<Long, Int>>()
+            var page: String? = null
+            var pages = 0
+            do {
+                val r = c.readRecords(
+                    ReadRecordsRequest(
+                        HeartRateRecord::class,
+                        TimeRangeFilter.between(Instant.ofEpochMilli(from - LOOK_BACK_MS), Instant.ofEpochMilli(to)),
+                        pageToken = page,
+                    ),
+                )
+                r.records.forEach { rec ->
+                    rec.samples.forEach { s ->
+                        val at = s.time.toEpochMilli()
+                        if (at in from..to) out.add(at to s.beatsPerMinute.toInt())
+                    }
+                }
+                page = r.pageToken
+            } while (!page.isNullOrEmpty() && ++pages < MAX_PAGES)
+            out
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
-            null
+            emptyList()
         }
     }
 
     companion object {
+        private const val LOOK_BACK_MS = 4 * 3_600_000L
+        private const val MAX_PAGES = 40
         const val PACKAGE = "com.google.android.apps.healthdata"
         fun permissionContract() = PermissionController.createRequestPermissionResultContract()
     }
@@ -351,18 +466,23 @@ class PulseRecorder(
 
     suspend fun record(set: WorkoutSetEntity) {
         val (from, to) = span(set) ?: return
-        val s = monitor.summary(from, to) ?: health.summary(from, to) ?: return
+        val s = whole(monitor.samples(from, to), from, to) ?: whole(health.samples(from, to), from, to) ?: return
         dao.setHeartRate(set.id, s.avg, s.max)
     }
 
+    private fun whole(samples: List<Pair<Long, Int>>, from: Long, to: Long): HrSummary? =
+        if (HrMath.covers(samples, from, to)) HrMath.summarize(samples, from, to) else null
+
     /** Кардио последних дней без пульса: вдруг часы уже выгрузили данные в Health Connect. */
     suspend fun fillMissing(days: Int = 3): Int {
-        if (!health.granted()) return 0
         val since = System.currentTimeMillis() - days * 86_400_000L
         var filled = 0
         dao.cardioWithoutPulse(since).forEach { set ->
             val (from, to) = span(set) ?: return@forEach
-            health.summary(from, to)?.let {
+            val samples = health.samples(from, to).ifEmpty { monitor.samples(from, to) }
+            // Прошли сутки, а отрезок так и не заполнился: больше данных не будет, берём что есть.
+            val late = System.currentTimeMillis() - to > 86_400_000L
+            (if (late) HrMath.summarize(samples, from, to) else whole(samples, from, to))?.let {
                 dao.setHeartRate(set.id, it.avg, it.max)
                 filled++
             }

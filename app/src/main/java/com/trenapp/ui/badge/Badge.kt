@@ -1,6 +1,7 @@
 package com.trenapp.ui.badge
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -102,7 +103,7 @@ fun Badge(id: String, locked: Boolean, size: Dp, modifier: Modifier = Modifier, 
 private val rest = BadgePose()
 private const val SETTLE = 350L
 
-private class Live(val shader: BadgeShader, val art: BadgeArt, val engraving: Map<String, Bitmap>)
+private class Live(val shader: BadgeShader, val art: BadgeArt, val engraving: Map<String, BitmapShader>)
 
 /**
  * Получение: значок вкатывается с оборотом, останавливается, делает своё движение, и по кромке пробегает свет.

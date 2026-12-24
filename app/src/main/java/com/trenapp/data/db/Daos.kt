@@ -1,7 +1,6 @@
 package com.trenapp.data.db
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
@@ -61,8 +60,8 @@ interface ProgramDao {
     @Update
     suspend fun updateDay(d: ProgramDayEntity)
 
-    @Delete
-    suspend fun deleteProgramExercise(e: ProgramExerciseEntity)
+    @Query("DELETE FROM program_exercises WHERE id = :id")
+    suspend fun deleteProgramExerciseById(id: Long)
 
     @Query("UPDATE programs SET isActive = 0")
     suspend fun deactivateAll()
@@ -145,8 +144,10 @@ interface WorkoutDao {
     @Query(
         "SELECT s.id, s.title, s.startedAt, s.finishedAt, s.pausedMs, " +
             "COUNT(ws.id) AS sets, COALESCE(SUM(ws.weight * ws.reps), 0) AS volume " +
-            "FROM workout_sessions s LEFT JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
-            "WHERE s.finishedAt IS NOT NULL GROUP BY s.id ORDER BY s.startedAt DESC LIMIT :limit",
+            // Сначала отбираем тренировки, потом считаем подходы: иначе ради одной строки читалась бы вся история.
+            "FROM (SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL ORDER BY startedAt DESC LIMIT :limit) s " +
+            "LEFT JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
+            "GROUP BY s.id ORDER BY s.startedAt DESC",
     )
     fun observeHistory(limit: Int): Flow<List<SessionSummary>>
 
@@ -171,15 +172,18 @@ interface WorkoutDao {
     fun observeFinishedStartsSince(from: Long): Flow<List<Long>>
 
     /** Все тренировки, начатые в период, включая идущую: чтобы связать с ними приём добавок. */
-    @Query("SELECT id, title, startedAt, finishedAt FROM workout_sessions WHERE startedAt >= :from AND startedAt < :to ORDER BY startedAt")
+    @Query("SELECT id, title, startedAt, finishedAt, pausedMs FROM workout_sessions WHERE startedAt >= :from AND startedAt < :to ORDER BY startedAt")
     fun observeSessionsBetween(from: Long, to: Long): Flow<List<SessionStamp>>
 
     /** Завершённые тренировки за период: для календаря посещаемости. */
     @Query(
-        "SELECT id, title, startedAt, finishedAt FROM workout_sessions " +
+        "SELECT id, title, startedAt, finishedAt, pausedMs FROM workout_sessions " +
             "WHERE finishedAt IS NOT NULL AND startedAt >= :from AND startedAt < :to ORDER BY startedAt",
     )
     fun observeFinishedBetween(from: Long, to: Long): Flow<List<SessionStamp>>
+
+    @Query("SELECT * FROM workout_sets WHERE id = :id")
+    suspend fun getSet(id: Long): WorkoutSetEntity?
 
     @Insert
     suspend fun insertSession(s: WorkoutSessionEntity): Long
@@ -304,7 +308,11 @@ interface PlateauDao {
     @Update
     suspend fun update(step: PlateauStepEntity)
 
-    @Query("UPDATE plateau_steps SET closedAt = :at WHERE sessionId = :sessionId AND closedAt IS NULL")
+    /** Разгрузка засчитана, только если упражнение в этой тренировке сделали. */
+    @Query(
+        "UPDATE plateau_steps SET closedAt = :at WHERE sessionId = :sessionId AND closedAt IS NULL AND EXISTS (" +
+            "SELECT 1 FROM workout_sets ws WHERE ws.sessionId = :sessionId AND ws.exerciseId = plateau_steps.exerciseId AND ws.isDone = 1)",
+    )
     suspend fun closeForSession(sessionId: Long, at: Long)
 
     @Query("UPDATE plateau_steps SET sessionId = NULL WHERE sessionId = :sessionId AND closedAt IS NULL")
@@ -392,7 +400,7 @@ interface FoodDao {
 
 data class FoodUse(val foodId: Long, val times: Int)
 
-data class SessionStamp(val id: Long, val title: String, val startedAt: Long, val finishedAt: Long?)
+data class SessionStamp(val id: Long, val title: String, val startedAt: Long, val finishedAt: Long?, val pausedMs: Long = 0)
 
 data class DayWater(val epochDay: Long, val ml: Int)
 
@@ -486,6 +494,9 @@ interface DiaryDao {
 
     @Query("UPDATE meal_entries SET createdAt = :at WHERE id = :id")
     suspend fun setCreatedAt(id: Long, at: Long)
+
+    @Insert
+    suspend fun insertMeals(list: List<MealEntryEntity>)
 
     @Insert
     suspend fun insertMeal(e: MealEntryEntity): Long

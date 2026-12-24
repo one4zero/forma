@@ -16,7 +16,9 @@ import com.trenapp.domain.PlateauAdvice
 import com.trenapp.domain.StepKind
 import com.trenapp.domain.Trend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -74,10 +76,13 @@ class PlateauRepository(
         val inProgram = items.map { it.exerciseId }.toSet()
         rows.groupBy { it.set.exerciseId }.mapNotNull { (id, list) ->
             val e = byId[id] ?: return@mapNotNull null
-            if (e.trackType == TrackType.CARDIO) return@mapNotNull null
+            if (e.trackType == TrackType.CARDIO || e.isInterval) return@mapNotNull null
             val sessions = ExerciseSession.group(list)
-            val status = Plateau.status(e.trackType, sessions, Plateau.since(id, steps), Plateau.threshold(profile.goal), now)
             val item = items.firstOrNull { it.exerciseId == id }
+            val status = Plateau.status(
+                e.trackType, sessions, Plateau.since(id, steps), Plateau.threshold(profile.goal), now,
+                ceiling = item?.repsMax ?: e.repsMax,
+            )
             val advice = if (status.trend == Trend.STALLED || status.trend == Trend.DECLINING) {
                 advise(e, sessions, status, item, steps, byId.values.toList(), inProgram, now)
             } else {
@@ -95,7 +100,7 @@ class PlateauRepository(
                 }
             }.thenByDescending { it.sessions.lastOrNull()?.startedAt ?: 0L },
         )
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** Застой в упражнениях: сначала те, что в программе. */
     val stalls: Flow<List<ExerciseInsight>> = insights.map { list ->
@@ -213,7 +218,8 @@ class PlateauRepository(
             val pe = s.programExerciseId?.let { programDao.getProgramExercise(it) }
             if (pe != null) {
                 when (s.kind) {
-                    StepKind.RANGE.name -> {
+                    // Упражнение с тех пор заменили: у нового свой диапазон.
+                    StepKind.RANGE.name -> if (pe.exerciseId == s.exerciseId) {
                         val parts = s.fromValue.split("-").mapNotNull { it.toIntOrNull() }
                         if (parts.size == 2) programs.setReps(pe.id, parts[0], parts[1])
                     }

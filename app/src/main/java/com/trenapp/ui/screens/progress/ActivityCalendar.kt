@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -129,7 +130,7 @@ fun ActivityCalendar(
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val program by container.programs.active.collectAsStateWithLifecycle(initialValue = null)
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now()
+    val today = com.trenapp.ui.screens.fasting.rememberNow(60_000).toLocalDate()
     val currentMonth = YearMonth.from(today)
 
     var modeIndex by rememberSaveable { mutableIntStateOf(initialMode.ordinal) }
@@ -138,6 +139,15 @@ fun ActivityCalendar(
     var monthKey by rememberSaveable { mutableIntStateOf(currentMonth.year * 12 + currentMonth.monthValue - 1) }
     val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
     var selectedDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    // Наступил новый день: если смотрели на сегодня, переходим вместе с ним.
+    var knownToday by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    LaunchedEffect(today) {
+        val was = LocalDate.ofEpochDay(knownToday)
+        if (was == today) return@LaunchedEffect
+        if (month == YearMonth.from(was)) monthKey = currentMonth.year * 12 + currentMonth.monthValue - 1
+        if (selectedDay == knownToday) selectedDay = today.toEpochDay()
+        knownToday = today.toEpochDay()
+    }
 
     val first = month.atDay(1)
     val last = month.atEndOfMonth()
@@ -328,7 +338,7 @@ fun ActivityCalendar(
         }
         when (mode) {
             CalendarMode.TRAINING -> {
-                ChartTitle("Тренировки по неделям")
+                ChartTitle("Тренировки по неделям", "пунктир — план ${profile.daysPerWeek}")
                 val counts = IntArray(WEEKS_IN_CHART)
                 recent.forEach { s ->
                     val d = Instant.ofEpochMilli(s.startedAt).atZone(zone).toLocalDate()
@@ -345,7 +355,6 @@ fun ActivityCalendar(
                         )
                     },
                     target = plan.toFloat(),
-                    targetLabel = "план $plan",
                     valueLabels = counts.map { if (it > 0) "$it" else null },
                 )
             }
@@ -365,7 +374,7 @@ fun ActivityCalendar(
                 Legend(listOf(Palette.Protein to "меньше нормы", Palette.Ivory to "в норме", Palette.Fat to "больше"))
             }
             CalendarMode.WATER -> {
-                ChartTitle("Выпито по дням")
+                ChartTitle("Выпито по дням", "пунктир — норма ${formatLiters(waterTarget)}")
                 LevelBars(
                     bars = (1..days).map { d ->
                         val ml = waterByDay[month.atDay(d).toEpochDay()]
@@ -376,7 +385,6 @@ fun ActivityCalendar(
                         )
                     },
                     target = waterTarget.toFloat(),
-                    targetLabel = "норма ${formatLiters(waterTarget)}",
                     selected = selectedIndex,
                     onSelect = selectByIndex,
                 )
@@ -392,8 +400,9 @@ fun ActivityCalendar(
 }
 
 @Composable
-internal fun ChartTitle(text: String) {
+internal fun ChartTitle(text: String, note: String? = null) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+    if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
     Spacer(Modifier.height(10.dp))
 }
 
@@ -796,7 +805,7 @@ private fun FoodDayCell(
 
 @Composable
 internal fun SessionLine(s: SessionStamp, onClick: () -> Unit) {
-    val minutes = (((s.finishedAt ?: s.startedAt) - s.startedAt) / 60_000).toInt()
+    val minutes = (((s.finishedAt ?: s.startedAt) - s.startedAt - s.pausedMs).coerceAtLeast(0) / 60_000).toInt()
     Surface(onClick = onClick, color = Palette.CardHigh, shape = RoundedCornerShape(12.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp),

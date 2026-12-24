@@ -72,13 +72,18 @@ object StartingWeights {
             else -> 1.0
         }
         val step = e.weightStep.takeIf { it > 0 } ?: 2.5
-        val minimum = when (e.equipment) {
-            Equipment.BARBELL -> 20.0
-            Equipment.EZ_BAR -> 10.0
-            else -> 1.0
-        }
+        val minimum = minimum(e.equipment)
+        // Даже пустой гриф тяжеловат: ориентира «по вашему весу» нет, человек подберёт вес сам.
+        if (kg < minimum * 0.8) return null
         // Округляем вниз: начинать легче безопаснее.
         return (floor(kg / step) * step).coerceAtLeast(minimum)
+    }
+
+    /** Легче снаряда не бывает: пустой гриф. */
+    fun minimum(equipment: Equipment): Double = when (equipment) {
+        Equipment.BARBELL -> 20.0
+        Equipment.EZ_BAR -> 10.0
+        else -> 1.0
     }
 
     /** Гантели и гири: вес одного снаряда. */

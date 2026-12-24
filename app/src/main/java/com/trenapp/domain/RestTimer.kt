@@ -48,7 +48,11 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
     val stopwatch: StateFlow<StopwatchState?> = _stopwatch
     private var job: Job? = null
     private var stopwatchJob: Job? = null
-    private var alerted: Long? = null
+
+    /** О каком конце отдыха уже сказали. Подписка нужна уведомлению: после сна телефона оно должно перерисоваться сразу. */
+    private val _alerted = MutableStateFlow<Long?>(null)
+    val alerted: StateFlow<Long?> = _alerted
+    private var targetAlerted: Long? = null
 
     /** Запись отдыха в базу: подход и секунды. Подключается в AppContainer. */
     var recorder: (suspend (setId: Long, seconds: Int) -> Unit)? = null
@@ -84,8 +88,33 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
         job?.cancel()
         signals.cancelRestAlarm()
         _state.value = null
+        dropStopwatch()
+    }
+
+    private fun dropStopwatch() {
         stopwatchJob?.cancel()
+        signals.cancelTargetAlarm()
         _stopwatch.value = null
+    }
+
+    /**
+     * Продолжить таймеры, которые шли до выгрузки приложения. О том, что вышло, пока его не было,
+     * напоминает будильник: здесь не сигналим.
+     */
+    fun restore(rest: RestState?, watch: StopwatchState?) {
+        val t = now()
+        if (rest != null && _state.value == null && rest.startedAt <= t) {
+            if (rest.frozenLeftMs != null || rest.endsAt > t) {
+                schedule(rest)
+            } else {
+                _state.value = rest
+                job = scope.launch { giveUp(rest) }
+            }
+        }
+        if (watch != null && _stopwatch.value == null && watch.startedAt <= t && watch.elapsedMs(t) < MAX_WATCH_MS) {
+            _stopwatch.value = watch
+            if (!watch.paused) watchTarget()
+        }
     }
 
     /**
@@ -115,19 +144,23 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
             val warnAt = s.endsAt - WARN_MS
             if (s.totalMs > WARN_MS * 2 && warnAt > now()) {
                 delay(warnAt - now())
-                if (_state.value == s) signals.restAlmostOver()
+                if (_state.value == s && now() < s.endsAt) signals.restAlmostOver()
             }
             delay((s.endsAt - now()).coerceAtLeast(0))
             if (_state.value == s) onRestEnded(s)
-            // Забыли нажать «Дальше»: через 15 минут перебора записываем отдых и убираем полосу.
-            delay((s.startedAt + MAX_REST_MS - now()).coerceAtLeast(0))
-            if (_state.value == s) finishRest(record = true, extraSetMs = 0)
+            giveUp(s)
         }
     }
 
+    /** Забыли нажать «Дальше»: через 15 минут перебора записываем отдых и убираем полосу. */
+    private suspend fun giveUp(s: RestState) {
+        delay((s.startedAt + MAX_REST_MS - now()).coerceAtLeast(0))
+        if (_state.value == s) finishRest(record = true, extraSetMs = 0)
+    }
+
     private fun onRestEnded(s: RestState) {
-        if (alerted == s.endsAt) return
-        alerted = s.endsAt
+        if (_alerted.value == s.endsAt) return
+        _alerted.value = s.endsAt
         signals.restEnded(s.exerciseName, fromAlarm = false)
     }
 
@@ -135,8 +168,8 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
     fun onAlarm(endsAt: Long, exerciseName: String) {
         val s = _state.value
         if (s != null && s.endsAt == endsAt) {
-            if (alerted == endsAt) return
-            alerted = endsAt
+            if (_alerted.value == endsAt) return
+            _alerted.value = endsAt
             signals.restEnded(s.exerciseName, fromAlarm = true)
         } else if (s == null) {
             // Процесс был перезапущен: состояния нет, но человеку всё равно нужно напомнить.
@@ -155,7 +188,11 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
             }
         }
         _stopwatch.value?.let { w ->
-            if (!w.paused) _stopwatch.value = w.copy(accumulatedMs = w.elapsedMs(t), paused = true)
+            if (!w.paused) {
+                stopwatchJob?.cancel()
+                signals.cancelTargetAlarm()
+                _stopwatch.value = w.copy(accumulatedMs = w.elapsedMs(t), paused = true)
+            }
         }
     }
 
@@ -165,7 +202,7 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
             val left = s.frozenLeftMs ?: return@let
             val shift = (t + left) - s.endsAt
             // Отдых вышел ещё до паузы: о нём уже сигналили.
-            if (left <= 0) alerted = t + left
+            if (left <= 0) _alerted.value = t + left
             schedule(s.copy(endsAt = t + left, startedAt = s.startedAt + shift, frozenLeftMs = null))
         }
         _stopwatch.value?.let { w ->
@@ -185,30 +222,42 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
     /** Останавливает секундомер и возвращает, сколько секунд прошло. */
     fun stopStopwatch(): Int? {
         val w = _stopwatch.value ?: return null
-        stopwatchJob?.cancel()
-        _stopwatch.value = null
+        dropStopwatch()
         return ((w.elapsedMs(now()) + 500) / 1000).toInt()
     }
 
-    fun cancelStopwatch() {
-        stopwatchJob?.cancel()
-        _stopwatch.value = null
-    }
+    fun cancelStopwatch() = dropStopwatch()
+
+    /** Момент, когда секундомер дойдёт до цели; null — цели нет или он на паузе. */
+    private fun targetAt(w: StopwatchState): Long? =
+        if (w.targetSec <= 0 || w.paused) null else w.startedAt - w.accumulatedMs + w.targetSec * 1000L
 
     private fun watchTarget() {
         stopwatchJob?.cancel()
+        signals.cancelTargetAlarm()
         val w = _stopwatch.value ?: return
-        if (w.targetSec <= 0) return
-        val left = w.targetSec * 1000L - w.elapsedMs(now())
-        if (left <= 0) return
+        val at = targetAt(w) ?: return
+        if (at <= now()) return
+        // Как и отдых, дублируем будильником: при погашенном экране телефон спит и delay() вместе с ним.
+        signals.scheduleTargetAlarm(at)
         stopwatchJob = scope.launch {
-            delay(left)
-            if (_stopwatch.value?.setId == w.setId && _stopwatch.value?.paused == false) signals.targetReached()
+            delay((at - now()).coerceAtLeast(0))
+            onTargetAlarm(at)
         }
+    }
+
+    /** Время подхода вышло: по таймеру или по будильнику, что раньше. Сигналим один раз. */
+    fun onTargetAlarm(at: Long) {
+        val w = _stopwatch.value
+        if (w != null && targetAt(w) != at) return
+        if (targetAlerted == at) return
+        targetAlerted = at
+        signals.targetReached()
     }
 
     companion object {
         const val WARN_MS = 10_000L
         const val MAX_REST_MS = 15 * 60_000L
+        const val MAX_WATCH_MS = 4 * 3_600_000L
     }
 }
