@@ -45,10 +45,8 @@ object Palette {
     /** Клетчатка: приглушённый шалфей, чтобы не спорить с лаймом действий. */
     val Fiber = Color(0xFFA3C48E)
     val Danger = Color(0xFFFF8A73)
-    /** Мышца на карте тела, которая на этой неделе не работала. */
-    val MuscleRest = Color(0xFF4A433A)
     /** Нагрузка на мышцу: немного — светло-розовая, полный объём — тёмно-красная, как живая мышца. */
-    val MuscleLight = Color(0xFFF4C9C1)
+    val MuscleLight = Color(0xFFF4C3BA)
     val MuscleMid = Color(0xFFDB5A4F)
     val MuscleFull = Color(0xFFA3191C)
 }

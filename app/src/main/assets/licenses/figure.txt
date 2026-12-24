@@ -1,0 +1,21 @@
+Фигура с мышцами на карте «Мышцы за неделю», в итогах тренировки и месяца сделана из открытых 3D-моделей.
+
+Écorché, автор Charleeh. Лицензия CC BY-SA 4.0.
+github.com/Charleeh/ecorche
+
+BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
+dbarchive.biosciencedbc.jp/en/bodyparts3d
+
+Z-Anatomy, the libre 3D atlas of anatomy (Kousaku Okubo, Gauthier Kervyn). Лицензия CC BY-SA 4.0.
+www.z-anatomy.com
+
+Автор Écorché собрал модель из BodyParts3D и Z-Anatomy, упростил сетки, исправил наложение мышц и сделал стороны зеркальными.
+
+Для FORMA изменено: сделаны плоские виды и лёгкая трёхмерная сетка; мышцы, кисти и стопы немного увеличены; голова сглажена до манекена; структуры сведены в 19 групп мышц; свет посчитан заново; цвет по нагрузке накладывает приложение.
+
+Фигуру и картинки с ней, в том числе те, которыми вы делитесь, можно копировать и менять по той же лицензии CC BY-SA 4.0. Сохраняйте подпись и ту же лицензию.
+
+Материалы даны как есть, без гарантий. Это не медицинское изделие. Авторы моделей не связаны с FORMA и не одобряли её.
+
+Текст лицензии CC BY-SA 4.0: creativecommons.org/licenses/by-sa/4.0/deed.ru
+Текст лицензии CC BY 4.0: creativecommons.org/licenses/by/4.0/deed.ru

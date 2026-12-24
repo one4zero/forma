@@ -22,3 +22,8 @@ captures/
 .claude/
 .impeccable/
 __pycache__/
+
+# Рабочие файлы скриптов фигуры и значков
+/tools/body/work/
+/tools/badges/cache/
+/tools/badges/wip/

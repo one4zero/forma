@@ -96,12 +96,12 @@ class MotivationRepository(
         Achievements.all(
             AchievementData(
                 workouts = workoutDao.observeFinishedStartsSince(0).first().map(::dayOf).sorted(),
-                bestStreak = streak.first().best,
+                streak = streak.first(),
                 sets = workoutDao.observeSetsSince(0).first(),
                 exercises = exercises.first(),
                 food = diaryDao.observeKcalByDay(0, today()).first(),
                 water = diaryDao.observeWaterByDay(0, today()).first(),
-                weighIns = bodyDao.observeWeights().first().size,
+                weighIns = bodyDao.observeWeights().first().map { it.epochDay },
                 profile = profile,
                 targets = NutritionCalculator.targets(profile),
                 fast = store.fastSettings.first(),

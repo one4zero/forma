@@ -1,0 +1,105 @@
+package com.trenapp.ui.components
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.trenapp.ui.theme.Palette
+
+/** Холст картинки, которой делятся: общие для всех картинок фон, шрифт, знак FORMA и подпись о модели тела. */
+class ShareSheet(context: Context, val format: ShareFormat) {
+    val w = format.width
+    val h = format.height
+    val bitmap: Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap).apply { drawColor(Palette.Ground.toArgb()) }
+    val face: Typeface = thinFace(context)
+
+    /** Верх и низ места, где можно ставить текст: в сторис края закрывают кнопки. */
+    val top: Float = maxOf(format.safe.toFloat(), 56f)
+    val bottom: Float = h - maxOf(format.safe.toFloat(), 40f)
+
+    fun paint(size: Float, weight: Int, color: Color = Palette.Ivory, align: Paint.Align = Paint.Align.LEFT) = thinPaint(face, size, weight, color, align)
+
+    /** @param y линия шрифта; @return ширина строки */
+    fun text(s: String, x: Float, y: Float, size: Float, weight: Int, color: Color = Palette.Ivory, align: Paint.Align = Paint.Align.LEFT): Float {
+        val p = paint(size, weight, color, align)
+        canvas.drawText(s, x, y, p)
+        return p.measureText(s)
+    }
+
+    fun measure(s: String, size: Float, weight: Int): Float = paint(size, weight).measureText(s)
+
+    /** Заголовок не шире [width]: длинный становится мельче, а совсем длинный обрезается. */
+    fun shrunk(s: String, x: Float, y: Float, size: Float, weight: Int, width: Float, color: Color = Palette.Ivory) =
+        fitted(s, x, y, (size * width / measure(s, size, weight)).coerceIn(size * 0.6f, size), weight, width, color)
+
+    /** Строка не шире [width]: длинная обрезается многоточием. */
+    fun fitted(s: String, x: Float, y: Float, size: Float, weight: Int, width: Float, color: Color = Palette.Ivory) {
+        val p = paint(size, weight, color)
+        var n = s.length
+        while (n > 1 && p.measureText(cut(s, n)) > width) n--
+        canvas.drawText(cut(s, n), x, y, p)
+    }
+
+    private fun cut(s: String, n: Int) = if (n == s.length) s else s.take(n).trimEnd() + "…"
+
+    fun line(from: Float, to: Float, y: Float) = canvas.drawRect(RectF(from, y - 1f, to, y + 1f), Paint().apply { color = Palette.Divider.toArgb() })
+
+    /** Знак и имя приложения, прижатые к правому краю [right]; [y] — середина строки. @return ширина */
+    fun brand(right: Float, y: Float): Float {
+        val name = paint(34f, 600, Palette.Ivory, Paint.Align.RIGHT)
+        canvas.drawText("FORMA", right, y + 12f, name)
+        val radius = 18f
+        val cx = right - name.measureText("FORMA") - 38f
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = radius * 0.5f }
+        val box = RectF(cx - radius, y - radius, cx + radius, y + radius)
+        canvas.drawArc(box, 34f, 232f, false, ring.apply { color = Palette.Ivory.toArgb() })
+        canvas.drawArc(box, -86f, 112f, false, ring.apply { color = Palette.Lime.toArgb() })
+        canvas.drawCircle(cx, y, radius * 0.24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.Ivory.toArgb() })
+        return right - cx + radius
+    }
+
+    /** «14 → 16 кг»: стрелка нарисована под толщину букв, в шрифте её нет. @return ширина всей записи */
+    fun change(before: String, after: String, right: Float, y: Float, size: Float): Float {
+        val now = text(after, right, y, size, 500, align = Paint.Align.RIGHT)
+        val long = size * 0.8f
+        val head = size * 0.17f
+        val end = right - now - size * 0.32f
+        val mid = y - size * 0.34f
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.055f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = Palette.TextHint.toArgb()
+        }
+        canvas.drawLine(end - long, mid, end, mid, stroke)
+        canvas.drawPath(Path().apply { moveTo(end - head, mid - head); lineTo(end, mid); lineTo(end - head, mid + head) }, stroke)
+        val was = text(before, end - long - size * 0.32f, y, size, 400, Palette.TextHint, Paint.Align.RIGHT)
+        return right - (end - long - size * 0.32f - was)
+    }
+
+    /**
+     * Кто сделал модель тела: лицензия требует подпись на самой картинке. В сторис она стоит уже под границей
+     * [bottom]: там ничего важного, зато фигуре остаётся больше места. @return где кончается место над ней
+     */
+    fun credit(x: Float): Float {
+        val high = CREDIT.size * 25f
+        val below = format.safe > 0
+        val y = if (below) bottom + 20f + high else bottom
+        CREDIT.asReversed().forEachIndexed { i, line -> text(line, x, y - 4f - i * 25f, 19f, 400, Palette.TextHint.copy(alpha = 0.75f)) }
+        return if (below) bottom else y - high - 24f
+    }
+
+    private companion object {
+        val CREDIT = listOf(
+            "Фигура: Écorché, BodyParts3D © DBCLS, Z-Anatomy, с изменениями.",
+            "CC BY-SA 4.0, github.com/Charleeh/ecorche",
+        )
+    }
+}

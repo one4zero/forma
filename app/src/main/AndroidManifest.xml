@@ -34,6 +34,8 @@
         android:maxSdkVersion="30" />
     <!-- Пост: город для времени сухура и ифтара. Спрашивается только по кнопке «Определить». -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Фигура, которую можно повернуть. Без OpenGL ES 3.0 показывается плоская. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="false" />
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="false" />

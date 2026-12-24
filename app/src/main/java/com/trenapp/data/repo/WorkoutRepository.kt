@@ -77,6 +77,8 @@ data class ExerciseResult(
 data class WorkoutResult(
     val session: WorkoutSessionEntity,
     val exercises: List<ExerciseResult>,
+    /** Поднято в прошлой такой же тренировке, кг; null — сравнить не с чем или нечестно. */
+    val volumeBefore: Double? = null,
 ) {
     /** Длительность без пауз. */
     val durationMin: Int
@@ -419,6 +421,8 @@ class WorkoutRepository(
             val record = e.trackType == TrackType.WEIGHT_REPS && before != null && best > before
             ExerciseResult(e, list, record)
         }
-        return WorkoutResult(session, groups)
+        val dayId = session.programDayId
+        val before = if (dayId == null || sets.any { it.deload }) null else dao.previousSame(dayId, session.title, session.fasting, session.startedAt)
+        return WorkoutResult(session, groups, before?.volume?.takeIf { it > 0 })
     }
 }

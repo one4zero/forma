@@ -1,0 +1,183 @@
+package com.trenapp.ui.components
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.OutputStream
+
+/**
+ * Куда пойдёт картинка. Высоты разные, ширина одна.
+ * @param safe сколько сверху и снизу закроют кнопки приложения: текст туда не ставим
+ */
+enum class ShareFormat(val title: String, val height: Int, val safe: Int, val file: String) {
+    STORY("Сторис", 1920, 250, "сторис"),
+    POST("Публикация", 1350, 0, "публикация"),
+    SQUARE("Квадрат", 1080, 0, "квадрат"),
+    ;
+
+    val width: Int get() = 1080
+}
+
+/** Отдаёт нарисованную картинку в другое приложение или сохраняет в файл, который выберет человек. */
+class ImageShare internal constructor(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val draw: suspend () -> Bitmap?,
+    private val pickFile: () -> Unit,
+) {
+    /** Чем закончилась попытка, если об этом стоит сказать. */
+    var status by mutableStateOf<String?>(null)
+        private set
+
+    fun share(fileName: String, title: String) {
+        scope.launch {
+            status = null
+            runCatching {
+                val bmp = draw() ?: error("она ещё рисуется")
+                val file = withContext(Dispatchers.IO) {
+                    File(context.cacheDir, "export").apply { mkdirs() }.resolve(fileName).also { bmp.write(it.outputStream()) }
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = ClipData.newRawUri(file.name, uri)
+                context.startActivity(Intent.createChooser(send, title))
+            }.onFailure { status = "Не удалось подготовить картинку: ${it.message ?: "ошибка"}" }
+        }
+    }
+
+    fun save() = pickFile()
+
+    internal fun saveTo(uri: Uri) {
+        scope.launch {
+            status = runCatching {
+                val bmp = draw() ?: error("картинка ещё рисуется")
+                withContext(Dispatchers.IO) { bmp.write(context.contentResolver.openOutputStream(uri, "wt") ?: error("файл не открылся")) }
+                "Картинка сохранена"
+            }.getOrElse { "Не удалось сохранить: ${it.message ?: "ошибка записи"}" }
+        }
+    }
+
+    private fun Bitmap.write(out: OutputStream) = out.use { compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
+/** @param draw готовая картинка; вызывается по нажатию, поэтому рисовать её заранее не нужно */
+@Composable
+fun rememberImageShare(fileName: String, draw: suspend () -> Bitmap?): ImageShare {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(draw)
+    val name by rememberUpdatedState(fileName)
+    // Ссылки друг на друга: выбор файла запускает кнопка, а результат возвращается сюда же.
+    val holder = remember { arrayOfNulls<ImageShare>(1) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) holder[0]?.saveTo(uri)
+    }
+    return remember { ImageShare(context, scope, { current() }, { picker.launch(name) }).also { holder[0] = it } }
+}
+
+/**
+ * Картинка, которой делятся: выбор формата, предпросмотр и две кнопки. Сначала всегда сторис.
+ *
+ * @param name начало имени файла
+ * @param title заголовок системного окна «Поделиться»
+ * @param content от чего зависит картинка: изменилось — рисуем заново
+ * @param draw рисует картинку нужного формата; вызывается не в главном потоке
+ * @param options что ещё можно настроить, между картинкой и кнопками
+ */
+@Composable
+fun ShareCard(
+    name: String,
+    title: String,
+    description: String,
+    content: Any?,
+    draw: suspend (ShareFormat) -> Bitmap,
+    modifier: Modifier = Modifier,
+    options: @Composable () -> Unit = {},
+) {
+    var format by rememberSaveable { mutableStateOf(ShareFormat.STORY) }
+    val painter by rememberUpdatedState(draw)
+    var image by remember { mutableStateOf<Pair<ShareFormat, Bitmap>?>(null) }
+    LaunchedEffect(format, content) { image = format to withContext(Dispatchers.Default) { painter(format) } }
+    val fileName = "$name-${format.file}.png"
+    // Пока новая картинка рисуется, прежнюю под новым именем не отдаём.
+    val share = rememberImageShare(fileName) { image?.takeIf { it.first == format }?.second }
+
+    Column(modifier) {
+        SegmentedPills(ShareFormat.entries.map { it.title }, format.ordinal, { format = ShareFormat.entries[it] }, container = Palette.CardHigh)
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(PREVIEW), contentAlignment = Alignment.Center) {
+            image?.let { (f, bmp) ->
+                Image(
+                    bmp.asImageBitmap(),
+                    contentDescription = "$description. Формат: ${f.title.lowercase()}",
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.Medium,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(f.width / f.height.toFloat(), matchHeightConstraintsFirst = f == ShareFormat.STORY)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, Palette.CardHighest, RoundedCornerShape(14.dp)),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        options()
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PillButton("Поделиться", { share.share(fileName, title) }, icon = Icons.Rounded.Share, compact = true)
+            Spacer(Modifier.weight(1f))
+            QuietLink("Сохранить", share::save)
+        }
+        share.status?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        }
+    }
+}
+
+/** Высота предпросмотра: сторис целиком и кнопки под ней помещаются на экран без прокрутки. */
+private val PREVIEW = 430.dp

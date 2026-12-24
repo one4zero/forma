@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +45,9 @@ private fun restLabel(sec: Int) = if (sec % 60 == 0) "${sec / 60} мин" else "
 
 /** Страница загрузки: APK и что изменилось в каждой версии. */
 private const val RELEASES_URL = "https://github.com/one4zero/forma/releases"
+
+/** Откуда фигура с мышцами: страница модели и её автора. */
+private const val MODEL_URL = "https://github.com/Charleeh/ecorche"
 
 @Composable
 internal fun rememberVersionName(): String {
@@ -104,7 +109,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
     val version = rememberVersionName()
     val uri = LocalUriHandler.current
 
@@ -146,6 +151,60 @@ fun AboutScreen(onBack: () -> Unit) {
                     onClick = { runCatching { uri.openUri(RELEASES_URL) } },
                 )
             }
+        }
+        item {
+            SoftCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 2.dp)) {
+                Column(Modifier.padding(horizontal = 4.dp)) {
+                    Text("Фигура с мышцами", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Сделана из открытой 3D-модели Écorché, автор Charleeh. Модель собрана из BodyParts3D, " +
+                            "© The Database Center for Life Science, и Z-Anatomy, автор Gauthier Kervyn. " +
+                            "Для FORMA изменена.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                ListRow(
+                    title = "Модель Écorché",
+                    subtitle = "Страница автора на GitHub",
+                    onClick = { runCatching { uri.openUri(MODEL_URL) } },
+                )
+                HorizontalDivider(color = Palette.Divider, modifier = Modifier.padding(horizontal = 4.dp))
+                ListRow(
+                    title = "Лицензии",
+                    subtitle = "Фигура CC BY-SA 4.0, шрифты OFL 1.1",
+                    onClick = onOpenLicenses,
+                )
+            }
+        }
+    }
+}
+
+/** Чужие материалы в приложении и их условия. Тексты лежат в assets/licenses: они обязаны быть внутри APK. */
+@Composable
+fun LicensesScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val texts = remember {
+        listOf("figure.txt", "OFL-Nunito.txt", "OFL-SofiaSans.txt").map { name ->
+            context.assets.open("licenses/$name").bufferedReader().use { it.readText().trim() }
+        }
+    }
+    SubScreen("Лицензии", onBack) {
+        item { LicenseCard("Фигура с мышцами", texts[0]) }
+        item { LicenseCard("Шрифт Nunito", texts[1]) }
+        item { LicenseCard("Шрифт Sofia Sans", texts[2]) }
+    }
+}
+
+@Composable
+private fun LicenseCard(title: String, text: String) {
+    SoftCard {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Spacer(Modifier.height(6.dp))
+        SelectionContainer {
+            Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
     }
 }

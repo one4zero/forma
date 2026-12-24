@@ -150,6 +150,20 @@ interface WorkoutDao {
     )
     fun observeHistory(limit: Int): Flow<List<SessionSummary>>
 
+    /**
+     * Прошлая такая же тренировка: тот же день программы (или с тем же названием) и тоже в пост или не в пост.
+     * Лёгкие недели пропускаются: с ними объём сравнивать нечестно.
+     */
+    @Query(
+        "SELECT s.id, s.title, s.startedAt, s.finishedAt, s.pausedMs, " +
+            "COUNT(ws.id) AS sets, COALESCE(SUM(ws.weight * ws.reps), 0) AS volume " +
+            "FROM workout_sessions s JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
+            "WHERE s.finishedAt IS NOT NULL AND s.startedAt < :before AND s.programDayId IS NOT NULL " +
+            "AND (s.programDayId = :dayId OR s.title = :title) AND s.fasting = :fasting " +
+            "GROUP BY s.id HAVING MAX(ws.deload) = 0 ORDER BY s.startedAt DESC LIMIT 1",
+    )
+    suspend fun previousSame(dayId: Long, title: String, fasting: Boolean, before: Long): SessionSummary?
+
     @Query("SELECT COUNT(*) FROM workout_sessions WHERE finishedAt IS NOT NULL")
     fun observeFinishedCount(): Flow<Int>
 

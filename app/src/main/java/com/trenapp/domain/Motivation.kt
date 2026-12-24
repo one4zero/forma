@@ -16,8 +16,9 @@ fun mondayOf(epochDay: Long): Long =
  * Серия недель, в которые выполнен план тренировок.
  * @param current недель подряд сейчас; эта неделя входит, как только план выполнен
  * @param done сколько тренировок на этой неделе
+ * @param days дни, когда серия впервые дошла до одной, двух, трёх… недель
  */
-data class WeekStreak(val current: Int, val best: Int, val done: Int, val plan: Int) {
+data class WeekStreak(val current: Int, val best: Int, val done: Int, val plan: Int, val days: List<Long> = emptyList()) {
     val weekMet: Boolean get() = done >= plan
     val left: Int get() = (plan - done).coerceAtLeast(0)
 }
@@ -33,22 +34,24 @@ object WeekStreaks {
      */
     fun compute(days: List<Long>, planFor: (monday: Long) -> Int, gentle: (monday: Long) -> Boolean, today: Long): WeekStreak {
         val now = mondayOf(today)
-        val counts = days.groupingBy(::mondayOf).eachCount()
+        val weeks = days.sorted().groupBy(::mondayOf)
         val plan = planFor(now).coerceAtLeast(1)
-        val first = counts.keys.minOrNull() ?: return WeekStreak(0, 0, 0, plan)
+        val first = weeks.keys.minOrNull() ?: return WeekStreak(0, 0, 0, plan)
         var run = 0
-        var best = 0
+        val reached = ArrayList<Long>()
         var week = first
         while (week <= now) {
+            val need = planFor(week).coerceAtLeast(1)
+            val trained = weeks[week].orEmpty()
             when {
-                (counts[week] ?: 0) >= planFor(week).coerceAtLeast(1) -> run++
+                trained.size >= need -> run++
                 week == now || gentle(week) -> Unit
                 else -> run = 0
             }
-            best = maxOf(best, run)
+            if (run > reached.size) reached += trained[need - 1]
             week += 7
         }
-        return WeekStreak(run, best, counts[now] ?: 0, plan)
+        return WeekStreak(run, reached.size, weeks[now].orEmpty().size, plan, reached)
     }
 
     /**

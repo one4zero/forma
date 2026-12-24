@@ -81,6 +81,7 @@ object Routes {
     const val FASTING = "fasting"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
+    const val LICENSES = "licenses"
     const val ACHIEVEMENTS = "achievements"
     const val MONTH_REPORT = "month_report"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
@@ -344,7 +345,10 @@ private fun MainScaffold() {
                 com.trenapp.ui.screens.profile.SettingsScreen(onBack = { nav.back() })
             }
             composable(Routes.ABOUT) {
-                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.back() })
+                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.back() }, onOpenLicenses = { nav.open(Routes.LICENSES) })
+            }
+            composable(Routes.LICENSES) {
+                com.trenapp.ui.screens.profile.LicensesScreen(onBack = { nav.back() })
             }
             composable(Routes.EDIT_PROFILE) {
                 val container = appContainer()

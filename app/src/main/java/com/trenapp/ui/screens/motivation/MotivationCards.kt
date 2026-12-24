@@ -57,7 +57,6 @@ import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -267,7 +266,7 @@ fun MuscleCard() {
             color = Palette.Ivory,
         )
         Text(
-            "Чем темнее красный, тем больше подходов, самый тёмный с ${MuscleWeek.FULL.toInt()} за неделю. Серые не работали. Вспомогательной мышце засчитывается половина подхода.",
+            "Чем темнее красный, тем больше подходов, самый тёмный с ${MuscleWeek.FULL.toInt()} за неделю. Вспомогательной мышце засчитывается половина подхода.",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
@@ -275,49 +274,3 @@ fun MuscleCard() {
 }
 
 private fun setsWord(v: Double): String = if (v % 1.0 == 0.0) plural(v.toInt(), "подход", "подхода", "подходов") else "подхода"
-
-private val dayFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", ru)
-
-/** Одно достижение: полученное светлое, с датой, если её видно; остальные — со шкалой. */
-@Composable
-fun AchievementRow(a: Achievement, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 9.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                a.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (a.unlocked) Palette.Ivory else Palette.TextSecondary,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-            )
-            Text(
-                if (a.unlocked) a.day?.let { LocalDate.ofEpochDay(it).format(dayFormat) } ?: "получено" else a.progress,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (a.unlocked) Palette.TextSecondary else Palette.TextHint,
-            )
-        }
-        Text(a.text, style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
-        if (!a.unlocked) {
-            Spacer(Modifier.height(6.dp))
-            Meter(a.fraction, Palette.TextSecondary, height = 4.dp)
-        }
-    }
-}
-
-/** Новые достижения в итогах тренировки: появляются один раз, со всплеском. */
-@Composable
-fun FreshAchievementsCard(list: List<Achievement>) {
-    var burst by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(500)
-        burst = true
-    }
-    SoftCard {
-        Text(
-            if (list.size == 1) "Новое достижение" else "Новые достижения: ${list.size}",
-            style = MaterialTheme.typography.titleMedium,
-            color = Palette.Ivory,
-            modifier = Modifier.fillMaxWidth().goalBurst(burst, Palette.Ivory, 1.4f),
-        )
-        list.forEach { AchievementRow(it) }
-    }
-}

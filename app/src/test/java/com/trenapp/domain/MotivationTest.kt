@@ -34,10 +34,11 @@ class MotivationTest {
 
     @Test
     fun `current week adds to the streak only when met and never breaks it`() {
-        assertEquals(WeekStreak(2, 2, 1, 3), streak(3, 3, 1, today = mon + 15))
-        assertEquals(WeekStreak(3, 3, 3, 3), streak(3, 3, 3, today = mon + 17))
+        // План — три тренировки: неделя засчитана в день третьей.
+        assertEquals(WeekStreak(2, 2, 1, 3, listOf(mon + 2, mon + 9)), streak(3, 3, 1, today = mon + 15))
+        assertEquals(WeekStreak(3, 3, 3, 3, listOf(mon + 2, mon + 9, mon + 16)), streak(3, 3, 3, today = mon + 17))
         // Неделя кончилась без плана — серия с нуля, лучшая остаётся.
-        assertEquals(WeekStreak(0, 2, 0, 3), streak(3, 3, 1, today = mon + 21))
+        assertEquals(WeekStreak(0, 2, 0, 3, listOf(mon + 2, mon + 9)), streak(3, 3, 1, today = mon + 21))
         assertEquals(WeekStreak(0, 0, 0, 3), streak(today = mon))
     }
 
@@ -104,8 +105,6 @@ class MotivationTest {
         val byId = mapOf("b" to ex("b"), "run" to ex("run", TrackType.CARDIO, listOf(Muscle.CARDIO), listOf(Muscle.CALVES)))
         val load = MuscleWeek.load(listOf(row("b", 1, mon, 50.0, 8), row("b", 1, mon, 50.0, 8), row("run", 1, mon, 0.0, 0)), byId)
         assertEquals(mapOf(Muscle.CHEST to 2.0, Muscle.TRICEPS to 1.0), load)
-        val drawn = (BodyFigure.front + BodyFigure.back).map { it.first }.toSet()
-        assertEquals("на карте есть каждая мышца", MuscleWeek.shown.toSet(), drawn)
     }
 
     @Test
@@ -113,16 +112,20 @@ class MotivationTest {
         val byId = mapOf("barbell_bench_press" to ex("barbell_bench_press"))
         val list = Achievements.all(
             AchievementData(
-                workouts = List(12) { mon + it }, bestStreak = 4,
+                workouts = List(12) { mon + it }, streak = WeekStreak(4, 4, 0, 3, listOf(1, 2, 3, mon + 5)),
                 sets = listOf(row("barbell_bench_press", 1, mon, 80.0, 1, fasting = true)), exercises = byId,
                 food = List(8) { DayKcal(mon + it, 2000.0, if (it == 3) 0.0 else 999.0) }, water = List(7) { DayWater(mon + it, 9000) },
-                weighIns = 3, profile = UserProfile(weightKg = 80.0), targets = targets, fast = FastSettings(), dayOf = { it / day },
+                weighIns = listOf(mon, mon + 1, mon + 2), profile = UserProfile(weightKg = 80.0), targets = targets, fast = FastSettings(), dayOf = { it / day },
             ),
         )
         assertEquals("id не повторяются", list.size, list.map { it.id }.toSet().size)
         val got = list.filter { it.unlocked }.map { it.id }.toSet()
         assertEquals(setOf("w1", "w10", "s4", "bench", "wt7", "f1"), got)
-        assertEquals(mon + 9, list.first { it.id == "w10" }.day)
+        // У каждого полученного виден день: он выгравирован на обороте значка.
+        assertEquals(
+            mapOf("w1" to mon, "w10" to mon + 9, "s4" to mon + 5, "bench" to mon, "wt7" to mon + 6, "f1" to mon),
+            list.filter { it.unlocked }.associate { it.id to it.day },
+        )
         assertEquals("4 из 7", list.first { it.id == "p7" }.progress)
         assertEquals(3, Achievements.longestRun(listOf(5, 1, 2, 3, 3, 7)))
     }
