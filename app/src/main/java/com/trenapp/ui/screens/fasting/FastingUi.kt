@@ -172,9 +172,16 @@ fun FastLine(state: FastState, onClick: () -> Unit, modifier: Modifier = Modifie
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.NightsStay, contentDescription = null, tint = Palette.Ivory, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(state.title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, maxLines = 1, modifier = Modifier.weight(1f))
-            state.trailing?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, maxLines = 1)
+            // Не помещаются рядом — подпись уходит под заголовок: время ифтара обрезать нельзя.
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(state.title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.padding(end = 10.dp))
+                state.trailing?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                }
             }
         }
         state.progress?.let {

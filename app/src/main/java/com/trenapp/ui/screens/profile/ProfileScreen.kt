@@ -100,7 +100,7 @@ fun ProfileScreen(
                     HorizontalDivider(color = Palette.Divider)
                     InfoRow("Активность", profile.activity.title)
                     HorizontalDivider(color = Palette.Divider)
-                    InfoRow("Норма", "${t.kcal} ккал, белки ${t.protein}, жиры ${t.fat}, углеводы ${t.carbs} г")
+                    InfoRow("Норма", "${t.kcal} ккал, белки ${t.protein}, жиры ${t.fat}, углеводы\u00A0${t.carbs}\u00A0г")
                 }
             }
         }

@@ -1,7 +1,7 @@
 package com.trenapp.domain
 
 /** Какой рисунок поставить рядом с приёмом пищи. Рисунок обозначает вид еды, а не точное блюдо. */
-enum class FoodKind { BOWL, SOUP, PLATE, FISH, EGG, FRUIT, VEG, SALAD, BREAD, DAIRY, PASTA, SWEET, DRINK, NUTS, JAR }
+enum class FoodKind { BOWL, GRAIN, SOUP, PLATE, FISH, EGG, FRUIT, VEG, SALAD, BREAD, DAIRY, PASTA, SWEET, DRINK, NUTS, JAR }
 
 object FoodArt {
     private val words: List<Pair<FoodKind, List<String>>> = listOf(
@@ -37,10 +37,8 @@ object FoodArt {
             "блин", "оладь", "пирог", "пирож", "круассан", "хачапур", "чебурек", "сухар",
         ),
         FoodKind.DRINK to listOf("кофе", "чай", "капучино", "латте", "сок", "кола", "пиво", "компот", "вода", "какао", "морс", "напит", "лимонад", "квас", "изотоник"),
-        FoodKind.BOWL to listOf(
-            "каша", "каши", "овсян", "гречк", "гречн", "рис", "булгур", "чечев", "фасол", "картоф", "картош", "пюре", "хлопь", "мюсли",
-            "гранол", "перлов", "пшён", "пшен", "киноа", "нут", "кускус", "манк", "горох",
-        ),
+        FoodKind.GRAIN to listOf("гречк", "гречн", "рис", "булгур", "чечев", "перлов", "пшён", "пшен", "киноа", "кускус", "горох", "нут", "фасол"),
+        FoodKind.BOWL to listOf("каша", "каши", "овсян", "картоф", "картош", "пюре", "хлопь", "мюсли", "гранол", "манк"),
         FoodKind.JAR to listOf("протеин", "гейнер", "креатин", "bcaa", "амино", "предтрен", "витамин", "омега"),
     )
 

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,7 +52,6 @@ import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SegmentedPills
-import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.StepperRow
 import com.trenapp.ui.components.goalBurst
 import com.trenapp.ui.plural
@@ -87,13 +85,17 @@ private fun monthName(d: LocalDate) = d.month.getDisplayName(TextStyle.FULL_STAN
 fun goalTitle(d: LocalDate = LocalDate.now()) = "Цель на ${monthName(d)}"
 
 fun goalText(p: GoalProgress): String = when (p.goal.type) {
-    GoalType.WORKOUTS -> "${p.done} из ${p.goal.target} ${plural(p.goal.target, "тренировки", "тренировок", "тренировок")}"
+    GoalType.WORKOUTS -> if (p.done > p.goal.target) {
+        "${p.done} при плане ${p.goal.target}"
+    } else {
+        "${p.done} из ${p.goal.target} ${plural(p.goal.target, "тренировки", "тренировок", "тренировок")}"
+    }
     GoalType.WATER -> "вода ${p.done} из ${p.goal.target} дн."
     GoalType.PROTEIN -> "белок ${p.done} из ${p.goal.target} дн."
     GoalType.KCAL -> "калории ${p.done} из ${p.goal.target} дн."
 }
 
-/** Цель месяца строкой со шкалой; когда она достигнута, на шкале один раз играет всплеск. */
+/** Цель месяца строкой. Шкала нужна, пока цель впереди; когда она достигнута, один раз играет всплеск. */
 @Composable
 fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
     val store = appContainer().profileStore
@@ -107,8 +109,8 @@ fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
             burst = false
         }
     }
-    Column(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Bottom) {
+    Column(modifier.fillMaxWidth().goalBurst(burst, Palette.Ivory, 1.4f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (p.reached) "${goalTitle(today)} выполнена" else goalTitle(today),
                 style = MaterialTheme.typography.titleSmall,
@@ -117,8 +119,10 @@ fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
             )
             Text(goalText(p), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
-        Spacer(Modifier.height(8.dp))
-        Meter(p.fraction, Palette.Ivory, Modifier.goalBurst(burst, Palette.Ivory, 1.4f), height = 6.dp, animated = true)
+        if (!p.reached) {
+            Spacer(Modifier.height(9.dp))
+            Meter(p.fraction, Palette.Fill, height = 3.dp, animated = true)
+        }
     }
 }
 
@@ -147,7 +151,7 @@ fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
                 },
                 onClick = { sheet = true },
             )
-            Meter(g.fraction, Palette.Ivory, Modifier.padding(bottom = 16.dp), animated = true)
+            if (!g.reached) Meter(g.fraction, Palette.Fill, Modifier.padding(bottom = 16.dp), height = 3.dp, animated = true)
         }
         HorizontalDivider(color = Palette.Divider)
         val s = streak

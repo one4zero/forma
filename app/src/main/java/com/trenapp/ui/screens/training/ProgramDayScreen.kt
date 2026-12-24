@@ -1,63 +1,38 @@
 package com.trenapp.ui.screens.training
 
-import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.components.PagePad
-import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.PlannedExercise
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
-import com.trenapp.ui.components.ExerciseThumb
+import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.exercisesCount
@@ -114,9 +89,8 @@ fun ProgramDayScreen(
                     )
                 }
             }
-            itemsIndexed(d.exercises, key = { _, it -> it.item.id }) { _, pe ->
-                com.trenapp.ui.components.Hairline()
-                PlannedRow(pe, container.exerciseImages.frames(pe.exercise.id)) { sheetFor = pe }
+            itemsIndexed(d.exercises, key = { _, it -> it.item.id }) { i, pe ->
+                DrawingRow(container.exerciseImages.frames(pe.exercise.id), pe.exercise.name, planLabel(pe), line = i > 0, onClick = { sheetFor = pe })
             }
             item {
                 Spacer(Modifier.height(12.dp))
@@ -147,27 +121,5 @@ fun ProgramDayScreen(
             onOpenExercise = onOpenExercise,
             onReplace = onReplace,
         )
-    }
-}
-
-@Composable
-internal fun PlannedRow(
-    pe: PlannedExercise,
-    frames: List<String>,
-    onClick: () -> Unit,
-) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().wideClick(onClick = onClick).padding(vertical = 10.dp).heightIn(min = 62.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ExerciseThumb(frames)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(pe.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(2.dp))
-                Text(planLabel(pe), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-            }
-        }
     }
 }

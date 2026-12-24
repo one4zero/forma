@@ -1,10 +1,21 @@
 package com.trenapp.ui.components
 
-import com.trenapp.ui.theme.tabular
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.trenapp.ui.theme.Figure
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.verticalScroll
 
@@ -44,10 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.delay
 
-/**
- * Компактное числовое поле для таблицы подходов: крупная цифра по центру,
- * единица измерения мелко под ней.
- */
+/** Числовое поле: у текущего подхода число крупно и единица рядом с ним, у остальных единица под числом. */
 @Composable
 fun NumberField(
     value: String,
@@ -57,13 +65,14 @@ fun NumberField(
     decimal: Boolean = false,
     enabled: Boolean = true,
     dimmed: Boolean = false,
-    /** Подход, который делают сейчас: цифра крупная, вместо подложки черта снизу. */
+    /** Подход, который делают сейчас: поле на полосе, число крупно слева, единица рядом. */
     big: Boolean = false,
 ) {
-    val number = if (big) MaterialTheme.typography.displaySmall.capped().tabular() else MaterialTheme.typography.titleMedium
+    val number = if (big) Figure.field.capped() else MaterialTheme.typography.titleMedium
     val focus = LocalFocusManager.current
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     var focused by remember { mutableStateOf(false) }
+    val requester = remember { FocusRequester() }
     if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     // При фокусе выделяем всё число: в зале проще сразу набрать новое, чем стирать старое.
     LaunchedEffect(focused) {
@@ -72,56 +81,82 @@ fun NumberField(
             field = field.copy(selection = TextRange(0, field.text.length))
         }
     }
-    Box(
-        modifier
-            .then(
-                if (big) {
-                    Modifier.drawBehind {
-                        val h = (if (focused) 2.dp else 1.dp).toPx()
-                        drawRect(if (focused) Palette.Lime else Palette.TextHint, Offset(0f, size.height - h), Size(size.width, h))
-                    }
-                } else {
-                    Modifier.clip(ControlShape).background(if (dimmed) Palette.Card else Palette.CardHigh)
-                },
-            )
-            .heightIn(min = 54.dp)
-            .padding(top = 2.dp, bottom = if (big) 6.dp else 3.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicTextField(
-                value = field,
-                onValueChange = { v ->
-                    val filtered = v.text.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }.take(6).replace('.', ',')
-                    field = if (filtered == v.text) v else TextFieldValue(filtered, TextRange(filtered.length))
-                    if (filtered != value) onValueChange(filtered)
-                },
-                enabled = enabled,
-                singleLine = true,
-                textStyle = number.copy(
-                    color = if (dimmed) Palette.TextSecondary else Palette.Ivory,
-                    textAlign = TextAlign.Center,
-                ),
-                cursorBrush = SolidColor(Palette.Lime),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp)
-                    .onFocusChanged { focused = it.isFocused },
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                        if (field.text.isEmpty()) {
-                            Text("—", style = number, color = Palette.TextHint)
-                        }
-                        inner()
-                    }
-                },
-            )
-            Text(unit, style = MaterialTheme.typography.labelSmall, color = Palette.TextHint)
+    val input: @Composable (Modifier, TextStyle) -> Unit = { m, number ->
+        BasicTextField(
+            value = field,
+            onValueChange = { v ->
+                val filtered = v.text.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }.take(6).replace('.', ',')
+                field = if (filtered == v.text) v else TextFieldValue(filtered, TextRange(filtered.length))
+                if (filtered != value) onValueChange(filtered)
+            },
+            enabled = enabled,
+            singleLine = true,
+            textStyle = number.copy(
+                color = if (dimmed) Palette.TextSecondary else Palette.Ivory,
+                textAlign = if (big) TextAlign.Start else TextAlign.Center,
+            ),
+            cursorBrush = SolidColor(Palette.Lime),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            modifier = m.focusRequester(requester).onFocusChanged { focused = it.isFocused },
+            decorationBox = { inner ->
+                Box(contentAlignment = if (big) Alignment.CenterStart else Alignment.Center) {
+                    if (field.text.isEmpty()) Text("—", style = number, color = Palette.TextHint)
+                    inner()
+                }
+            },
+        )
+    }
+    if (big) {
+        val keyboard = LocalSoftwareKeyboardController.current
+        val measurer = rememberTextMeasurer()
+        val unitStyle = MaterialTheme.typography.bodySmall.capped(1.15f)
+        BoxWithConstraints(
+            modifier
+                .clip(ControlShape)
+                .background(Palette.Field)
+                .then(if (focused) Modifier.border(2.dp, Palette.Lime, ControlShape) else Modifier)
+                // Нажимают на всё поле, а не только на цифры. Клавиатуру зовём сами: если её спрятали
+                // жестом «назад», поле остаётся в фокусе и второй раз её не поднимает.
+                .clickable(interactionSource = null, indication = null) { requester.requestFocus(); keyboard?.show() }
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            // Число видно целиком: «102,5» на узком телефоне становится мельче, а не теряет первую цифру.
+            val room = constraints.maxWidth - measurer.measure(unit, unitStyle).size.width - with(LocalDensity.current) { 9.dp.toPx() }
+            val need = measurer.measure(field.text.ifEmpty { "—" }, number).size.width
+            val k = (room / need).coerceIn(0.5f, 1f)
+            Row {
+                input(
+                    Modifier.weight(1f, fill = false).width(IntrinsicSize.Min).widthIn(min = 20.dp).alignByBaseline(),
+                    if (k < 1f) number.copy(fontSize = number.fontSize * k) else number,
+                )
+                Text(
+                    unit,
+                    style = unitStyle,
+                    color = Palette.TextSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 6.dp).alignByBaseline(),
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier
+                .clip(ControlShape)
+                .background(if (dimmed) Palette.Card else Palette.Field)
+                .heightIn(min = 54.dp)
+                .padding(top = 2.dp, bottom = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            input(Modifier.fillMaxWidth().padding(horizontal = 6.dp), number)
+            Text(unit, style = MaterialTheme.typography.labelSmall, color = Palette.TextSecondary)
         }
     }
 }

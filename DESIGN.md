@@ -1,33 +1,41 @@
 ---
 name: FORMA
-description: Gym diary drawn like a technical sheet; big numbers, thin rules, one bright colour that means "press here".
+description: Gym diary drawn like a technical sheet; one big number per screen on one calm band, one bright colour that means "press here".
 colors:
   ground: "#1A1714"
   card: "#25211C"
   card-high: "#2F2A24"
   card-highest: "#3A342D"
   divider: "#38322B"
+  nav-bar: "#25211C"
+  slab: "#2B2620"
+  field: "#40392F"
+  track: "#4A433A"
+  fill: "#D8D0C4"
+  big: "#E9E2D7"
   ivory: "#F5EFE6"
-  text-secondary: "#B8B0A5"
-  text-hint: "#968E83"
+  text-secondary: "#C9C2B8"
+  text-hint: "#A8A196"
   lime: "#C5F82A"
   on-lime: "#1A1714"
   mark: "#DE2E26"
   danger: "#FF8A73"
 typography:
-  figure-huge: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "104sp" }
-  figure-large: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "64sp" }
-  figure-medium: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "50sp" }
-  figure-small: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "28sp" }
+  figure-huge: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "54sp" }
+  figure-large: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "42sp" }
+  figure-timer: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "36sp" }
+  figure-medium: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "32sp" }
+  figure-field: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "30sp" }
+  figure-small: { fontFamily: "Sofia Sans Semi Condensed", fontSize: "23sp" }
 rounded:
   control: "6dp"
 spacing:
   page: "24dp"
 components:
-  button-primary: { backgroundColor: "{colors.lime}", textColor: "{colors.on-lime}", rounded: "{rounded.control}", height: "58dp" }
+  button-primary: { backgroundColor: "{colors.lime}", textColor: "{colors.on-lime}", rounded: "{rounded.control}", height: "52dp" }
   button-tonal: { backgroundColor: "{colors.card-high}", textColor: "{colors.ivory}", rounded: "{rounded.control}", height: "48dp" }
   chip-selected: { backgroundColor: "{colors.ivory}", textColor: "{colors.ground}", rounded: "{rounded.control}" }
-  nav-bar: { backgroundColor: "{colors.ground}", textColor: "{colors.text-secondary}" }
+  nav-bar: { backgroundColor: "{colors.nav-bar}", textColor: "{colors.text-hint}" }
 ---
 
 # Design System: FORMA
@@ -36,54 +44,60 @@ Values live in `ui/theme/Theme.kt`; shared parts in `ui/components`. If this fil
 
 ## Overview
 
-FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes from a technical drawing: white line figures with the working muscle in red, large numbers, thin rules between sections, no cards. Each screen answers one question first and keeps the rest a tap away.
+FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes from a technical drawing: white line figures with the working muscle in red, one large number, one calm band that holds the answer, no cards. Each screen answers one question first and keeps the rest a tap away.
 
 - **Главная** is a dashboard: next training day, what is left to eat, protein, water, weight, the week. It has no "start" button; while a workout runs it shows «Продолжить».
-- **Тренировки** is where a workout starts.
+- **Тренировки** is where a workout starts: the whole day as one list, the start button pinned under it.
 - **Питание** starts with kcal left and one button for the meal of the hour.
-- **Прогресс** starts with body weight and the three lifts that grew most. Charts, muscles, calendar and history are second-level screens.
+- **Прогресс** starts with body weight, what it means for the goal, and the three lifts that grew most. Charts, muscles, calendar and history are second-level screens.
 
 ## Colors
 
 - **Lime** marks what can be pressed as the main action, and the active tab icon. It never decorates and never shows data.
-- **Red (`mark`)** is only for the working muscle, today in the week strip, the pointer on the weight ruler and the accent in food drawings. It never means an error.
+- **Red** is only for the working muscle in drawings and on the muscle map. It never means an error.
 - **Danger** is for a missed target or a destructive confirm inside a dialog.
-- **Ivory** is for numbers, titles, filled bars and the selected chip. **Text-secondary** is for notes, **text-hint** for the least important.
-- Surfaces lighter than the ground exist only for controls, sheets, dialogs and menus. Dialogs and sheets are `card`; fields inside them are `card-high`, so the field stays visible.
+- **Ivory** is for names, labels, numbers in text and the selected chip. Figures of 32 sp and more are `big`, a little darker, so they lead by size and do not glare. **Text-secondary** is for units, targets and notes, **text-hint** for the least important.
+- The name of a value («Белок», «Вес») is ivory, its unit is grey. When both are grey there is nothing to scan.
+- **`slab`** is the one band per screen, edge to edge: it carries the main answer and what can be done with it. On «Тренировки» it is replaced by the pinned button. Fields on it are `field`, bars are `fill` on `track`.
+- Other surfaces lighter than the ground exist only for controls, sheets, dialogs and menus. Dialogs and sheets are `card`; fields inside them are `card-high`, so the field stays visible.
 
 ## Typography
 
 One family: Sofia Sans Semi Condensed, with Russian letter forms (`localeList ru`) and tabular digits (`.tabular()`). The thin face stays only in the workout digest and shared pictures.
 
-- The largest thing on a screen is a number or the name of the training day.
+- One thing of 42–54 sp per screen and at most one near 32 sp; everything else is 23 sp or less. Weight 700 at most for figures: larger and heavier sizes were tried and felt airless.
 - Large figures use `FigureText` and `capped()`: the system font scale enlarges them by 1.1 at most, and they shrink instead of being cut.
 - Check every layout at font scale 1.0, 1.15 and 1.3. A name wraps; it does not end in "…" when there is room for another line.
 - The font lacks U+2009 and U+202F: use an ordinary or a no-break space.
 
 ## Layout
 
+- Air comes from size, not from fewer rows: a list row is at least 76 dp with 10 dp above and below, a new section starts 28–30 dp lower, a slab has 22–24 dp inside.
 - Page margin 24 dp (`PagePad`). Text, buttons and rules share that edge.
-- Sections are separated by `Hairline`, not by boxes. `SoftCard` is only a section with a rule above it.
-- Grids with drawings and the facts grid run to the screen edges (`fullBleed`).
+- Names, headings and buttons share one left edge, 24 dp. A drawing in a list stands on the right, after the text, so the eye goes straight down the names. Only `FactLine` has a second column: values start at 124 dp (`LabelColumn` = 100 dp).
+- `Hairline` stands only between rows of one list. Sections are separated by space and a heading. `SoftCard` is a section with a rule above it on inner screens.
 
 ## Shapes
 
-Buttons, chips, fields: radius 6 dp. Bars: 5 dp high, square ends. Circles only for a done set, calendar days and weekday choice.
+Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, square ends. Circles only for calendar days and weekday choice; a done set or day is a plain tick.
 
 ## Components
 
 - **Buttons.** One lime button per screen. Next to it a tonal button or a quiet text link.
 - **Rows (`ListRow`).** Title, a grey note under it, a value on the right, a chevron if it opens something.
-- **Drawings.** `ExerciseThumb` in lists, `ExerciseCell` in the day grid, `ExerciseDrawing` when large. Every exercise has two frames. Food drawings (`FoodArt`, `food_*.xml`) are small; numbers and names lead.
-- **Weight ruler.** Only on «Прогресс». Rulers and scales were tried for food and rejected.
-- **Week strip.** Seven ticks: tall ivory for a training day, red for today until it has a workout, short grey for the rest.
+- **Exercise rows (`DrawingRow`).** Name and note on the left, drawing 72 × 54 dp on the right, after it a value if there is one. Same in the day, the whole programme, the library, «Дальше» in a workout and «Сила растёт». Done exercises in a workout have no drawing.
+- **Value rows (`FactLine`).** Label, value with its unit. No bar: «72 из 187 г» already says it.
+- **Drawings.** `ExerciseThumb` in lists, `ExerciseDrawing` when large. In lists the lines are evened out to about 5:1 (`evenStrokes`): thinner than a pixel they fade next to text. Red is not boosted. Every exercise has two frames. Food drawings (`FoodArt`, `food_*.xml`) are small; numbers and names lead.
+- **Weight.** The line of weigh-ins is the top edge of the slab, under it what changed and whether the pace fits the goal. No rulers, ticks or pointers anywhere: they look like a control to turn.
+- **Week strip.** Day names, under them a tick for a workout and a dot for the rest. Today is ivory.
 - **Charts.** Ivory line, grey axis, no fill colour of their own.
 - **Muscle map.** Pink to dark red by number of sets.
 
 ### Workout
 
-- One exercise at a time: name with its drawing, last result, sets. The active set has two large numbers; done sets are one line with a small check.
+- One exercise at a time: name with its drawing, last result, sets. The active set has two filled fields with the unit beside the number; done sets are one line with a small tick.
 - When all sets are done the lime button becomes «Завершить упражнение», with «Ещё подход» beside it.
+- Actions with the exercise and with the workout are in one menu at the top.
 - Rest and pause live in a strip at the bottom and never cover the sets.
 - «Дальше» and «Сделано» are lists below. A tap switches to that exercise.
 - «Завершить тренировку» is quiet and at the very end until everything is done.
@@ -99,5 +113,6 @@ Buttons, chips, fields: radius 6 dp. Bars: 5 dp high, square ends. Circles only 
 - No emoji. No icons on tiles, circles or capsules.
 - No red "delete" button on a screen, no cross on a list row.
 - No advice cards on the dashboard or in the diary: a row or a link opens them.
+- No read-only element that looks like a picker, dial or slider.
 - No «+250 мл» button: water amounts are in a sheet.
 - No gradients, shadows, or all-caps labels.

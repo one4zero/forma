@@ -22,19 +22,29 @@ import com.trenapp.R
 /**
  * «Чертёж»: тёплый тёмный лист, светлые линии и крупные цифры, разделы отделены тонкой чертой.
  * Лайм означает «сюда нажимают»: главная кнопка, активная вкладка, ссылка-действие.
- * Красный показывает то, на что смотрят: рабочую мышцу, белок в рисунке еды, отметку на шкале.
+ * Красный стоит только на мышцах: он показывает, что работает.
  */
 object Palette {
     val Ground = Color(0xFF1A1714)
-    val NavBar = Ground
     val Card = Color(0xFF25211C)
+    /** Низ экрана: вкладки, закреплённая кнопка. */
+    val NavBar = Card
+    /** Спокойная полоса во всю ширину под главным на экране: одна на экран. */
+    val Slab = Color(0xFF2B2620)
+    /** Поле ввода на полосе. */
+    val Field = Color(0xFF40392F)
+    /** Незаполненная часть шкалы на полосе и заполненная часть любой шкалы. */
+    val Track = Color(0xFF4A433A)
+    val Fill = Color(0xFFD8D0C4)
     val CardHigh = Color(0xFF2F2A24)
     val CardHighest = Color(0xFF3A342D)
     val Divider = Color(0xFF38322B)
 
     val Ivory = Color(0xFFF5EFE6)
-    val TextSecondary = Color(0xFFB8B0A5)
-    val TextHint = Color(0xFF968E83)
+    /** Самые крупные числа и названия чуть мягче остального текста, чтобы не слепили. */
+    val Big = Color(0xFFE9E2D7)
+    val TextSecondary = Color(0xFFC9C2B8)
+    val TextHint = Color(0xFFA8A196)
 
     val Lime = Color(0xFFC5F82A)
     val LimeSoft = Color(0xFF3B4220)
@@ -47,8 +57,6 @@ object Palette {
     /** Клетчатка: приглушённый шалфей, чтобы не спорить с лаймом действий. */
     val Fiber = Color(0xFFA3C48E)
     val Danger = Color(0xFFFF8A73)
-    /** Отметка «сейчас» на шкалах, мышцы и белок на рисунках. Не означает ошибку. */
-    val Mark = Color(0xFFDE2E26)
     /** Нагрузка на мышцу: немного — светло-розовая, полный объём — тёмно-красная, как живая мышца. */
     val MuscleLight = Color(0xFFF4C3BA)
     val MuscleMid = Color(0xFFDB5A4F)
@@ -107,12 +115,17 @@ private fun style(size: Int, weight: Int, line: Int, spacing: Double = 0.0) = Te
     localeList = LocaleList("ru"),
 )
 
-/** Самые крупные числа и названия: вес тела, остаток калорий, день программы, отдых. */
+/**
+ * Самые крупные числа и названия: вес тела, остаток калорий, день программы, отдых.
+ * Цифры не сжаты: при плотном наборе «1624» слипается в одно пятно.
+ */
 object Figure {
-    val huge = style(104, 850, 96, -0.025)
-    val large = style(64, 850, 62, -0.025)
-    val medium = style(50, 850, 50, -0.02)
-    val small = style(28, 800, 32, -0.01)
+    val huge = style(54, 700, 54, 0.005)
+    val large = style(42, 700, 44, -0.005)
+    val timer = style(36, 700, 40, 0.005)
+    val medium = style(32, 700, 36, 0.005)
+    val field = style(30, 700, 36, 0.005)
+    val small = style(23, 700, 28)
 }
 
 /** Цифры, которые меняются на глазах: все одной ширины, чтобы строка не дрожала. */
@@ -125,19 +138,19 @@ val AxisStyle = style(12, 500, 14).copy(color = Palette.TextHint)
 private val typography = Typography(
     displayLarge = Figure.large,
     displayMedium = Figure.medium,
-    displaySmall = style(40, 850, 42, -0.02),
-    headlineLarge = style(40, 850, 42, -0.02),
-    headlineMedium = style(32, 850, 34, -0.015),
-    headlineSmall = style(25, 800, 29, -0.01),
-    titleLarge = style(22, 750, 27),
-    titleMedium = style(19, 700, 24),
-    titleSmall = style(18, 650, 23),
-    bodyLarge = style(18, 450, 24),
-    bodyMedium = style(17, 450, 23),
-    bodySmall = style(16, 450, 21),
-    labelLarge = style(17, 700, 21),
-    labelMedium = style(15, 600, 19),
-    labelSmall = style(14, 500, 17),
+    displaySmall = style(32, 750, 36, -0.01),
+    headlineLarge = style(32, 750, 36, -0.01),
+    headlineMedium = style(27, 750, 31, -0.01),
+    headlineSmall = style(21, 700, 26),
+    titleLarge = style(19, 700, 25),
+    titleMedium = style(17, 650, 23),
+    titleSmall = style(17, 600, 22),
+    bodyLarge = style(16, 450, 23),
+    bodyMedium = style(16, 450, 22),
+    bodySmall = style(15, 450, 20),
+    labelLarge = style(16, 650, 20),
+    labelMedium = style(14, 600, 18),
+    labelSmall = style(13, 500, 16),
 )
 
 /** Один радиус на всё, что нажимают; поля и панели такие же. Круг остался только у отметок дней и подходов. */

@@ -1,20 +1,15 @@
 package com.trenapp.ui.screens.training
 
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
-import com.trenapp.ui.components.ExerciseCell
-import com.trenapp.ui.components.Hairline
+import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,17 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -52,19 +42,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.trenapp.data.model.BodyPart
 import com.trenapp.data.model.Muscle
-import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.ActiveProgram
-import com.trenapp.data.repo.PlannedExercise
 import com.trenapp.data.repo.ProgramDayView
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
@@ -80,8 +64,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Вся программа на одном экране. Сверху закреплены вкладки дней: видно, какой день
- * сейчас на экране, и можно сразу перейти к нужному. Упражнения идут плитками с
- * картинкой в порядке выполнения; нажатие открывает правку.
+ * сейчас на экране, и можно сразу перейти к нужному. Упражнения идут списком с
+ * рисунками в порядке выполнения; нажатие открывает правку.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -104,7 +88,7 @@ fun ProgramOverviewScreen(
         // Индекс первой строки каждого дня в списке: шапка и вкладки занимают 0 и 1.
         val dayStarts = remember(p) {
             var i = 2
-            p.days.map { d -> i.also { i += 1 + (d.exercises.size + 1) / 2 + 1 } }
+            p.days.map { d -> i.also { i += 1 + d.exercises.size + 1 } }
         }
         var tabsHeight by remember { mutableIntStateOf(0) }
         // Текущий день — тот, чья строка первой видна под вкладками.
@@ -137,22 +121,16 @@ fun ProgramOverviewScreen(
                 item(key = "day-${d.day.id}") {
                     DayHeader(d, dayIdx + 1, onRename = { renaming = d })
                 }
-                val rows = d.exercises.withIndex().chunked(2)
-                items(rows.size, key = { r -> "row-${d.day.id}-${rows[r].first().value.item.id}" }) { r ->
-                    if (r == 0) Hairline()
-                    Row(Modifier.height(IntrinsicSize.Min)) {
-                        rows[r].forEach { (i, pe) ->
-                            ExerciseCell(
-                                title = "${i + 1}. ${pe.exercise.name}",
-                                detail = planLabel(pe),
-                                frames = container.exerciseImages.frames(pe.exercise.id),
-                                left = i % 2 == 0,
-                                onClick = { sheetFor = pe.item.id },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                        if (rows[r].size == 1) Spacer(Modifier.weight(1f))
-                    }
+                items(d.exercises.size, key = { i -> "row-${d.day.id}-${d.exercises[i].item.id}" }) { i ->
+                    val pe = d.exercises[i]
+                    DrawingRow(
+                        frames = container.exerciseImages.frames(pe.exercise.id),
+                        title = pe.exercise.name,
+                        note = planLabel(pe),
+                        modifier = Modifier.padding(horizontal = PagePad),
+                        line = i > 0,
+                        onClick = { sheetFor = pe.item.id },
+                    )
                 }
                 item(key = "add-${d.day.id}") {
                     TonalButton(

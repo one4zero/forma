@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import kotlin.math.abs
 import com.trenapp.data.model.Goal
 
 data class WeighIn(val epochDay: Long, val kg: Double)
@@ -59,6 +60,61 @@ object WeightTrend {
             else -> PaceVerdict.Status.ON_TRACK
         }
         return PaceVerdict(kgPerWeek, r, status)
+    }
+
+    /** Взвешивания последнего месяца: по ним считают изменение и рисуют линию. Одно или ни одного, если сравнивать не с чем. */
+    fun recent(points: List<WeighIn>, today: Long): List<WeighIn> {
+        val all = points.filter { it.epochDay <= today }
+        if (all.size < 2) return all
+        val last = all.last()
+        val from = all.firstOrNull { it.epochDay >= last.epochDay - 30 && it.epochDay < last.epochDay } ?: all[all.size - 2]
+        return all.filter { it.epochDay >= from.epochDay }
+    }
+
+    /**
+     * Одна строка под изменением веса [change]: подходит ли темп для цели. Темп считается по всем взвешиваниям,
+     * а изменение по двум крайним, поэтому слова «растёт» и «падает» стоят, только когда они об одном.
+     */
+    fun note(goal: Goal, v: PaceVerdict, change: Double): String {
+        val shown = Math.round(change * 10) / 10.0
+        val aimed = goal == Goal.FAT_LOSS || goal == Goal.MUSCLE_GAIN
+        if (v.status == PaceVerdict.Status.ON_TRACK && !aimed) return pace(goal, v)
+        return when {
+            shown == 0.0 || abs(v.kgPerWeek) < FLAT && abs(shown) < 0.3 -> when (goal) {
+                Goal.FAT_LOSS -> "Вес держится, а цель похудеть"
+                Goal.MUSCLE_GAIN -> "Вес держится, а цель набрать массу"
+                else -> "Вес держится"
+            }
+            shown * v.kgPerWeek < 0 -> "Вес колеблется, темп пока неясен"
+            else -> pace(goal, v)
+        }
+    }
+
+    /** Темп меньше этого, кг в неделю, не отличить от обычных колебаний веса. */
+    private const val FLAT = 0.05
+
+    private fun pace(goal: Goal, v: PaceVerdict): String = when (v.status) {
+        PaceVerdict.Status.ON_TRACK -> when (goal) {
+            Goal.FAT_LOSS -> "Для похудения темп подходит"
+            Goal.RECOMP -> "Для рельефа темп подходит"
+            Goal.MUSCLE_GAIN -> "Для набора массы темп подходит"
+            Goal.STRENGTH -> "Для силы темп подходит"
+            Goal.FITNESS -> "Вес держится, так и нужно"
+        }
+        PaceVerdict.Status.BELOW -> when (goal) {
+            Goal.FAT_LOSS -> "Быстрее безопасного темпа"
+            Goal.RECOMP -> "Быстрее, чем нужно для рельефа"
+            Goal.MUSCLE_GAIN -> if (v.kgPerWeek < 0) "Вес падает, а цель набрать массу" else "Медленнее, чем нужно для массы"
+            Goal.STRENGTH -> "Вес падает, для силы его лучше держать"
+            Goal.FITNESS -> "Вес снижается"
+        }
+        PaceVerdict.Status.ABOVE -> when (goal) {
+            Goal.FAT_LOSS -> if (v.kgPerWeek > 0) "Вес растёт, а цель похудеть" else "Медленнее, чем нужно для похудения"
+            Goal.RECOMP -> "Вес растёт, для рельефа это лишнее"
+            Goal.MUSCLE_GAIN -> "Быстрее, чем нужно для массы"
+            Goal.STRENGTH -> "Вес растёт быстрее, чем нужно"
+            Goal.FITNESS -> "Вес растёт"
+        }
     }
 
     /** Что сделать, если темп не в коридоре. Для темпа в коридоре — короткое подтверждение. */

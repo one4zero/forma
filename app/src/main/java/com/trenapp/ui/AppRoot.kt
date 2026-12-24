@@ -449,8 +449,8 @@ private fun BottomBar(nav: NavHostController, current: String?) {
                     selectedIconColor = Palette.Lime,
                     selectedTextColor = Palette.Ivory,
                     indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unselectedIconColor = Palette.TextSecondary,
-                    unselectedTextColor = Palette.TextSecondary,
+                    unselectedIconColor = Palette.TextHint,
+                    unselectedTextColor = Palette.TextHint,
                 ),
             )
         }

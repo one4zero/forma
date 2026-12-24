@@ -1,12 +1,10 @@
 package com.trenapp.ui.screens.training
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxHeight
+import com.trenapp.ui.components.FitTitle
+import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.layout.offset
 import com.trenapp.ui.theme.Figure
 import com.trenapp.ui.components.ScreenHeader
-import com.trenapp.ui.components.fullBleed
-import com.trenapp.ui.components.ExerciseCell
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.PagePad
@@ -23,15 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,22 +37,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.ActiveProgram
-import com.trenapp.data.repo.ProgramDayView
 import com.trenapp.domain.ProgramAdvisor
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
-import com.trenapp.ui.components.ExerciseThumb
 import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.theme.Palette
@@ -68,8 +56,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Вкладка «Тренировки»: ближайший день программы сеткой рисунков и кнопка «Начать»,
- * ниже остальные дни, все упражнения и свободная тренировка.
+ * Вкладка «Тренировки»: ближайший день программы списком упражнений, ниже остальные дни, все упражнения
+ * и свободная тренировка. Кнопка «Начать» всегда под рукой, над вкладками.
  */
 @Composable
 fun TrainingScreen(
@@ -135,26 +123,35 @@ fun TrainingScreen(
         val days = list.map { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
         com.trenapp.domain.Schedule.label(com.trenapp.domain.Schedule.nextDate(days, p.program.daysPerWeek, today), today)
     }.orEmpty()
+    Column(Modifier.fillMaxSize()) {
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "day") {
             Column {
-                Row(Modifier.padding(top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FigureText(next?.day?.name ?: p.program.name, Figure.large, Modifier.weight(1f))
-                    if (next != null) {
-                        Spacer(Modifier.width(12.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                if (running != null) "тренировка идёт" else nextLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Palette.TextSecondary,
-                            )
-                            Text(exercisesCount(next.exercises.size), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                        }
-                    }
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FitTitle(
+                        when {
+                            running != null -> "Тренировка идёт"
+                            next == null -> "Программа"
+                            else -> nextLabel.replaceFirstChar { it.uppercase() }
+                        },
+                        MaterialTheme.typography.titleLarge,
+                        Modifier.weight(1f),
+                        maxLines = 3,
+                    )
+                    if (next != null) QuietLink("Весь день и правка", { onOpenDay(next.day.id) }, Modifier.offset(x = 6.dp), color = Palette.Ivory)
+                }
+                FigureText(next?.day?.name ?: p.program.name, Figure.large, Modifier.fillMaxWidth())
+                if (next != null) {
+                    Text(
+                        "${exercisesCount(next.exercises.size)}, ${aboutMinutes(next.minutes)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.TextSecondary,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+                    )
                 }
                 val notes = listOfNotNull(
                     if (p.reentryDaysLeft > 0) {
@@ -165,19 +162,15 @@ fun TrainingScreen(
                     fastNote,
                 )
                 notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 10.dp)) }
-                if (next != null) DayGrid(next, container.exerciseImages, onOpenExercise) { onOpenDay(next.day.id) }
-            }
-        }
-        item(key = "start") {
-            if (running != null) {
-                PillButton("Продолжить тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp))
-            } else if (next != null) {
-                PillButton(
-                    "Начать тренировку",
-                    { scope.launch { onOpenWorkout(container.workouts.startFromDay(next)) } },
-                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
-                    enabled = next.exercises.isNotEmpty(),
-                )
+                next?.exercises?.forEachIndexed { i, e ->
+                    DrawingRow(
+                        frames = container.exerciseImages.frames(e.exercise.id),
+                        title = e.exercise.name,
+                        note = shortPlan(e),
+                        line = i > 0,
+                        onClick = { onOpenExercise(e.exercise.id) },
+                    )
+                }
             }
         }
         if (week != null || weekReason != null) {
@@ -223,6 +216,22 @@ fun TrainingScreen(
                 QuietLink("Пересобрать программу", { rebuild = true }, Modifier.offset(x = (-6).dp).padding(top = 8.dp), color = Palette.TextHint)
             }
         }
+    }
+    if (running != null || next != null) {
+        // Кнопка не уезжает вместе со списком: упражнений в дне может быть и десять.
+        Column(Modifier.fillMaxWidth().background(Palette.NavBar).padding(start = PagePad, end = PagePad, top = 12.dp, bottom = 10.dp)) {
+            if (running != null) {
+                PillButton("Продолжить тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
+            } else if (next != null) {
+                PillButton(
+                    "Начать тренировку",
+                    { scope.launch { onOpenWorkout(container.workouts.startFromDay(next)) } },
+                    Modifier.fillMaxWidth(),
+                    enabled = next.exercises.isNotEmpty(),
+                )
+            }
+        }
+    }
     }
 
     if (rebuild) {
@@ -300,41 +309,6 @@ fun DaysPicker(selected: Int, onSelect: (Int) -> Unit) {
         }
     }
 }
-
-/** Упражнения дня сеткой 2 × 3. Если их больше шести, последняя клетка ведёт на весь день. */
-@Composable
-private fun DayGrid(day: ProgramDayView, images: com.trenapp.data.repo.ExerciseImages, onOpen: (String) -> Unit, onAll: () -> Unit) {
-    val shown = if (day.exercises.size <= GRID) day.exercises else day.exercises.take(GRID - 1)
-    val rest = day.exercises.size - shown.size
-    Column(Modifier.fullBleed()) {
-        Hairline()
-        (0 until (shown.size + (if (rest > 0) 1 else 0) + 1) / 2).forEach { r ->
-            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-                listOf(r * 2, r * 2 + 1).forEach { i ->
-                    val e = shown.getOrNull(i)
-                    val cell = Modifier.weight(1f).fillMaxHeight()
-                    when {
-                        e != null -> ExerciseCell(
-                            e.exercise.name, shortPlan(e), images.frames(e.exercise.id), i % 2 == 0, { onOpen(e.exercise.id) }, cell,
-                        )
-                        i == shown.size && rest > 0 -> Column(
-                            cell.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onAll).padding(start = 14.dp, end = PagePad),
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text("Ещё $rest", style = Figure.small, color = Palette.Ivory)
-                            Text("весь день и правка", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-                        }
-                        else -> Spacer(cell)
-                    }
-                }
-            }
-        }
-        // Нижняя черта клетки «Ещё»: у клеток с рисунком она своя.
-        if (rest > 0) Hairline()
-    }
-}
-
-private const val GRID = 6
 
 /** «4 × 6–8»: без отдыха, его видно на самом упражнении. */
 internal fun shortPlan(e: com.trenapp.data.repo.PlannedExercise): String = planLabel(e).substringBefore(",")

@@ -1,6 +1,11 @@
 package com.trenapp.ui.screens.home
 
-import androidx.compose.foundation.clickable
+import com.trenapp.ui.components.HeadLine
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.font.FontWeight
+import com.trenapp.ui.components.Slab
+import com.trenapp.ui.components.FactLine
+import com.trenapp.ui.components.FitTitle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,11 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.prefs.UserProfile
@@ -56,7 +56,6 @@ import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TipsCard
 import com.trenapp.ui.components.WeekStrip
-import com.trenapp.ui.components.fullBleed
 import com.trenapp.ui.components.tipKey
 import com.trenapp.ui.components.toTip
 import com.trenapp.ui.components.wideClick
@@ -68,7 +67,6 @@ import com.trenapp.ui.theme.Figure
 import com.trenapp.ui.theme.Palette
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
@@ -201,52 +199,64 @@ fun HomeScreen(
         item(key = "facts") {
             val left = targets.kcal - totals.kcal.roundToInt()
             val kg = weights.lastOrNull { it.weight != null }?.weight ?: profile.weightKg
-            Column(Modifier.fullBleed()) {
-                Hairline()
-                FactRow {
-                    FactCell(
-                        if (left >= 0) "Осталось съесть" else "Сверх нормы", "${abs(left)}", "ккал",
+            Slab(top = 12.dp, bottom = 14.dp) {
+                Column(Modifier.wideClick(label = "Открыть питание", onClick = onOpenNutrition).padding(vertical = 10.dp)) {
+                    HeadLine(
+                        if (left >= 0) "Осталось съесть" else "Сверх нормы",
                         "съедено ${totals.kcal.roundToInt()} из ${targets.kcal}",
-                        ratio(totals.kcal, targets.kcal), true, onOpenNutrition, Modifier.weight(1f),
-                        color = if (totals.kcal > targets.kcal * 1.1) Palette.Danger else Palette.Ivory,
+                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight(500)),
                     )
-                    FactCell(
-                        "Белок", "${totals.protein.roundToInt()}", "г", "из ${targets.protein} г",
-                        ratio(totals.protein, targets.protein), false, onOpenNutrition, Modifier.weight(1f),
+                    Row(Modifier.padding(top = 2.dp, bottom = 8.dp)) {
+                        FigureText(
+                            "${abs(left)}",
+                            Figure.medium,
+                            Modifier.weight(1f, fill = false).alignByBaseline(),
+                            if (totals.kcal > targets.kcal * 1.1) Palette.Danger else Palette.Big,
+                        )
+                        Text(
+                            "ккал",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.TextSecondary,
+                            modifier = Modifier.alignByBaseline().padding(start = 6.dp),
+                        )
+                    }
+                    Meter(ratio(totals.kcal, targets.kcal), Palette.Fill, animated = true, track = Palette.Track)
+                    FactLine(
+                        "Белок", "${totals.protein.roundToInt()}", "из ${targets.protein} г",
+                        Modifier.padding(top = 20.dp),
+                    )
+                    FactLine(
+                        "Вода", fmt1(water / 1000.0), "из ${fmt1(targets.waterMl / 1000.0)} л",
+                        Modifier.padding(top = 16.dp),
+                        valueColor = if (water > 0) Palette.Ivory else Palette.TextSecondary,
                     )
                 }
-                Hairline()
-                FactRow {
-                    FactCell(
-                        "Вода", fmt1(water / 1000.0), "л", "из ${fmt1(targets.waterMl / 1000.0)} л",
-                        ratio(water.toDouble(), targets.waterMl), true, onOpenNutrition, Modifier.weight(1f),
-                    )
-                    FactCell(
-                        "Вес", formatKg(kg), "кг", weightChange(weights, todayEpoch) ?: if (weights.isEmpty()) "из анкеты" else "нужно второе взвешивание",
-                        null, false, onOpenProgress, Modifier.weight(1f),
-                    )
-                }
+                FactLine(
+                    "Вес",
+                    formatKg(kg),
+                    "кг, " + (weightChange(weights, todayEpoch) ?: if (weights.isEmpty()) "из анкеты" else "пока одно взвешивание"),
+                    Modifier.wideClick(label = "Открыть прогресс", onClick = onOpenProgress).padding(vertical = 6.dp),
+                )
             }
         }
 
         item(key = "week") {
-            SoftCard(onClick = onOpenProgress, padding = PaddingValues(top = 16.dp, bottom = 18.dp), modifier = Modifier) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Эта неделя", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                    Text(
-                        "${starts.size} из ${program?.program?.daysPerWeek ?: profile.daysPerWeek} тренировок",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Palette.TextSecondary,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
+            Column(Modifier.wideClick(label = "Открыть прогресс", onClick = onOpenProgress).padding(top = 30.dp)) {
+                val plan = program?.program?.daysPerWeek ?: profile.daysPerWeek
+                HeadLine(
+                    "Эта неделя",
+                    if (starts.size > plan) "${starts.size} при плане $plan" else "${starts.size} из $plan тренировок",
+                    MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.height(16.dp))
                 WeekStrip(week)
                 streak?.let { com.trenapp.ui.screens.motivation.streakText(it, today) }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 14.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 8.dp))
                 }
+                Spacer(Modifier.height(14.dp))
                 monthGoal?.let {
-                    Spacer(Modifier.height(14.dp))
-                    com.trenapp.ui.screens.motivation.GoalLine(it)
+                    Hairline()
+                    com.trenapp.ui.screens.motivation.GoalLine(it, Modifier.padding(vertical = 15.dp))
                 }
             }
         }
@@ -269,7 +279,7 @@ fun HomeScreen(
     }
 }
 
-/** Ближайшая тренировка: название крупно, справа рисунок первого упражнения. */
+/** Ближайшая тренировка: название крупно, рядом рисунок первого упражнения стоит на полосе под ним. */
 @Composable
 private fun TrainingBlock(
     label: String,
@@ -279,62 +289,28 @@ private fun TrainingBlock(
     onClick: () -> Unit,
     action: (@Composable () -> Unit)? = null,
 ) {
-    SoftCard(onClick = onClick, padding = PaddingValues(top = 14.dp, bottom = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                FigureText(title, Figure.large, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
-                if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                if (action != null) {
-                    Spacer(Modifier.height(4.dp))
-                    action()
+    Column(Modifier.fillMaxWidth().wideClick(onClick = onClick).padding(top = 16.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        BoxWithConstraints {
+            // Названию оставляем место под длинное слово, рисунок занимает остальное.
+            val art = (maxWidth - 182.dp).coerceIn(120.dp, 156.dp)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f).padding(top = 4.dp, bottom = 30.dp)) {
+                    FitTitle(title, Figure.large, Modifier.fillMaxWidth(), maxLines = 2, color = Palette.Big)
+                    if (detail != null) {
+                        Text(detail, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    if (action != null) {
+                        Spacer(Modifier.height(14.dp))
+                        action()
+                    }
+                }
+                if (frames != null) {
+                    Spacer(Modifier.width(12.dp))
+                    ExerciseDrawing(frames, Modifier.size(width = art, height = 118.dp), alignment = Alignment.BottomEnd)
                 }
             }
-            if (frames != null) {
-                Spacer(Modifier.width(12.dp))
-                ExerciseDrawing(frames, Modifier.size(width = 126.dp, height = 148.dp), alignment = Alignment.CenterEnd, large = true)
-            }
         }
-    }
-}
-
-/** Две клетки в ряд, между ними черта. */
-@Composable
-private fun FactRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().drawBehind {
-            drawLine(Palette.Divider, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 1.dp.toPx())
-        },
-        content = content,
-    )
-}
-
-/** Одна цифра дня: подпись, число с единицей, сколько от нормы. */
-@Composable
-private fun FactCell(
-    label: String,
-    value: String,
-    unit: String,
-    note: String,
-    fraction: Float?,
-    left: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = Palette.Ivory,
-) {
-    Column(
-        modifier
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = if (left) PagePad else 18.dp, end = if (left) 16.dp else PagePad, top = 14.dp, bottom = 14.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
-            FigureText(value, Figure.medium, Modifier.weight(1f, fill = false), color)
-            Text(unit, style = MaterialTheme.typography.titleMedium, color = color, modifier = Modifier.padding(start = 5.dp, bottom = 6.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        if (fraction != null) Meter(fraction, color, animated = true) else Spacer(Modifier.height(5.dp))
-        Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
     }
 }
 

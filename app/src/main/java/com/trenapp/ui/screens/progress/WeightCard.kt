@@ -114,12 +114,14 @@ private val longDate = DateTimeFormatter.ofPattern("d MMMM, EEEE", ru)
 private val periods = listOf("Месяц", "3 месяца", "Всё")
 private val periodDays = listOf(30L, 90L, null)
 
+internal fun List<BodyMetricEntity>.weighIns(): List<WeighIn> = mapNotNull { w -> w.weight?.let { WeighIn(w.epochDay, it) } }
+
 /** «минус 1,5 за 22 дня»: изменение за последний месяц взвешиваний; null — сравнивать не с чем. */
 fun weightChange(weights: List<BodyMetricEntity>, today: Long): String? {
-    val all = weights.mapNotNull { w -> w.weight?.let { WeighIn(w.epochDay, it) } }.filter { it.epochDay <= today }
-    if (all.size < 2) return null
-    val last = all.last()
-    val from = all.firstOrNull { it.epochDay >= last.epochDay - 30 && it.epochDay < last.epochDay } ?: all[all.size - 2]
+    val recent = WeightTrend.recent(weights.weighIns(), today)
+    if (recent.size < 2) return null
+    val last = recent.last()
+    val from = recent.first()
     val days = (last.epochDay - from.epochDay).toInt()
     val diff = ((last.kg - from.kg) * 10).roundToInt() / 10.0
     val span = "за $days ${plural(days, "день", "дня", "дней")}"
@@ -155,8 +157,10 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
 
     val all = weights.mapNotNull { w -> w.weight?.let { WeighIn(w.epochDay, it) } }
     val today = LocalDate.now().toEpochDay()
-    val from = periodDays[period]?.let { today - it + 1 }
-    val shown = if (from == null) all else all.filter { it.epochDay >= from }
+    // Период отсчитываем от последнего взвешивания, если оно недавнее: так же считает строка на «Прогрессе»,
+    // иначе два экрана рядом давали бы разный ответ.
+    val end = all.lastOrNull()?.epochDay?.takeIf { today - it <= 14 } ?: today
+    val shown = periodDays[period]?.let { days -> all.filter { it.epochDay >= end - days } } ?: all
     val latest = all.lastOrNull()
     val current = latest?.kg ?: profile.weightKg
 
@@ -172,7 +176,7 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
         }
         val change = if (all.size >= 2 && shown.size >= 2) shown.last().kg - shown.first().kg else null
         val pace = if (all.size >= 2 && shown.size >= 2) WeightTrend.kgPerWeek(shown) else null
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.padding(top = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
             Text(formatKg(current), style = MaterialTheme.typography.displaySmall, color = Palette.Ivory)
             Spacer(Modifier.width(6.dp))
             Column(Modifier.padding(bottom = 4.dp)) {

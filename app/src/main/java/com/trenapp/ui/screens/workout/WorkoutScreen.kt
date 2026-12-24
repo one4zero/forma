@@ -1,9 +1,17 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.fullBleed
+import com.trenapp.ui.components.OneLine
+import com.trenapp.ui.components.Slab
+import com.trenapp.ui.components.DrawingRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.draw.alpha
 import com.trenapp.ui.theme.tabular
 import com.trenapp.ui.theme.Figure
 import com.trenapp.ui.components.wideClick
@@ -16,21 +24,15 @@ import com.trenapp.ui.components.ExerciseDrawing
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.domain.Effort
-import androidx.compose.material.icons.rounded.NightsStay
 import com.trenapp.domain.WorkoutLive
-import androidx.compose.material.icons.rounded.NotificationsOff
 
 import android.app.Activity
-import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import com.trenapp.domain.Cooldown
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,20 +55,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.SentimentDissatisfied
 import androidx.compose.material.icons.rounded.SentimentSatisfied
 import androidx.compose.material.icons.rounded.SentimentVerySatisfied
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -74,7 +70,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -90,12 +85,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -120,15 +112,12 @@ import com.trenapp.domain.WorkoutEstimate
 import com.trenapp.domain.formatKg
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
-import com.trenapp.ui.components.ExerciseThumb
 import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.NumberField
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.components.formatTimer
-import com.trenapp.ui.exercisesCount
-import com.trenapp.ui.plural
 import com.trenapp.ui.screens.training.restLabel
 import com.trenapp.ui.theme.Palette
 import androidx.lifecycle.repeatOnLifecycle
@@ -311,7 +300,6 @@ fun WorkoutScreen(
         Modifier
             .fillMaxSize()
             .background(Palette.Ground)
-            .navigationBarsPadding()
             .imePadding(),
     ) {
         val done = w?.exercises.orEmpty().filter { it.isFinished }
@@ -325,12 +313,10 @@ fun WorkoutScreen(
             }
             Column(Modifier.weight(1f).padding(start = 2.dp)) {
                 if (w != null) {
-                    Text(
+                    OneLine(
                         if (current != null) "Упражнение ${w.exercises.indexOf(current) + 1} из ${w.exercises.size}" else w.session.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Palette.Ivory,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        MaterialTheme.typography.titleMedium,
+                        Palette.Ivory,
                     )
                     StatusLine(w, wall)
                 }
@@ -347,7 +333,17 @@ fun WorkoutScreen(
                 IconButton(onClick = { menu = true }) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "Ещё", tint = Palette.Ivory)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.CardHigh) {
+                // Действия с упражнением на экране и с тренировкой стоят в одном меню: вторых точек рядом нет.
+                ExerciseMenu(
+                    we = current,
+                    expanded = menu,
+                    onDismiss = { menu = false },
+                    onTechnique = { current?.let { onOpenExercise(it.exercise.id) } },
+                    onProgress = { current?.let { onOpenProgress(it.exercise.id) } },
+                    onRemoveLastSet = { current?.sets?.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
+                    onRemoveExercise = { current?.let { c -> scope.launch { repo.removeExercise(sessionId, c.order) } } },
+                ) {
+                    if (current != null) HorizontalDivider(color = Palette.CardHighest)
                     if (w?.session?.warmupDone == true) {
                         DropdownMenuItem(
                             text = { Text("Разминка не сделана") },
@@ -382,10 +378,17 @@ fun WorkoutScreen(
             if (before != null && before != current?.order) listState.animateScrollToItem(if (current == null) 0 else above)
         }
 
+        val stripShown = w.isPaused || (rest != null && !WindowInsets.isImeVisible)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = listState,
-            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 10.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(
+                start = PagePad,
+                end = PagePad,
+                top = 10.dp,
+                // Полоса отдыха сама доходит до края экрана; без неё место под жестами оставляет список.
+                bottom = 24.dp + if (stripShown || WindowInsets.isImeVisible) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            ),
         ) {
             if (w.allFinished) {
                 item(key = "all_done") { AllDoneCard(w.session.cooldownDone, { requestFinish() }, Modifier.animateItem()) }
@@ -449,13 +452,13 @@ fun WorkoutScreen(
             val later = todo.filter { it.order != current?.order }
             if (later.isNotEmpty()) {
                 item(key = "todo_title") { GroupTitle("Дальше", Modifier.animateItem()) }
-                items(later, key = { "e${it.order}" }) { we ->
-                    LaterRow(we, { chosen = we.order }, Modifier.animateItem())
+                itemsIndexed(later, key = { _, it -> "e${it.order}" }) { i, we ->
+                    LaterRow(we, i > 0, { chosen = we.order }, Modifier.animateItem())
                 }
             }
             if (done.isNotEmpty()) {
                 item(key = "done_title") { GroupTitle("Сделано", Modifier.animateItem()) }
-                items(done, key = { "e${it.order}" }) { we ->
+                itemsIndexed(done, key = { _, it -> "e${it.order}" }) { i, we ->
                     if (we.order in opened) {
                         ExerciseBlock(
                             we = we,
@@ -480,6 +483,7 @@ fun WorkoutScreen(
                     } else {
                         DoneRow(
                             we,
+                            line = i > 0,
                             onClick = { opened = opened + we.order },
                             onEffort = { eff -> scope.launch { repo.setEffort(sessionId, we.order, eff) } },
                             modifier = Modifier.animateItem(),
@@ -692,23 +696,21 @@ private fun StatusLine(w: ActiveWorkout, wall: Long) {
     val since = if (lastDone != null) wall - lastDone else active
     val left = WorkoutEstimate.remainingMs(w.exercises, active, since, stopwatch?.setId)
     val leftMin = ((left + 59_999) / 60_000).toInt()
-    Text(
+    OneLine(
         clock(active) + when {
             w.isPaused -> ", пауза"
             w.exercises.isEmpty() -> ""
             w.totalSets > 0 && w.doneSets == w.totalSets -> ", всё сделано"
             else -> ", осталось ≈ $leftMin мин"
         },
-        style = MaterialTheme.typography.bodySmall.tabular(),
-        color = Palette.TextSecondary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        MaterialTheme.typography.bodySmall.tabular(),
+        Palette.TextSecondary,
     )
 }
 
 @Composable
 private fun GroupTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = modifier.padding(top = 26.dp, bottom = 10.dp))
+    Text(text, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = modifier.padding(top = 22.dp, bottom = 4.dp))
 }
 
 @Composable
@@ -730,49 +732,34 @@ private fun WarmupCard(onDone: () -> Unit, modifier: Modifier = Modifier, line: 
 
 /** Упражнение впереди: по нажатию становится текущим. */
 @Composable
-private fun LaterRow(we: WorkoutExercise, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Hairline()
-        Row(
-            Modifier.fillMaxWidth().wideClick(label = "Перейти к упражнению", onClick = onClick).padding(vertical = 8.dp).heightIn(min = 60.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ExerciseThumb(appContainer().exerciseImages.frames(we.exercise.id))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (we.doneSets > 0) "сделано ${we.doneSets} из ${we.sets.size}" else planText(we).substringBefore(","),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
-            }
-        }
-    }
-}
+private fun LaterRow(we: WorkoutExercise, line: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = DrawingRow(
+    frames = appContainer().exerciseImages.frames(we.exercise.id),
+    title = we.exercise.name,
+    note = if (we.doneSets > 0) "сделано ${we.doneSets} из ${we.sets.size}" else planText(we).substringBefore(","),
+    modifier = modifier,
+    line = line,
+    label = "Перейти к упражнению",
+    onClick = onClick,
+)
 
 /**
  * Сделанное упражнение одной строкой; по нажатию раскрывается, чтобы поправить подходы.
- * Справа — «как прошло» лицами.
+ * Рисунка нет: упражнение позади, важны результат и «как прошло» справа.
  */
 @Composable
-private fun DoneRow(we: WorkoutExercise, onClick: () -> Unit, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
-    val effort = effortOf(we)
-    val rated = we.exercise.trackType != TrackType.CARDIO
+private fun DoneRow(we: WorkoutExercise, line: Boolean, onClick: () -> Unit, onEffort: (Effort?) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Hairline()
+        if (line) Hairline()
         Row(
-            Modifier.fillMaxWidth().wideClick(label = "Раскрыть подходы", onClick = onClick).padding(vertical = 8.dp).heightIn(min = 60.dp),
+            Modifier.fillMaxWidth().wideClick(label = "Раскрыть подходы", onClick = onClick).heightIn(min = 62.dp).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ExerciseThumb(appContainer().exerciseImages.frames(we.exercise.id), Modifier.alpha(0.55f))
-            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text(summary(we), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(we.exercise.name, style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary)
+                Text(summary(we), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
             }
             // От ответа зависит, сколько прибавить в следующий раз.
-            if (rated) EffortFaces(effort, onEffort, Modifier.padding(start = 4.dp))
+            if (we.exercise.trackType != TrackType.CARDIO) EffortFaces(effortOf(we), onEffort, Modifier.padding(start = 10.dp))
         }
     }
 }
@@ -884,146 +871,204 @@ private fun ExerciseBlock(
 ) {
     val container = appContainer()
     var menu by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    var confirmRemoveSet by remember { mutableStateOf(false) }
     // Подход, который открыли сами; null — первый несделанный.
     var picked by rememberSaveable(we.order) { mutableStateOf<Long?>(null) }
     val active = we.sets.firstOrNull { it.id == picked } ?: we.sets.firstOrNull { !it.isDone }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    // Раскрытое сделанное упражнение стоит в списке, полоса на экране одна — у текущего.
+    val main = onCollapse == null
     Column(modifier.fillMaxWidth()) {
-        if (onCollapse != null) Hairline()
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitTitle(
-                we.exercise.name,
-                if (onCollapse == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
-                Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(14.dp))
+        if (!main) Hairline()
+        Row(Modifier.padding(top = 8.dp)) {
+            Column(Modifier.weight(1f).align(Alignment.CenterVertically).padding(bottom = if (main) 18.dp else 4.dp)) {
+                FitTitle(
+                    we.exercise.name,
+                    if (main) Figure.small else MaterialTheme.typography.titleLarge,
+                    Modifier.fillMaxWidth(),
+                )
+                Text(
+                    planText(we),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            // У текущего упражнения рисунок стоит на полосе, как на полу.
             ExerciseDrawing(
                 container.exerciseImages.frames(we.exercise.id),
                 Modifier
-                    .size(if (onCollapse == null) DpSize(156.dp, 172.dp) else DpSize(96.dp, 84.dp))
+                    .align(Alignment.Bottom)
+                    .size(if (main) DpSize(122.dp, 103.dp) else DpSize(72.dp, 54.dp))
                     .clip(ControlShape)
                     .clickable(role = Role.Button, onClick = onTechnique)
                     .semantics { contentDescription = "Техника упражнения" },
-                large = true,
+                alignment = Alignment.BottomEnd,
+                fit = if (main) null else DpSize(84.dp, 62.dp),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(planText(we), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.weight(1f))
-            if (onCollapse != null) QuietLink("Свернуть", onCollapse)
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Rounded.MoreHoriz, contentDescription = "Действия с упражнением", tint = Palette.TextSecondary)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.CardHigh) {
-                    DropdownMenuItem(text = { Text("Техника выполнения") }, onClick = { menu = false; onTechnique() })
-                    DropdownMenuItem(text = { Text("Прогресс упражнения") }, onClick = { menu = false; onProgress() })
-                    if (we.sets.size > 1) {
-                        DropdownMenuItem(text = { Text("Убрать последний подход") }, onClick = {
-                            menu = false
-                            if (we.sets.last().isDone) confirmRemoveSet = true else onRemoveLastSet()
-                        })
+        if (!main) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                QuietLink("Свернуть", { onCollapse?.invoke() }, Modifier.offset(x = (-6).dp), color = Palette.Ivory)
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Rounded.MoreHoriz, contentDescription = "Действия с упражнением", tint = Palette.TextSecondary)
                     }
-                    DropdownMenuItem(text = { Text("Убрать упражнение") }, onClick = { menu = false; confirmRemove = true })
+                    ExerciseMenu(we, menu, { menu = false }, onTechnique, onProgress, onRemoveLastSet, onRemoveExercise)
                 }
             }
         }
-        if (confirmRemoveSet) {
-            ConfirmDialog(
-                title = "Убрать последний подход?",
-                text = "Он уже отмечен: результат удалится из тренировки.",
-                confirm = "Убрать",
-                destructive = true,
-                onConfirm = {
-                    confirmRemoveSet = false
-                    onRemoveLastSet()
-                },
-                onDismiss = { confirmRemoveSet = false },
-            )
-        }
-        if (confirmRemove) {
-            ConfirmDialog(
-                title = "Убрать упражнение?",
-                text = if (we.doneSets > 0) {
-                    "«${we.exercise.name}» удалится из этой тренировки вместе с ${we.doneSets} ${com.trenapp.domain.ruPlural(we.doneSets, "отмеченным подходом", "отмеченными подходами", "отмеченными подходами")}."
-                } else {
-                    "«${we.exercise.name}» пропадёт из этой тренировки. Программа не изменится."
-                },
-                confirm = "Убрать",
-                destructive = true,
-                onConfirm = {
-                    confirmRemove = false
-                    onRemoveExercise()
-                },
-                onDismiss = { confirmRemove = false },
-            )
-        }
-        if (!hint.isNullOrBlank()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
-        if (ramp != null) {
-            Text(
-                "Подводящие подходы: $ramp",
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextSecondary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        we.sets.forEachIndexed { i, set ->
-            Hairline()
-            if (set.id == active?.id) {
-                ActiveSet(
-                    number = i + 1,
-                    set = set,
-                    exerciseId = we.exercise.id,
-                    track = we.exercise.trackType,
-                    perHand = StartingWeights.perHand(we.exercise),
-                    target = we.repsMin,
-                    watch = stopwatch?.takeIf { it.setId == set.id },
-                    watchBusy = stopwatch != null && stopwatch.setId != set.id,
-                    tick = tick,
-                    onChange = onChange,
-                    onStartWatch = onStartWatch,
-                    onStopWatch = onStopWatch,
+        val sets: @Composable ColumnScope.() -> Unit = {
+            hint?.takeIf { it.isNotBlank() }?.let { HintLines(it) }
+            if (ramp != null) {
+                Text(
+                    "Подводящие подходы: $ramp",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
-            } else {
-                SetLine(i + 1, we, set, onOpen = { picked = set.id }, onUndo = { onToggle(set) })
             }
-        }
-        if (we.isComplete && active == null) {
-            Hairline()
-            if (onEffort != null && we.exercise.trackType != TrackType.CARDIO) {
+            Spacer(Modifier.height(if (main) 16.dp else 8.dp))
+            we.sets.forEachIndexed { i, set ->
+                if (set.id == active?.id) {
+                    ActiveSet(
+                        number = i + 1,
+                        set = set,
+                        exerciseId = we.exercise.id,
+                        track = we.exercise.trackType,
+                        perHand = StartingWeights.perHand(we.exercise),
+                        target = we.repsMin,
+                        watch = stopwatch?.takeIf { it.setId == set.id },
+                        watchBusy = stopwatch != null && stopwatch.setId != set.id,
+                        tick = tick,
+                        onChange = onChange,
+                        onStartWatch = onStartWatch,
+                        onStopWatch = onStopWatch,
+                    )
+                } else {
+                    SetLine(i + 1, we, set, onOpen = { picked = set.id }, onUndo = { onToggle(set) })
+                }
+            }
+            if (we.isComplete && active == null && onEffort != null && we.exercise.trackType != TrackType.CARDIO) {
                 // Спрашиваем сразу, пока упражнение на экране: от ответа зависит прибавка в следующий раз.
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Как прошло", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
                     EffortFaces(effortOf(we), onEffort)
                 }
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        when {
-            active != null && active.isDone -> TonalButton("Готово", { focus.clearFocus(); picked = null }, Modifier.fillMaxWidth())
-            active != null -> PillButton(
-                if (we.sets.size == 1) "Сделано" else "Подход ${we.sets.indexOf(active) + 1} сделан",
-                { onToggle(active); picked = null },
-                Modifier.fillMaxWidth(),
-            )
-            // Подходы отмечены: главное теперь — завершить упражнение, ещё один подход рядом.
-            onFinishExercise != null -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Завершить упражнение", onFinishExercise, Modifier.weight(1f).fillMaxHeight())
-                TonalButton("Ещё подход", onAddSet, Modifier.heightIn(min = 58.dp).fillMaxHeight(), compact = true)
+            Spacer(Modifier.height(12.dp))
+            when {
+                active != null && active.isDone -> TonalButton("Готово", { focus.clearFocus(); picked = null }, Modifier.fillMaxWidth())
+                active != null -> PillButton(
+                    if (we.sets.size == 1) "Сделано" else "Подход ${we.sets.indexOf(active) + 1} сделан",
+                    { onToggle(active); picked = null },
+                    Modifier.fillMaxWidth(),
+                )
+                // Подходы отмечены: главное теперь — завершить упражнение, ещё один подход рядом.
+                onFinishExercise != null -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Завершить упражнение", onFinishExercise, Modifier.weight(1f).fillMaxHeight())
+                    TonalButton("Ещё подход", onAddSet, Modifier.heightIn(min = 54.dp).fillMaxHeight(), compact = true, container = if (main) Palette.Field else Palette.CardHigh)
+                }
+            }
+            if (active != null || onFinishExercise == null) {
+                // У ссылок свой отступ 6 dp: расширяем строку на него, чтобы текст стоял по краям полосы и после переноса.
+                FlowRow(
+                    Modifier.fullBleed(6.dp).fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuietLink("Ещё подход", onAddSet, color = Palette.Ivory)
+                    if (onFinishExercise != null && we.doneSets > 0) {
+                        QuietLink("Завершить упражнение", onFinishExercise, color = Palette.Ivory)
+                    }
+                }
             }
         }
-        if (active != null || onFinishExercise == null) {
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                QuietLink("Ещё подход", onAddSet, Modifier.offset(x = (-6).dp))
-                if (onFinishExercise != null && we.doneSets > 0) QuietLink("Завершить упражнение", onFinishExercise, Modifier.offset(x = 6.dp))
+        if (main) Slab(top = 18.dp, bottom = if (active == null) 22.dp else 12.dp, content = sets) else sets()
+    }
+}
+
+/** «В прошлый раз: …» тише, что делать сегодня — ярче и своей строкой. */
+@Composable
+private fun HintLines(hint: String) {
+    val (past, advice) = splitHint(hint)
+    if (past != null) Text(past, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+    if (advice != null) Text(advice, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+}
+
+/** Делит подсказку на прошлый результат и совет; если прошлого раза в ней нет, вся она — совет. */
+internal fun splitHint(hint: String): Pair<String?, String?> {
+    if (!hint.startsWith("В прошлый раз") && !hint.startsWith("До разгрузки")) return null to hint
+    // «В прошлый раз 55 сек, цель 60 сек»
+    val goal = hint.indexOf(", цель ")
+    if (goal > 0) return hint.substring(0, goal) to hint.substring(goal + 2).replaceFirstChar { it.uppercase() }
+    // У кардио советов нет, а точка бывает внутри: «пульс 128, макс. 151».
+    if (!hint.startsWith("В прошлый раз: ") && !hint.startsWith("До разгрузки: ")) return hint.removeSuffix(".") to null
+    val dot = hint.indexOf(". ")
+    if (dot < 0) return hint.removeSuffix(".") to null
+    // «10, 10, 10 повт.»: точка здесь от сокращения, её оставляем.
+    val past = hint.substring(0, dot)
+    return (if (past.endsWith("повт")) "$past." else past) to hint.substring(dot + 2)
+}
+
+/** Меню упражнения вместе с подтверждениями; [extra] — то, что относится ко всей тренировке. */
+@Composable
+private fun ExerciseMenu(
+    we: WorkoutExercise?,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onTechnique: () -> Unit,
+    onProgress: () -> Unit,
+    onRemoveLastSet: () -> Unit,
+    onRemoveExercise: () -> Unit,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    var confirmRemove by remember(we?.order) { mutableStateOf(false) }
+    var confirmRemoveSet by remember(we?.order) { mutableStateOf(false) }
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = Palette.CardHigh) {
+        if (we != null) {
+            DropdownMenuItem(text = { Text("Техника выполнения") }, onClick = { onDismiss(); onTechnique() })
+            DropdownMenuItem(text = { Text("Прогресс упражнения") }, onClick = { onDismiss(); onProgress() })
+            if (we.sets.size > 1) {
+                DropdownMenuItem(text = { Text("Убрать последний подход") }, onClick = {
+                    onDismiss()
+                    if (we.sets.last().isDone) confirmRemoveSet = true else onRemoveLastSet()
+                })
             }
+            DropdownMenuItem(text = { Text("Убрать упражнение") }, onClick = { onDismiss(); confirmRemove = true })
         }
+        extra()
+    }
+    if (we != null && confirmRemoveSet) {
+        ConfirmDialog(
+            title = "Убрать последний подход?",
+            text = "Он уже отмечен: результат удалится из тренировки.",
+            confirm = "Убрать",
+            destructive = true,
+            onConfirm = {
+                confirmRemoveSet = false
+                onRemoveLastSet()
+            },
+            onDismiss = { confirmRemoveSet = false },
+        )
+    }
+    if (we != null && confirmRemove) {
+        ConfirmDialog(
+            title = "Убрать упражнение?",
+            text = if (we.doneSets > 0) {
+                "«${we.exercise.name}» удалится из этой тренировки вместе с ${we.doneSets} ${com.trenapp.domain.ruPlural(we.doneSets, "отмеченным подходом", "отмеченными подходами", "отмеченными подходами")}."
+            } else {
+                "«${we.exercise.name}» пропадёт из этой тренировки. Программа не изменится."
+            },
+            confirm = "Убрать",
+            destructive = true,
+            onConfirm = {
+                confirmRemove = false
+                onRemoveExercise()
+            },
+            onDismiss = { confirmRemove = false },
+        )
     }
 }
 
@@ -1047,12 +1092,12 @@ private fun setText(we: WorkoutExercise, set: WorkoutSetEntity): String {
 private fun SetLine(number: Int, we: WorkoutExercise, set: WorkoutSetEntity, onOpen: () -> Unit, onUndo: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).wideClick(label = "Изменить подход", onClick = onOpen).heightIn(min = 56.dp).padding(vertical = 6.dp),
+            Modifier.weight(1f).wideClick(label = "Изменить подход", onClick = onOpen).heightIn(min = 46.dp).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("$number", style = MaterialTheme.typography.titleLarge.tabular(), color = Palette.TextHint, modifier = Modifier.width(36.dp))
+            Text("$number", style = MaterialTheme.typography.titleMedium, color = if (set.isDone) Palette.TextSecondary else Palette.TextHint, modifier = Modifier.width(36.dp))
             Column {
-                Text(setText(we, set), style = MaterialTheme.typography.titleLarge.tabular(), color = if (set.isDone) Palette.TextSecondary else Palette.TextHint)
+                Text(setText(we, set), style = MaterialTheme.typography.titleMedium, color = if (set.isDone) Palette.TextSecondary else Palette.TextHint)
                 val notes = listOfNotNull(
                     if (set.isDone && set.restSec > 0) "отдых ${restLabel(set.restSec)}" else null,
                     if (set.isDone && set.hrAvg != null && set.hrMax != null) "пульс средний ${set.hrAvg}, максимальный ${set.hrMax}" else null,
@@ -1060,7 +1105,7 @@ private fun SetLine(number: Int, we: WorkoutExercise, set: WorkoutSetEntity, onO
                 if (notes.isNotEmpty()) Text(notes.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
             }
         }
-        if (set.isDone) SetCheck(done = true, number = number, onClick = onUndo, modifier = Modifier.offset(x = 8.dp))
+        if (set.isDone) SetCheck(number, onUndo, Modifier.offset(x = 10.dp))
     }
 }
 
@@ -1105,9 +1150,9 @@ private fun ActiveSet(
     }
     val dim = false
 
-    Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("$number", style = MaterialTheme.typography.titleLarge.tabular(), color = Palette.Ivory, modifier = Modifier.width(28.dp))
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$number", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.width(24.dp))
             when (track) {
                 TrackType.WEIGHT_REPS, TrackType.BODYWEIGHT_REPS -> {
                     NumberField(
@@ -1117,16 +1162,12 @@ private fun ActiveSet(
                             val parsed = if (v.isEmpty()) 0.0 else v.replace(',', '.').toDoubleOrNull()
                             if (parsed != null) onChange(set) { it.copy(weight = parsed) }
                         },
-                        unit = when {
-                            track == TrackType.BODYWEIGHT_REPS -> "доп. кг"
-                            perHand -> "кг, 1 гантель"
-                            else -> "кг"
-                        },
+                        unit = "кг",
                         decimal = true,
                         big = true,
-                        modifier = Modifier.weight(1.15f).onFocusChanged { weightFocused = it.hasFocus },
+                        modifier = Modifier.weight(1.2f).onFocusChanged { weightFocused = it.hasFocus },
                     )
-                    Text("×", style = MaterialTheme.typography.headlineMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 18.dp))
+                    Text("×", style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
                     NumberField(
                         value = reps,
                         onValueChange = { v ->
@@ -1134,7 +1175,7 @@ private fun ActiveSet(
                             val n = reps.toIntOrNull() ?: 0
                             onChange(set) { it.copy(reps = n) }
                         },
-                        unit = "повторов",
+                        unit = "раз",
                         big = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -1144,11 +1185,11 @@ private fun ActiveSet(
                         val elapsed = watch.elapsedMs(tick)
                         val goal = watch.targetSec
                         Box(
-                            Modifier.weight(1f).heightIn(min = 72.dp),
-                            contentAlignment = Alignment.Center,
+                            Modifier.weight(1f).heightIn(min = 60.dp).padding(start = 12.dp),
+                            contentAlignment = Alignment.CenterStart,
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(clock(elapsed), style = MaterialTheme.typography.displaySmall.capped().tabular(), color = Palette.Ivory)
+                            Column {
+                                Text(clock(elapsed), style = Figure.field.capped().tabular(), color = Palette.Ivory)
                                 Text(
                                     listOfNotNull(
                                         when {
@@ -1159,8 +1200,8 @@ private fun ActiveSet(
                                         },
                                         bpm?.let { "пульс $it" },
                                     ).joinToString(", "),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Palette.TextHint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.TextSecondary,
                                 )
                             }
                         }
@@ -1189,6 +1230,7 @@ private fun ActiveSet(
                             modifier = Modifier.weight(1f).onFocusChanged { timeFocused = it.hasFocus },
                         )
                     }
+                    Spacer(Modifier.width(12.dp))
                     WatchButton(
                         running = watch != null,
                         enabled = watch != null || !watchBusy,
@@ -1197,9 +1239,17 @@ private fun ActiveSet(
                 }
             }
         }
+        val what = when {
+            track == TrackType.BODYWEIGHT_REPS -> "дополнительный вес"
+            perHand && track == TrackType.WEIGHT_REPS -> "вес одной гантели"
+            else -> null
+        }
+        if (what != null) {
+            Text(what, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 36.dp))
+        }
         if (track == TrackType.CARDIO) {
             Row(
-                Modifier.padding(start = 36.dp),
+                Modifier.padding(start = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CardioFields.of(exerciseId).forEach { f ->
@@ -1214,42 +1264,18 @@ private fun secondsText(set: WorkoutSetEntity) = if (set.durationSec > 0) set.du
 
 private fun minutesText(set: WorkoutSetEntity) = if (set.durationSec > 0) ((set.durationSec + 30) / 60).toString() else ""
 
-/**
- * Отметка подхода: пустое кольцо, по нажатию заливается и в нём проступает галочка.
- * Кольцо небольшое, а нажимать можно по всему квадрату 44 dp.
- */
+/** Сделанный подход отмечен простой галочкой; нажатие снимает отметку. Нажимать можно по всему квадрату 44 dp. */
 @Composable
-private fun SetCheck(done: Boolean, number: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val fill by androidx.compose.animation.animateColorAsState(
-        if (done) Palette.Ivory else Palette.Ivory.copy(alpha = 0f),
-        androidx.compose.animation.core.tween(160),
-        label = "setFill",
-    )
-    val ring by androidx.compose.animation.animateColorAsState(
-        if (done) Palette.Ivory else Palette.TextHint,
-        androidx.compose.animation.core.tween(160),
-        label = "setRing",
-    )
+private fun SetCheck(number: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(44.dp)
-            .clip(CircleShape)
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = { onClick() })
+            .clip(ControlShape)
+            .toggleable(value = true, role = Role.Checkbox, onValueChange = { onClick() })
             .semantics { contentDescription = "Подход $number сделан" },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.size(26.dp).border(1.5.dp, ring, CircleShape).background(fill, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = done,
-                enter = androidx.compose.animation.scaleIn(initialScale = 0.5f) + androidx.compose.animation.fadeIn(),
-                exit = androidx.compose.animation.fadeOut(),
-            ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = Palette.Ground, modifier = Modifier.size(18.dp))
-            }
-        }
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -1275,9 +1301,9 @@ private fun WatchButton(running: Boolean, enabled: Boolean, onClick: () -> Unit)
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
-        color = if (running) Palette.Ivory else Palette.CardHigh,
-        modifier = Modifier.size(52.dp),
+        shape = ControlShape,
+        color = if (running) Palette.Ivory else Palette.Field,
+        modifier = Modifier.size(60.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -1298,24 +1324,24 @@ private fun WatchButton(running: Boolean, enabled: Boolean, onClick: () -> Unit)
 private fun RestStrip(state: RestState, tick: Long, onMinus: () -> Unit, onPlus: () -> Unit, onSkip: () -> Unit) {
     val remaining = state.frozenLeftMs ?: (state.endsAt - tick)
     val over = remaining <= 0
-    Column(Modifier.fillMaxWidth().background(Palette.Ground)) {
-        Meter(if (over) 0f else remaining / state.totalMs.toFloat(), Palette.Ivory, height = 2.dp)
-        Row(Modifier.padding(start = PagePad, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().background(Palette.NavBar).navigationBarsPadding()) {
+        Meter(if (over) 0f else remaining / state.totalMs.toFloat(), Palette.TextSecondary, height = 3.dp, track = Palette.Slab)
+        Row(Modifier.padding(start = PagePad, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (over) "+${formatTimer(-remaining)}" else formatTimer(remaining),
-                style = Figure.large.capped().tabular(),
-                color = if (over) Palette.TextSecondary else Palette.Ivory,
+                style = Figure.timer.capped().tabular(),
+                color = if (over) Palette.TextSecondary else Palette.Big,
                 maxLines = 1,
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     if (over) "отдых закончился" else "отдых",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
-                    modifier = Modifier.padding(start = 6.dp),
+                    modifier = Modifier.padding(start = 6.dp, top = 4.dp),
                 )
-                FlowRow {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (!over) QuietLink("−15", onMinus, Modifier.semantics { contentDescription = "Убавить 15 секунд" }, color = Palette.Ivory)
                     QuietLink("+15", onPlus, Modifier.semantics { contentDescription = "Добавить 15 секунд" }, color = Palette.Ivory)
                     QuietLink(if (over) "Скрыть" else "Пропустить", onSkip, color = Palette.Ivory)
@@ -1328,14 +1354,13 @@ private fun RestStrip(state: RestState, tick: Long, onMinus: () -> Unit, onPlus:
 /** Пауза стоит на месте отдыха; время паузы в длительность тренировки не входит. */
 @Composable
 private fun PauseBar(pausedMs: Long, onResume: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Palette.Ground)) {
-        Hairline()
-        Row(Modifier.padding(start = PagePad, end = PagePad, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().background(Palette.NavBar).navigationBarsPadding()) {
+        Row(Modifier.padding(start = PagePad, end = PagePad, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("пауза", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-                Text(clock(pausedMs), style = Figure.medium.capped().tabular(), color = Palette.Ivory, maxLines = 1)
+                Text(clock(pausedMs), style = Figure.timer.capped().tabular(), color = Palette.Big, maxLines = 1)
             }
-            PillButton("Продолжить", onResume)
+            PillButton("Продолжить", onResume, compact = true)
         }
     }
 }

@@ -269,7 +269,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
             rect.set(x, cy - r, x + 2 * r, cy + r)
             canvas.drawArc(rect, -90f, 360f * face.fraction, false, arc)
         } else {
-            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (face.accent) LIME else if (face.dim) 0xFF968E83.toInt() else IVORY }
+            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (face.accent) LIME else if (face.dim) 0xFFA8A196.toInt() else IVORY }
             canvas.drawCircle(x + r, cy, dp(4f), dot)
         }
         x += 2 * r + dp(6f)
@@ -285,7 +285,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
         text.textSize = dp(14f)
         text.color = when {
             face.accent -> LIME
-            face.dim -> 0xFFB8B0A5.toInt()
+            face.dim -> 0xFFC9C2B8.toInt()
             else -> IVORY
         }
         val tw = text.measureText(face.text)

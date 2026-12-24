@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -152,9 +153,12 @@ fun WorkoutResultScreen(
                     )
                 }
             }
-            Row(Modifier.padding(horizontal = PagePad, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!digest.isEmpty) TonalButton("Поделиться", { sharing = true }, Modifier.weight(1f).heightIn(min = 58.dp))
-                PillButton(if (justFinished) "Готово" else "Назад", onDone, Modifier.weight(1f))
+            Row(
+                Modifier.padding(horizontal = PagePad, vertical = 12.dp).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!digest.isEmpty) TonalButton("Поделиться", { sharing = true }, Modifier.weight(1f).fillMaxHeight())
+                PillButton(if (justFinished) "Готово" else "Назад", onDone, Modifier.weight(1f).fillMaxHeight())
             }
         }
     }

@@ -8,39 +8,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,10 +41,9 @@ import com.trenapp.data.repo.Exercise
 import com.trenapp.data.repo.ExerciseImages
 import com.trenapp.data.repo.ExerciseRepository
 import com.trenapp.ui.appContainer
-import com.trenapp.ui.components.ExerciseThumb
+import com.trenapp.ui.components.DrawingRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.trenapp.ui.components.FilterPill
-import com.trenapp.ui.components.ScreenHeader
-import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -165,40 +154,22 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
                         Text("${list.size}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
                     }
                 }
-                items(list, key = { it.id }) { e -> ExerciseRow(e, container.exerciseImages) { onSelect(e.id) } }
+                itemsIndexed(list, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0) { onSelect(e.id) } }
             }
         } else {
-            items(items, key = { it.id }) { e -> ExerciseRow(e, container.exerciseImages) { onSelect(e.id) } }
+            itemsIndexed(items, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0) { onSelect(e.id) } }
         }
     }
 }
 
 @Composable
-private fun ExerciseRow(e: Exercise, images: ExerciseImages, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Palette.Ground, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = PagePad, vertical = 8.dp).heightIn(min = 62.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ExerciseThumb(images.frames(e.id))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(e.name, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    (listOf(e.equipment.title) + e.primary.map { it.title.lowercase() }).joinToString(", "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Palette.TextHint,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
+private fun ExerciseRow(e: Exercise, images: ExerciseImages, line: Boolean, onClick: () -> Unit) {
+    DrawingRow(
+        frames = images.frames(e.id),
+        title = e.name,
+        note = (listOf(e.equipment.title) + e.primary.map { it.title.lowercase() }).joinToString(", "),
+        modifier = Modifier.padding(horizontal = PagePad),
+        line = line,
+        onClick = onClick,
+    )
 }
