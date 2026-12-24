@@ -10,6 +10,11 @@ plugins {
 // Тогда папку сборки можно вынести: ./gradlew testDebugUnitTest -PbuildDirOverride=C:/temp/trenapp-build
 providers.gradleProperty("buildDirOverride").orNull?.let { layout.buildDirectory.set(file(it)) }
 
+// Раздел «Достижения» выключен, пока его переделывают. true возвращает его целиком: строку на «Прогрессе», витрину
+// и новые значки в итогах тренировки. Включая, решите, как показать полученное за это время: иначе всё новое
+// поздравит разом после первой же тренировки (MotivationRepository.freshAchievements).
+val achievements = false
+
 android {
     namespace = "com.trenapp"
     compileSdk = 36
@@ -18,8 +23,9 @@ android {
         applicationId = "com.trenapp.gym"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.2.1"
+        versionCode = 25
+        versionName = "1.2.2"
+        buildConfigField("boolean", "ACHIEVEMENTS", "$achievements")
     }
 
     buildTypes {
@@ -44,10 +50,13 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     androidResources {
         noCompress += listOf("webp")
+        // Картинки значков весят 4 МБ: без раздела в APK им делать нечего.
+        if (!achievements) ignoreAssetsPatterns += "!<dir>badges"
     }
 }
 

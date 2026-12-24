@@ -13,11 +13,13 @@ import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
 import com.trenapp.domain.PlannedItem
 import com.trenapp.domain.ConditioningLimits
 import com.trenapp.domain.ProgramGenerator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
@@ -59,7 +61,7 @@ class ProgramRepository(
     private val store: ProfileStore,
 ) {
     private val exercisesById: Flow<Map<String, Exercise>> =
-        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }
+        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }.flowOn(Dispatchers.Default)
 
     val active: Flow<ActiveProgram?> = dao.observeActive().flatMapLatest { program ->
         if (program == null) {

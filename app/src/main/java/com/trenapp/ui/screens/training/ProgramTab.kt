@@ -53,17 +53,8 @@ import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.theme.Palette
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
-/** Подсказки программы: застой, лёгкая неделя и возврат к прежнему варианту. */
-private class Notices(
-    val stalls: List<com.trenapp.data.repo.ExerciseInsight>,
-    val week: com.trenapp.data.db.PlateauStepEntity?,
-    val weekReason: String?,
-    val returns: List<com.trenapp.data.repo.ReturnItem>,
-)
 
 /**
  * Раздел «Программа» на вкладке «Тренировки», тремя блоками: ближайший день списком упражнений, на полосе
@@ -84,11 +75,7 @@ internal fun ProgramPage(
     val program = loaded?.firstOrNull()
     val unfinished by container.workouts.unfinished.collectAsStateWithLifecycle(initialValue = null)
     // Подсказки приходят вместе: появись они после списка, он потерял бы место, где его оставили.
-    val loadedNotices by remember {
-        combine(container.plateau.stalls, container.plateau.activeWeek, container.plateau.weekSuggestion, container.plateau.returns) { stalls, week, reason, returns ->
-            Notices(stalls, week, reason, returns)
-        }
-    }.collectAsStateWithLifecycle(initialValue = null)
+    val loadedNotices by container.plateau.notices.collectAsStateWithLifecycle(initialValue = null)
     val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
     val now = com.trenapp.ui.screens.fasting.rememberNow(60_000)
     val scope = rememberCoroutineScope()

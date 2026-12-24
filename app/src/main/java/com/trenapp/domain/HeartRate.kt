@@ -387,7 +387,8 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
  * для кардио подтягивается и позже, при следующем открытии приложения.
  */
 class HealthPulse(private val context: Context) {
-    val permission: String = HealthPermission.getReadPermission(HeartRateRecord::class)
+    // Не сразу: это имя тянет за собой десятки классов Health Connect, а нужно оно не при каждом запуске.
+    val permission: String by lazy { HealthPermission.getReadPermission(HeartRateRecord::class) }
 
     /** [HealthConnectClient.SDK_AVAILABLE], [HealthConnectClient.SDK_UNAVAILABLE] или нужно обновить. */
     fun sdkStatus(): Int = try {

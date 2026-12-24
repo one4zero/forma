@@ -303,7 +303,12 @@ private fun MainScaffold() {
                 }
             }
             composable(Routes.ACHIEVEMENTS) {
-                com.trenapp.ui.screens.motivation.AchievementsScreen(onBack = { nav.back() })
+                if (com.trenapp.BuildConfig.ACHIEVEMENTS) {
+                    com.trenapp.ui.screens.motivation.AchievementsScreen(onBack = { nav.back() })
+                } else {
+                    // Сюда попадают, только если прошлую версию закрыли на этом экране: Android вернул бы его и после обновления.
+                    androidx.compose.runtime.LaunchedEffect(Unit) { nav.popBackStack(Routes.ACHIEVEMENTS, inclusive = true) }
+                }
             }
             composable(Routes.MONTH_REPORT) {
                 com.trenapp.ui.screens.motivation.MonthReportScreen(onBack = { nav.back() })

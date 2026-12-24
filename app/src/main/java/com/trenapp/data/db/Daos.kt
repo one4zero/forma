@@ -140,6 +140,15 @@ interface WorkoutDao {
     )
     fun observeHistory(): Flow<List<SessionSummary>>
 
+    /** Завершённые тренировки с [from] и до [to]. */
+    @Query(
+        "SELECT s.id, s.title, s.startedAt, s.finishedAt, s.pausedMs, " +
+            "COUNT(ws.id) AS sets, COALESCE(SUM(ws.weight * ws.reps), 0) AS volume " +
+            "FROM workout_sessions s LEFT JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
+            "WHERE s.finishedAt IS NOT NULL AND s.startedAt >= :from AND s.startedAt < :to GROUP BY s.id ORDER BY s.startedAt DESC",
+    )
+    suspend fun historyBetween(from: Long, to: Long): List<SessionSummary>
+
     /** Последние [limit] завершённых тренировок: история показывается порциями. */
     @Query(
         "SELECT s.id, s.title, s.startedAt, s.finishedAt, s.pausedMs, " +
@@ -271,6 +280,24 @@ interface WorkoutDao {
     )
     fun observeSetsSince(from: Long): Flow<List<ExerciseSetRow>>
 
+    /** Рабочие подходы завершённых тренировок с [from] и до [to]. */
+    @Query(
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+            "JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL AND s.startedAt >= :from AND s.startedAt < :to " +
+            "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
+    )
+    suspend fun setsBetween(from: Long, to: Long): List<ExerciseSetRow>
+
+    /** Лучший вес каждого упражнения в тренировках до [before]. */
+    @Query(
+        "SELECT ws.exerciseId AS exerciseId, MAX(ws.weight) AS weight FROM workout_sets ws " +
+            "JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL AND s.startedAt < :before " +
+            "GROUP BY ws.exerciseId",
+    )
+    suspend fun bestWeightsBefore(before: Long): List<BestWeight>
+
     /** «Как прошло» упражнение: ощущение пишется в rpe всех его сделанных подходов в тренировке. */
     @Query("UPDATE workout_sets SET rpe = :rpe WHERE sessionId = :sessionId AND exerciseOrder = :order AND isDone = 1")
     suspend fun setEffort(sessionId: Long, order: Int, rpe: Double?)
@@ -286,6 +313,9 @@ interface WorkoutDao {
     )
     suspend fun doneSetsSince(from: Long): List<WorkoutSetEntity>
 }
+
+/** Лучший вес упражнения за какое-то время. */
+data class BestWeight(val exerciseId: String, val weight: Double)
 
 /** Подход вместе с датой и условиями тренировки. */
 data class ExerciseSetRow(

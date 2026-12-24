@@ -135,10 +135,10 @@ class MotivationTest {
         val month = YearMonth.of(2026, 12)
         val byId = mapOf("b" to ex("b"), "n" to ex("n"))
         val old = LocalDate.of(2026, 10, 1).toEpochDay()
-        val sets = listOf(row("b", 1, old, 60.0, 8), row("b", 2, mon, 65.0, 8), row("n", 2, mon, 40.0, 8))
+        val sets = listOf(row("b", 2, mon, 65.0, 8), row("n", 2, mon, 40.0, 8))
         fun s(id: Long, d: Long, min: Long) = SessionSummary(id, "t", d * day, d * day + min * 60_000, 10, 1000.0)
         val r = MonthReports.build(
-            month, listOf(s(1, old, 60), s(2, mon, 50), s(3, mon + 1, 900)), sets, byId, emptyList(), emptyList(),
+            month, listOf(s(1, old, 60), s(2, mon, 50), s(3, mon + 1, 900)), sets, mapOf("b" to 60.0), byId, emptyList(), emptyList(),
             listOf(mon to 83.0, mon + 5 to 82.0), targets, dayOf = { it / day },
         )
         assertEquals(2, r.workouts)

@@ -126,15 +126,12 @@ fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
     }
 }
 
-/** Цель, достижения и итоги месяца строками на вкладке «Прогресс». */
+/** Цель, достижения (если раздел включён) и итоги месяца строками на вкладке «Прогресс». */
 @Composable
 fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
     val container = appContainer()
     val today = LocalDate.now().toEpochDay()
     val goal by remember(today) { container.motivation.goal(today) }.collectAsStateWithLifecycle(initialValue = null)
-    val streak by container.motivation.streak.collectAsStateWithLifecycle(initialValue = null)
-    var achievements by remember { mutableStateOf<List<Achievement>?>(null) }
-    LaunchedEffect(streak) { if (streak != null) achievements = container.motivation.achievements() }
     var sheet by remember { mutableStateOf(false) }
 
     Column {
@@ -154,19 +151,30 @@ fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
             if (!g.reached) Meter(g.fraction, Palette.Fill, Modifier.padding(bottom = 16.dp), height = 3.dp, animated = true)
         }
         HorizontalDivider(color = Palette.Divider)
-        val s = streak
-        ListRow(
-            "Достижения",
-            subtitle = listOfNotNull(
-                achievements?.let { a -> "${a.count { it.unlocked }} из ${a.size}" },
-                s?.takeIf { it.best > 0 }?.let { "лучшая серия ${weeks(it.best)}" },
-            ).joinToString(", ").ifEmpty { null },
-            onClick = onOpenAchievements,
-        )
-        HorizontalDivider(color = Palette.Divider)
+        if (com.trenapp.BuildConfig.ACHIEVEMENTS) {
+            AchievementsRow(onOpenAchievements)
+            HorizontalDivider(color = Palette.Divider)
+        }
         ListRow("Итоги месяца", subtitle = "Картинка, которой можно поделиться", onClick = onOpenReport)
     }
     if (sheet) GoalSheet(goal?.goal) { sheet = false }
+}
+
+@Composable
+private fun AchievementsRow(onOpen: () -> Unit) {
+    val container = appContainer()
+    val streak by container.motivation.streak.collectAsStateWithLifecycle(initialValue = null)
+    var achievements by remember { mutableStateOf<List<Achievement>?>(null) }
+    LaunchedEffect(streak) { if (streak != null) achievements = container.motivation.achievements() }
+    val s = streak
+    ListRow(
+        "Достижения",
+        subtitle = listOfNotNull(
+            achievements?.let { a -> "${a.count { it.unlocked }} из ${a.size}" },
+            s?.takeIf { it.best > 0 }?.let { "лучшая серия ${weeks(it.best)}" },
+        ).joinToString(", ").ifEmpty { null },
+        onClick = onOpen,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

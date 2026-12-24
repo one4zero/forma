@@ -84,7 +84,7 @@ internal fun moreSteps(remaining: Int): List<Int> {
 }
 
 /**
- * «Прогресс» блоками, лист и полоса по очереди: вес и его путь, календарь тренировок, сила, цели и награды.
+ * «Прогресс» блоками, лист и полоса по очереди: вес и его путь, календарь тренировок, сила, цель и итоги месяца.
  * Подробности открываются на своих экранах.
  */
 @Composable
@@ -192,7 +192,7 @@ fun ProgressScreen(
         }
         item(key = "goals") {
             Column(Modifier.padding(top = 22.dp)) {
-                Text("Цели и награды", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+                Text(if (com.trenapp.BuildConfig.ACHIEVEMENTS) "Цели и награды" else "Цель и итоги", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                 com.trenapp.ui.screens.motivation.MotivationRows(onOpenAchievements, onOpenReport)
             }
         }

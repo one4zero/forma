@@ -135,10 +135,13 @@ class MotivationRepository(
     suspend fun report(month: YearMonth): MonthReport = withContext(Dispatchers.Default) {
         val first = month.atDay(1).toEpochDay()
         val last = month.atEndOfMonth().toEpochDay()
+        val from = startOf(first)
+        val to = startOf(last + 1)
         MonthReports.build(
             month = month,
-            sessions = workoutDao.observeHistory().first(),
-            sets = workoutDao.observeSetsSince(0).first(),
+            sessions = workoutDao.historyBetween(from, to),
+            sets = workoutDao.setsBetween(from, to),
+            before = workoutDao.bestWeightsBefore(from).associate { it.exerciseId to it.weight },
             exercises = exercises.first(),
             food = diaryDao.observeKcalByDay(first, last).first(),
             water = diaryDao.observeWaterByDay(first, last).first(),

@@ -110,13 +110,16 @@ class TrenApp : Application() {
         container = AppContainer(this, appScope)
         appScope.launch {
             container.exercises.seedIfNeeded()
-            container.motivation.baselineAchievements()
+            if (BuildConfig.ACHIEVEMENTS) container.motivation.baselineAchievements()
         }
         appScope.launch { container.nutrition.seedIfNeeded() }
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_BACKGROUND) com.trenapp.ui.badge.BadgeStore.trim()
+        if (level >= TRIM_MEMORY_BACKGROUND) {
+            com.trenapp.ui.badge.BadgeStore.trim()
+            com.trenapp.ui.components.BodyPictures.trim()
+        }
     }
 }

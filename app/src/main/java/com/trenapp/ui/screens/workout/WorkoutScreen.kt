@@ -159,7 +159,6 @@ fun WorkoutScreen(
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
 
-    KeepScreenOn()
     val context = LocalContext.current
     // Живое уведомление тренировки: таймер отдыха на экране блокировки и в строке состояния.
     LaunchedEffect(sessionId) {
@@ -306,6 +305,11 @@ fun WorkoutScreen(
         val todo = w?.exercises.orEmpty().filter { !it.isFinished }
         // На экране крупно одно упражнение: выбранное, иначе начатое, иначе первое несделанное.
         val current = todo.firstOrNull { it.order == chosen } ?: todo.firstOrNull { it.doneSets > 0 } ?: todo.firstOrNull()
+        KeepScreenOn(
+            paused = w?.isPaused == true,
+            long = stopwatch != null || current?.exercise?.trackType == TrackType.CARDIO,
+            doneSets = w?.doneSets ?: 0,
+        )
 
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -318,7 +322,7 @@ fun WorkoutScreen(
                         MaterialTheme.typography.titleMedium,
                         Palette.Ivory,
                     )
-                    StatusLine(w, wall)
+                    StatusLine(w) { wall }
                 }
             }
             if (w != null && !w.isPaused) {
@@ -541,7 +545,7 @@ fun WorkoutScreen(
         val r = rest
         when {
             w.isPaused -> PauseBar(
-                pausedMs = wall - (w.session.pausedAt ?: wall),
+                pausedMs = { wall - (w.session.pausedAt ?: wall) },
                 onResume = {
                     scope.launch {
                         repo.resume(sessionId)
@@ -549,7 +553,7 @@ fun WorkoutScreen(
                     }
                 },
             )
-            r != null && !WindowInsets.isImeVisible -> RestStrip(r, tick, { timer.add(-15) }, { timer.add(15) }, { timer.skip() })
+            r != null && !WindowInsets.isImeVisible -> RestStrip(r, { tick }, { timer.add(-15) }, { timer.add(15) }, { timer.skip() })
         }
     }
 
@@ -618,10 +622,29 @@ private fun firstCompoundForMuscles(exercises: List<WorkoutExercise>): Set<Int> 
     return result
 }
 
+/** Столько экран горит без отметок: дальше тренировку, скорее всего, просто забыли закончить. */
+private const val SCREEN_ON_MS = 30 * 60_000L
+
+/**
+ * Экран не гаснет, пока идёт тренировка. На паузе и после [SCREEN_ON_MS] без отметок гаснет как обычно;
+ * отметка или возврат на экран начинают отсчёт заново.
+ * @param long кардио или секундомер: между отметками может пройти и сорок минут, поэтому ждём дольше
+ */
 @Composable
-private fun KeepScreenOn() {
+private fun KeepScreenOn(paused: Boolean, long: Boolean, doneSets: Int) {
     val context = LocalContext.current
-    DisposableEffect(context) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var keep by remember { mutableStateOf(true) }
+    LaunchedEffect(paused, long, doneSets) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            keep = !paused
+            if (!paused) {
+                delay(if (long) com.trenapp.domain.WorkoutEnd.FORGOTTEN_MS else SCREEN_ON_MS)
+                keep = false
+            }
+        }
+    }
+    if (keep) DisposableEffect(context) {
         val window = (context as? Activity)?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
@@ -689,7 +712,8 @@ private fun clock(ms: Long): String {
 
 /** «12:40, осталось около 48 мин»: сколько идёт тренировка и сколько примерно ещё. */
 @Composable
-private fun StatusLine(w: ActiveWorkout, wall: Long) {
+private fun StatusLine(w: ActiveWorkout, now: () -> Long) {
+    val wall = now()
     val active = w.activeMs(wall)
     val stopwatch by appContainer().restTimer.stopwatch.collectAsStateWithLifecycle()
     val lastDone = w.exercises.flatMap { it.sets }.mapNotNull { if (it.isDone) it.completedAt else null }.maxOrNull()
@@ -1321,8 +1345,8 @@ private fun WatchButton(running: Boolean, enabled: Boolean, onClick: () -> Unit)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RestStrip(state: RestState, tick: Long, onMinus: () -> Unit, onPlus: () -> Unit, onSkip: () -> Unit) {
-    val remaining = state.frozenLeftMs ?: (state.endsAt - tick)
+private fun RestStrip(state: RestState, now: () -> Long, onMinus: () -> Unit, onPlus: () -> Unit, onSkip: () -> Unit) {
+    val remaining = state.frozenLeftMs ?: (state.endsAt - now())
     val over = remaining <= 0
     Column(Modifier.fillMaxWidth().background(Palette.NavBar).navigationBarsPadding()) {
         Meter(if (over) 0f else remaining / state.totalMs.toFloat(), Palette.TextSecondary, height = 3.dp, track = Palette.Slab)
@@ -1353,12 +1377,12 @@ private fun RestStrip(state: RestState, tick: Long, onMinus: () -> Unit, onPlus:
 
 /** Пауза стоит на месте отдыха; время паузы в длительность тренировки не входит. */
 @Composable
-private fun PauseBar(pausedMs: Long, onResume: () -> Unit) {
+private fun PauseBar(pausedMs: () -> Long, onResume: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(Palette.NavBar).navigationBarsPadding()) {
         Row(Modifier.padding(start = PagePad, end = PagePad, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("пауза", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-                Text(clock(pausedMs), style = Figure.timer.capped().tabular(), color = Palette.Big, maxLines = 1)
+                Text(clock(pausedMs()), style = Figure.timer.capped().tabular(), color = Palette.Big, maxLines = 1)
             }
             PillButton("Продолжить", onResume, compact = true)
         }

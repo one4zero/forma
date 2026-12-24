@@ -29,11 +29,15 @@ data class MonthReport(
 }
 
 object MonthReports {
-    /** @param sets подходы за всё время до конца месяца: рекорд — это больше, чем когда-либо раньше */
+    /**
+     * @param sets подходы этого месяца
+     * @param before лучший вес каждого упражнения до месяца: рекорд — это больше, чем когда-либо раньше
+     */
     fun build(
         month: YearMonth,
         sessions: List<SessionSummary>,
         sets: List<ExerciseSetRow>,
+        before: Map<String, Double>,
         exercises: Map<String, Exercise>,
         food: List<DayKcal>,
         water: List<DayWater>,
@@ -43,13 +47,12 @@ object MonthReports {
     ): MonthReport {
         val days = month.atDay(1).toEpochDay()..month.atEndOfMonth().toEpochDay()
         val mine = sessions.filter { dayOf(it.startedAt) in days }
-        val (inMonth, rest) = sets.partition { dayOf(it.startedAt) in days }
-        val earlier = rest.filter { dayOf(it.startedAt) < days.first }.groupBy { it.set.exerciseId }
+        val inMonth = sets.filter { dayOf(it.startedAt) in days }
         val records = inMonth.groupBy { it.set.exerciseId }.mapNotNull { (id, rows) ->
             val e = exercises[id]?.takeIf { it.trackType == TrackType.WEIGHT_REPS } ?: return@mapNotNull null
-            val before = earlier[id]?.maxOf { it.set.weight }?.takeIf { it > 0 } ?: return@mapNotNull null
+            val best = before[id]?.takeIf { it > 0 } ?: return@mapNotNull null
             val now = rows.maxOf { it.set.weight }
-            if (now > before) MonthRecord(e.name, now, before) else null
+            if (now > best) MonthRecord(e.name, now, best) else null
         }.sortedByDescending { it.weight / it.before }
         val kg = weights.filter { it.first in days }.sortedBy { it.first }
         return MonthReport(

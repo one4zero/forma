@@ -88,7 +88,7 @@ fun WorkoutResultScreen(
     var fresh by rememberSaveable { mutableStateOf(listOf<String>()) }
     var achievements by remember { mutableStateOf<List<com.trenapp.domain.Achievement>>(emptyList()) }
     LaunchedEffect(sessionId) {
-        if (!justFinished) return@LaunchedEffect
+        if (!justFinished || !com.trenapp.BuildConfig.ACHIEVEMENTS) return@LaunchedEffect
         // Новые запоминаем: после поворота или возврата на экран карточка должна остаться.
         achievements = container.motivation.freshAchievements(known = fresh)
         fresh = achievements.map { it.id }

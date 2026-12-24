@@ -61,6 +61,9 @@ class BodyPictures(val front: BodySide, val back: BodySide) {
         @Volatile private var kept = SoftReference<BodyPictures>(null)
         private val once = Mutex()
 
+        /** Приложение ушло в фон: карты займут память снова, когда понадобятся. Открытый экран держит свои. */
+        fun trim() { kept = SoftReference(null) }
+
         /** Читает с диска, все карты одновременно; вторая просьба ждёт первую, а не читает заново. */
         suspend fun load(context: Context): BodyPictures = kept.get() ?: once.withLock {
             kept.get() ?: withContext(Dispatchers.Default) {

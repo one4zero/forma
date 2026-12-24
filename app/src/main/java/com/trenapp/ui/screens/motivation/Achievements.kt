@@ -1,6 +1,5 @@
 package com.trenapp.ui.screens.motivation
 
-import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,9 +34,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -54,6 +57,7 @@ import com.trenapp.ui.badge.BadgeReveal
 import com.trenapp.ui.badge.BadgeTurn
 import com.trenapp.ui.badge.tilted
 import com.trenapp.ui.components.Meter
+import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.rememberTilt
 import com.trenapp.ui.theme.Palette
@@ -74,6 +78,12 @@ fun AchievementsScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { list = container.motivation.achievements() }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val tilt = rememberTilt()
+    val grid = rememberLazyGridState()
+    // Пока список едет, свет на значках стоит: иначе шейдер каждого значка считался бы заново в каждом кадре прокрутки.
+    val calm = remember { mutableStateOf(tilt.value) }
+    LaunchedEffect(grid) {
+        snapshotFlow { if (grid.isScrollInProgress) null else tilt.value }.collect { if (it != null) calm.value = it }
+    }
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
         Header("Достижения", onBack)
         val all = list ?: return@Column
@@ -81,6 +91,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
         val cell = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 136.dp else 104.dp
         LazyVerticalGrid(
             GridCells.Adaptive(cell),
+            state = grid,
             contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 4.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -93,7 +104,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
                 item(key = g.name, span = { GridItemSpan(maxLineSpan) }) {
                     Text(g.title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 22.dp, bottom = 6.dp))
                 }
-                items(rows, key = { it.id }) { a -> Shelf(a, tilt) { opened = a.id } }
+                items(rows, key = { it.id }) { a -> Shelf(a, calm) { opened = a.id } }
             }
         }
     }
@@ -115,7 +126,11 @@ private fun Shelf(a: Achievement, tilt: State<Offset>, onOpen: () -> Unit) {
             .padding(bottom = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Badge(a.badge, locked = !a.unlocked, size = 104.dp) { rest.tilted(tilt.value) }
+        // Свой слой: при прокрутке система двигает готовый рисунок, а не рисует значок заново.
+        Badge(
+            a.badge, locked = !a.unlocked, size = 104.dp,
+            modifier = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        ) { rest.tilted(tilt.value) }
         Spacer(Modifier.height(4.dp))
         Text(a.title, style = MaterialTheme.typography.bodyMedium, color = if (a.unlocked) Palette.Ivory else Palette.TextSecondary, textAlign = TextAlign.Center)
         if (!a.unlocked) Text(a.progress, style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint, textAlign = TextAlign.Center)

@@ -39,6 +39,15 @@ data class ExerciseInsight(
     val stalled: Boolean get() = status.trend == Trend.STALLED || status.trend == Trend.DECLINING
 }
 
+/** Подсказки программы: застой, лёгкая неделя (идёт или пора начать) и возврат к прежнему варианту. */
+class PlateauNotices(
+    val stalls: List<ExerciseInsight>,
+    val week: PlateauStepEntity?,
+    /** Почему пора лёгкая неделя для всей программы; null — не пора. */
+    val weekReason: String?,
+    val returns: List<ReturnItem>,
+)
+
 /** Возврат после блока в другом диапазоне или после замены упражнения. */
 data class ReturnItem(val step: PlateauStepEntity, val exercise: Exercise?, val back: Exercise?)
 
@@ -57,7 +66,7 @@ class PlateauRepository(
     val steps: Flow<List<PlateauStepEntity>> = dao.observeAll()
 
     private val exercisesById: Flow<Map<String, Exercise>> =
-        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }
+        exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }.flowOn(Dispatchers.Default)
 
     private val programItems: Flow<List<ProgramExerciseEntity>> = programDao.observeActive().flatMapLatest { p ->
         if (p == null) flowOf(emptyList()) else programDao.observeProgramExercises(p.id)
@@ -103,25 +112,11 @@ class PlateauRepository(
     }.flowOn(Dispatchers.Default)
 
     /** Застой в упражнениях: сначала те, что в программе. */
-    val stalls: Flow<List<ExerciseInsight>> = insights.map { list ->
-        list.filter { it.stalled }.sortedByDescending { it.programItem != null }
-    }
+    val stalls: Flow<List<ExerciseInsight>> = insights.map(::stalled)
+
+    private fun stalled(list: List<ExerciseInsight>) = list.filter { it.stalled }.sortedByDescending { it.programItem != null }
 
     val activeWeek: Flow<PlateauStepEntity?> = steps.map { Plateau.activeWeek(it) }
-
-    /** Пора ли лёгкая неделя для всей программы: причина или null. */
-    val weekSuggestion: Flow<String?> = combine(
-        insights,
-        steps,
-        workoutDao.observeFinishedStartsSince(System.currentTimeMillis() - 20 * Plateau.WEEK),
-        programDao.observeActive(),
-    ) { insights, steps, starts, program ->
-        if (program == null || Plateau.activeWeek(steps) != null) return@combine null
-        // Пока идёт возвращение после перерыва, нагрузка и так снижена.
-        if (reentryDaysLeft(program) > 0) return@combine null
-        val stalled = insights.count { it.stalled && it.programItem != null }
-        Plateau.weekDue(stalled, starts, steps)
-    }
 
     /** Блоки в другом диапазоне и замены, срок которых вышел. */
     val returns: Flow<List<ReturnItem>> = combine(steps, exercisesById) { steps, byId ->
@@ -132,6 +127,24 @@ class PlateauRepository(
             }
         }
     }
+
+    /** Все подсказки одним снимком: анализ силы для них считается один раз. */
+    val notices: Flow<PlateauNotices> = combine(
+        insights,
+        steps,
+        workoutDao.observeFinishedStartsSince(System.currentTimeMillis() - 20 * Plateau.WEEK),
+        programDao.observeActive(),
+        returns,
+    ) { insights, steps, starts, program, returns ->
+        val week = Plateau.activeWeek(steps)
+        val reason = when {
+            program == null || week != null -> null
+            // Пока идёт возвращение после перерыва, нагрузка и так снижена.
+            reentryDaysLeft(program) > 0 -> null
+            else -> Plateau.weekDue(insights.count { it.stalled && it.programItem != null }, starts, steps)
+        }
+        PlateauNotices(stalled(insights), week, reason, returns)
+    }.flowOn(Dispatchers.Default)
 
     /** История одного упражнения, от старых тренировок к новым. */
     fun history(exerciseId: String): Flow<List<ExerciseSession>> =
