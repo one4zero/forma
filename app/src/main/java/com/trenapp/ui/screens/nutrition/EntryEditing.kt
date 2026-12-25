@@ -375,9 +375,13 @@ fun AmountDialog(
             }
             GramsField(grams) { grams = it }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(50.0, 100.0, 200.0).filter { it != food.servingGrams }.forEach { v ->
-                    FilterPill("${v.toInt()} г", g == v, { grams = fmt1(v) })
+            if (food.waterPer100 > 0) {
+                DrinkVolumes(g) { grams = it }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(50.0, 100.0, 200.0).filter { it != food.servingGrams }.forEach { v ->
+                        FilterPill("${v.toInt()} г", g == v, { grams = fmt1(v) })
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -455,6 +459,10 @@ fun EntryEditDialog(
                 Spacer(Modifier.height(12.dp))
             }
             GramsField(grams) { grams = it }
+            if (food != null && food.waterPer100 > 0) {
+                Spacer(Modifier.height(12.dp))
+                DrinkVolumes(g) { grams = it }
+            }
             Spacer(Modifier.height(8.dp))
             TimeRow(time, onChange = { time = it; timeTouched = true })
             val m = meal
@@ -470,6 +478,17 @@ fun EntryEditDialog(
                 if (!editing) DialogLink("Поправить калории и БЖУ", { editing = true }, Modifier.padding(end = 12.dp))
                 DialogLink("Удалить запись", onDelete)
             }
+        }
+    }
+}
+
+/** Быстрый объём напитка: стакан, банка, бутылка. Дневник хранит граммы, миллилитр напитка считаем за грамм. */
+@Composable
+private fun DrinkVolumes(grams: Double?, onGrams: (String) -> Unit) {
+    // Поровну и с узкими полями: при крупном шрифте «500 мл» не рвётся на две строки.
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(250.0, 330.0, 500.0).forEach { v ->
+            FilterPill("${v.toInt()} мл", grams == v, { onGrams(fmt1(v)) }, Modifier.weight(1f), inset = 8.dp)
         }
     }
 }

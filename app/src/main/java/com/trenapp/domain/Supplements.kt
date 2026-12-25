@@ -54,7 +54,7 @@ enum class Supplement(
     companion object {
         const val LIQUID_STEP = 50
         const val LIQUID_MAX = 3000
-        val QUICK_VOLUMES = listOf(200, 250, 300, 400, 500)
+        val QUICK_VOLUMES = listOf(200, 250, 300, 330, 400, 500)
 
         /** Готовые позиции спортпита из базы продуктов. Батончик — это еда, не добавка. */
         private val SEED_KEYS = mapOf(

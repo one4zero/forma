@@ -479,7 +479,7 @@ private class DoseState(val s: Supplement, parts: DoseParts?) {
 
 /** Поля порции: граммы или капсулы, жидкость и объём. Числа меняют шагами, быстрым выбором или вписывают свои. */
 @Composable
-private fun DoseFields(state: DoseState) {
+private fun DoseFields(state: DoseState, volumesInRow: Int = Supplement.QUICK_VOLUMES.size) {
     val s = state.s
     val focus = LocalFocusManager.current
     if (!s.isReadyDrink) {
@@ -506,17 +506,21 @@ private fun DoseFields(state: DoseState) {
         { state.ml = it },
     )
     Spacer(Modifier.height(8.dp))
-    // Быстрый выбор объёма в одну строку; «мл» уже подписано у значения выше.
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Supplement.QUICK_VOLUMES.forEach { v ->
-            Chip(
-                "$v",
-                selected = state.ml == v,
-                compact = true,
-                modifier = Modifier.weight(1f).semantics { contentDescription = "$v мл" },
-            ) {
-                focus.clearFocus()
-                state.ml = v
+    // Быстрый выбор объёма; «мл» уже подписано у значения выше. В узком окне правки шесть чисел в ряд обрезались бы.
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Supplement.QUICK_VOLUMES.chunked(volumesInRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { v ->
+                    Chip(
+                        "$v",
+                        selected = state.ml == v,
+                        compact = true,
+                        modifier = Modifier.weight(1f).semantics { contentDescription = "$v мл" },
+                    ) {
+                        focus.clearFocus()
+                        state.ml = v
+                    }
+                }
             }
         }
     }
@@ -533,7 +537,7 @@ private fun DoseDialog(e: MealEntryEntity, s: Supplement, parts: DoseParts, onSa
         onConfirm = { onSave(state.dose) },
         onDismiss = onDismiss,
     ) {
-        Column { DoseFields(state) }
+        Column { DoseFields(state, volumesInRow = 3) }
     }
 }
 

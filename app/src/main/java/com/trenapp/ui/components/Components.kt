@@ -442,7 +442,7 @@ fun FactPill(text: String, modifier: Modifier = Modifier) {
 
 /** Фильтр-пилюля: выбранная светлая, лайм остаётся только у действий. */
 @Composable
-fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.CardHigh) {
+fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.CardHigh, inset: Dp = 14.dp) {
     Surface(
         onClick = onClick,
         shape = ControlShape,
@@ -450,7 +450,7 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
         contentColor = if (selected) Palette.Ground else Palette.Ivory,
         modifier = modifier.heightIn(min = 40.dp),
     ) {
-        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(horizontal = inset, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
