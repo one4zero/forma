@@ -600,6 +600,12 @@ private fun MealRow(
 ) {
     val title = diaryTitle(meal, plan)
     val empty = entries.isEmpty()
+    // Креатин, омега-3 и витамин D пьют каждый день: пропуск видно, не открывая плашку.
+    val due = if (meal == MealType.SUPPLEMENTS && day == LocalDate.now().toEpochDay()) {
+        com.trenapp.domain.SupplementGuide.dueText(com.trenapp.ui.screens.workout.rememberDueSupplements())
+    } else {
+        null
+    }
     val expanded = open && !empty
     val kcal = entries.sumOf { it.kcal }
     val picture = when {
@@ -632,9 +638,11 @@ private fun MealRow(
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                 Text(
-                    if (empty) "Ещё не записан" + (if (meal == MealType.SUPPLEMENTS) "о" else "") else FoodArt.caption(entries.map { it.name }),
+                    listOfNotNull(FoodArt.caption(entries.map { it.name }).takeIf { !empty }, due).joinToString(". ").ifEmpty {
+                        if (meal == MealType.SUPPLEMENTS) "Ещё не записано" else "Ещё не записан"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (empty) Palette.TextHint else Palette.TextSecondary,
+                    color = if (empty && due == null) Palette.TextHint else Palette.TextSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

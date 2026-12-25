@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,15 +44,34 @@ import com.trenapp.data.model.BodyPart
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 import com.trenapp.ui.appContainer
+import com.trenapp.domain.Similar
+import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.ExerciseFrames
 import com.trenapp.ui.components.FactPill
+import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.SectionTitle
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.theme.Palette
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress: (String) -> Unit = {}) {
+fun ExerciseDetailScreen(
+    exerciseId: String,
+    onBack: () -> Unit,
+    onOpenProgress: (String) -> Unit,
+    onOpenExercise: (String) -> Unit,
+    onOpenWorkout: (Long) -> Unit,
+    /** Выбрать замену этому упражнению в программе. */
+    onReplacePlanned: (programExerciseId: Long, exerciseId: String) -> Unit,
+    /** Выбрать замену этому упражнению только в идущей тренировке. */
+    onReplaceInWorkout: (sessionId: Long, order: Int, exerciseId: String) -> Unit,
+) {
     val container = appContainer()
+    val now = rememberTrainingNow()
+    val all by container.exercises.exercises.collectAsStateWithLifecycle(initialValue = emptyList())
+    var adding by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf(false) }
+    var similarOpen by remember { mutableStateOf<Exercise?>(null) }
     val flow = remember(exerciseId) { container.exercises.exercise(exerciseId) }
     val exercise by flow.collectAsStateWithLifecycle(initialValue = null)
     val history by remember(exerciseId) { container.plateau.history(exerciseId) }.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -75,6 +98,23 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress:
             )
             Spacer(Modifier.height(12.dp))
             Facts(e)
+            val places = now?.places(e.id).orEmpty()
+            if (now != null && (now.canAdd || places.isNotEmpty())) {
+                FlowRow(
+                    Modifier.padding(top = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (places.isNotEmpty()) {
+                        HeaderButton("Заменить", {
+                            // Место одно: спрашивать, где менять, не о чем.
+                            val only = places.singleOrNull()
+                            if (only != null) only.open(e.id, onReplacePlanned, onReplaceInWorkout) else replacing = true
+                        }, icon = Icons.Rounded.SwapHoriz)
+                    }
+                    if (now.canAdd) HeaderButton(now.addLabel, { adding = true }, icon = Icons.Rounded.Add)
+                }
+            }
             if (history.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 SoftCard(padding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp)) {
@@ -110,7 +150,32 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit, onOpenProgress:
                 Spacer(Modifier.height(8.dp))
                 NoteCard(e.mistakes, Palette.Danger)
             }
+            val similar = remember(e, all) { Similar.of(e, all) }
+            if (similar.isNotEmpty()) {
+                SectionTitle("Похожие упражнения", Modifier.padding(top = 8.dp))
+                Text(
+                    "Нагружают те же мышцы или почти те же",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                )
+                similar.forEachIndexed { i, s ->
+                    DrawingRow(
+                        frames = container.exerciseImages.frames(s.exercise.id),
+                        title = s.exercise.name,
+                        note = similarNote(s),
+                        line = i > 0,
+                        label = "Что сделать с упражнением",
+                        onClick = { similarOpen = s.exercise },
+                    )
+                }
+            }
             Spacer(Modifier.height(32.dp))
+        }
+        if (now != null) {
+            if (adding) AddExerciseSheet(e, null, now, { adding = false }, onOpenExercise, onOpenWorkout)
+            if (replacing) ReplaceWhereSheet(e, now, { replacing = false }) { it.open(e.id, onReplacePlanned, onReplaceInWorkout) }
+            similarOpen?.let { s -> AddExerciseSheet(s, e, now, { similarOpen = null }, onOpenExercise, onOpenWorkout) }
         }
     }
 }

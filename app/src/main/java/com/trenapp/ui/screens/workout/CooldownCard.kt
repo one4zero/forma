@@ -79,6 +79,11 @@ fun CooldownCard(
 /** Разминка и заминка: строка, которая раскрывает шаги, и рядом «Сделана». */
 @Composable
 internal fun StepHeader(title: String, note: String, expanded: Boolean, onToggle: () -> Unit, onDone: () -> Unit) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(
+        if (expanded) 180f else 0f,
+        androidx.compose.animation.core.tween(com.trenapp.ui.components.Motion.FAST),
+        label = "arrow",
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).wideClick(label = if (expanded) "Свернуть" else "Показать шаги", onClick = onToggle).heightIn(min = 60.dp).padding(vertical = 8.dp),
@@ -92,7 +97,7 @@ internal fun StepHeader(title: String, note: String, expanded: Boolean, onToggle
                 Icons.Rounded.ExpandMore,
                 contentDescription = null,
                 tint = Palette.TextHint,
-                modifier = Modifier.padding(horizontal = 8.dp).rotate(if (expanded) 180f else 0f),
+                modifier = Modifier.padding(horizontal = 8.dp).rotate(turn),
             )
         }
         Spacer(Modifier.width(10.dp))

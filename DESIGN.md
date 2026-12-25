@@ -93,15 +93,27 @@ Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, square ends. Circles o
 - **Drawings.** `ExerciseThumb` in lists, `ExerciseDrawing` when large. In lists the lines are evened out to about 5:1 (`evenStrokes`): thinner than a pixel they fade next to text. Red is not boosted. Every exercise has two frames. Food drawings (`FoodArt`, `food_*.xml`) are small; numbers and names lead.
 - **Amounts (`AmountRow`).** Minus, a field to type in, plus. Quick sizes stand under it as chips; any other number can be typed.
 - **Month grid (`MonthGrid`).** One grid for «Прогресс» and the calendar: a filled circle for a workout or a supplement, a ring for water, a tinted cell with the difference for food. Today is marked without a mark too.
-- **Section tabs (`SectionTabs`).** Sections of one screen: fixed under the status bar, edge to edge, an ivory line under the selected one. The line follows the finger while the pages are swiped.
+- **Section tabs (`SectionTabs`).** Sections of one screen («Программа», «Упражнения», «История»): fixed under the status bar, edge to edge, an ivory line under the selected one. The line follows the finger while the pages are swiped.
 - **Choice (`SegmentedPills`).** A choice inside a page: what the calendar shows, a period. Two or three share the width equally, four and more by the length of the label, so the letters are one size.
 - **Weight.** The line of weigh-ins is the top edge of the slab, under it what changed and whether the pace fits the goal. No rulers, ticks or pointers anywhere: they look like a control to turn.
 - **Week strip.** Day names, under them a tick for a workout and a dot for the rest. Today is ivory.
 - **Charts.** Ivory line, grey axis, no fill colour of their own.
 - **Muscle map.** Pink to dark red by number of sets.
 
+- **Similar exercises.** At the end of an exercise page and on top of the picker when replacing. Rows like in the library; a tap opens a sheet with what can be done: replace or add, in the workout or in the programme.
+- **Day sheet (`DaySheet`).** A tap on any day of any month grid opens the whole day in a sheet: workouts with sets, food, water, supplements, weight.
+- **Supplement advice.** Dose and time stand above the amount while an intake is being recorded. A missed daily supplement is one line in the «Спортпит» plate. The full list is folded at the end of the sheet.
+
+### Motion
+
+- 180 ms, in `Motion`. Tabs cross-fade, inner screens slide a little to the side, panels unfold from the top, strips at the bottom edge rise and sink. Sheets close with their own movement, then the action runs.
+- Motion only answers a press. Nothing moves by itself.
+
 ### Workout
 
+- Warm-up is the first step, with its steps open and «Приступить к упражнениям». «Начать без разминки» is a quiet link.
+- The number in the header is the order of doing, not the place in the list. The time in the header opens the details panel and closes it.
+- Buttons name what comes next («Начать подход», «Продолжить»), never «Скрыть» or «Пропустить».
 - One exercise at a time: name with its drawing, last result, sets. The active set has two filled fields with the unit beside the number; done sets are one line with a small tick.
 - When all sets are done the lime button becomes «Завершить упражнение», with «Ещё подход» beside it.
 - Actions with the exercise and with the workout are in one menu at the top.

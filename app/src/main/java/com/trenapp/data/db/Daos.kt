@@ -203,6 +203,10 @@ interface WorkoutDao {
     @Query("UPDATE workout_sessions SET closedExercises = :orders WHERE id = :id")
     suspend fun setClosedExercises(id: Long, orders: String)
 
+    /** Освобождает место перед упражнением [order]: всё, что стоит раньше, поднимается на строку. */
+    @Query("UPDATE workout_sets SET exerciseOrder = exerciseOrder - 1 WHERE sessionId = :sessionId AND exerciseOrder < :order")
+    suspend fun shiftOrdersBefore(sessionId: Long, order: Int)
+
     @Query("DELETE FROM workout_sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
 

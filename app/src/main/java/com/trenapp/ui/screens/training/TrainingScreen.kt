@@ -85,22 +85,23 @@ class ExerciseListViewModel(repo: ExerciseRepository, saved: SavedStateHandle, i
 }
 
 /**
- * Вкладка «Тренировки» из двух разделов: своя программа и все упражнения с поиском. Переключаются
- * вкладкой или свайпом. Каждый помнит, где его оставили; «назад» из упражнений возвращает к программе.
+ * Вкладка «Тренировки» из трёх разделов: своя программа, все упражнения с поиском и история тренировок. Переключаются
+ * вкладкой или свайпом. Каждый помнит, где его оставили; «назад» возвращает к программе.
  */
 @Composable
 fun TrainingScreen(
-    /** 0 — программа, 1 — все упражнения. */
+    /** 0 — программа, 1 — все упражнения, 2 — история. */
     section: Int,
     onSection: (Int) -> Unit,
     onOpenDay: (Long) -> Unit,
     onOpenWorkout: (Long) -> Unit,
     onOpenOverview: () -> Unit,
     onOpenExercise: (String) -> Unit,
-    onOpenProgress: (String) -> Unit = {},
+    onOpenProgress: (String) -> Unit,
+    onOpenSession: (Long) -> Unit,
 ) {
     // Раздел помнит [section] снаружи, поэтому здесь листание не сохраняем: второе место памяти спорило бы с первым.
-    val pager = remember { PagerState(currentPage = section) { 2 } }
+    val pager = remember { PagerState(currentPage = section) { 3 } }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val settled by rememberUpdatedState(onSection)
@@ -111,20 +112,25 @@ fun TrainingScreen(
     LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { focus.clearFocus() } }
     LaunchedEffect(section) { if (section != pager.settledPage && !pager.isScrollInProgress) pager.scrollToPage(section) }
     Column(Modifier.fillMaxSize()) {
-        SectionTabs(listOf("Программа", "Упражнения"), pager, open)
+        SectionTabs(listOf("Программа", "Упражнения", "История"), pager, open)
         // Соседний раздел готов заранее, иначе при первом свайпе он приезжал бы пустым.
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
-            if (page == 0) {
-                ProgramPage(onOpenDay, onOpenWorkout, onOpenOverview, onOpenExercise, onOpenProgress)
-            } else {
-                ExerciseLibrary(onSelect = onOpenExercise)
+            when (page) {
+                0 -> ProgramPage(onOpenDay, onOpenWorkout, onOpenOverview, onOpenExercise, onOpenProgress)
+                1 -> ExerciseLibrary(onSelect = onOpenExercise)
+                else -> com.trenapp.ui.screens.progress.HistoryList(onOpenSession)
             }
         }
     }
 }
 
 @Composable
-fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
+fun ExerciseLibrary(
+    onSelect: (String) -> Unit,
+    initialPart: BodyPart? = null,
+    /** Что предложить первым, пока ничего не ищут: ближайшая замена. */
+    similar: List<com.trenapp.domain.SimilarExercise> = emptyList(),
+) {
     val container = appContainer()
     val vm: ExerciseListViewModel = viewModel { ExerciseListViewModel(container.exercises, createSavedStateHandle(), initialPart) }
     val loaded by vm.items.collectAsStateWithLifecycle()
@@ -166,6 +172,20 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
                 ),
             )
         }
+        if (similar.isNotEmpty() && query.isBlank()) {
+            item(key = "similar_title") { LibraryTitle("Похожие", "те же мышцы или почти те же") }
+            itemsIndexed(similar, key = { _, s -> "similar_${s.exercise.id}" }) { i, s ->
+                DrawingRow(
+                    frames = container.exerciseImages.frames(s.exercise.id),
+                    title = s.exercise.name,
+                    note = com.trenapp.ui.screens.exercises.similarNote(s),
+                    modifier = Modifier.padding(horizontal = PagePad),
+                    line = i > 0,
+                    onClick = { onSelect(s.exercise.id) },
+                )
+            }
+            item(key = "all_title") { LibraryTitle("Все упражнения", null) }
+        }
         item {
             val pillsState = rememberLazyListState(initialFirstVisibleItemIndex = part?.ordinal ?: 0)
             LazyRow(
@@ -205,6 +225,14 @@ fun ExerciseLibrary(onSelect: (String) -> Unit, initialPart: BodyPart? = null) {
         } else {
             itemsIndexed(items, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0) { onSelect(e.id) } }
         }
+    }
+}
+
+@Composable
+private fun LibraryTitle(text: String, note: String?) {
+    Column(Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = 22.dp, bottom = 4.dp)) {
+        Text(text, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
 }
 

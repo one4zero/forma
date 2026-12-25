@@ -1,8 +1,5 @@
 package com.trenapp.ui
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.trenapp.ui.components.Motion
 import com.trenapp.ui.components.capped
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -75,7 +73,7 @@ object Routes {
     const val EDIT_PROFILE = "edit_profile"
     const val EXERCISE = "exercise/{id}"
     const val DAY = "day/{dayId}"
-    const val PICK = "pick/{mode}/{target}?part={part}"
+    const val PICK = "pick/{mode}/{target}?from={from}&order={order}"
     const val WORKOUT = "workout/{sessionId}"
     const val RESULT = "result/{sessionId}?fresh={fresh}"
     const val FOOD = "food/{meal}/{day}"
@@ -99,13 +97,14 @@ object Routes {
     fun exercise(id: String) = "exercise/$id"
     fun advice(meal: String?) = "food_advice" + (meal?.let { "?meal=$it" } ?: "")
     fun day(id: Long) = "day/$id"
-    fun pick(mode: String, target: Long, part: String? = null) = "pick/$mode/$target" + (part?.let { "?part=$it" } ?: "")
+    fun pick(mode: String, target: Long, from: String? = null, order: Int = 0) = "pick/$mode/$target" + (from?.let { "?from=$it&order=$order" } ?: "")
     fun workout(id: Long) = "workout/$id"
     fun result(id: Long, fresh: Boolean) = "result/$id?fresh=$fresh"
 }
 
 private object PickMode {
     const val REPLACE = "replace"
+    const val REPLACE_WORKOUT = "replace_workout"
     const val ADD_DAY = "add_day"
     const val ADD_WORKOUT = "add_workout"
 }
@@ -141,6 +140,9 @@ private fun MainScaffold() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showBar = tabs.any { it.route == route }
+    // Панель уезжает уже на новом экране: до конца движения на ней отмечена прежняя вкладка.
+    var tabRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
+    if (showBar && route != null && route != tabRoute) tabRoute = route
     val container = appContainer()
     val openWorkout by com.trenapp.MainActivity.openWorkout.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openWorkout) {
@@ -154,7 +156,7 @@ private fun MainScaffold() {
 
     // День, который в календаре попросили открыть в дневнике питания.
     var diaryDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    // Раздел «Тренировок»: 0 — программа, 1 — упражнения. Хранится здесь, потому что с «Главной» ведут именно к программе.
+    // Раздел «Тренировок»: 0 — программа, 1 — упражнения, 2 — история. Хранится здесь, потому что с «Главной» ведут именно к программе.
     var trainingSection by rememberSaveable { mutableIntStateOf(0) }
 
     // Место под нижней панелью вкладки держат всегда. Панель появляется чуть позже самой вкладки, и без этого
@@ -164,7 +166,10 @@ private fun MainScaffold() {
     Scaffold(
         containerColor = Palette.Ground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { if (showBar) BottomBar(nav, route) },
+        bottomBar = {
+            // Размер у панели сразу полный, меняется только место: содержимое вкладки не прыгает.
+            androidx.compose.animation.AnimatedVisibility(showBar, enter = Motion.riseIn, exit = Motion.sinkOut) { BottomBar(nav, tabRoute) }
+        },
     ) { inner ->
         val bar = inner.calculateBottomPadding().value
         if (bar > 0f && bar != barHeight) barHeight = bar
@@ -173,8 +178,11 @@ private fun MainScaffold() {
             startDestination = Routes.HOME,
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.statusBars),
-            enterTransition = { fadeIn(tween(200)) },
-            exitTransition = { fadeOut(tween(150)) },
+            // Вкладки меняются на месте, экран глубже подъезжает справа и туда же уходит.
+            enterTransition = { if (targetState.isTab) Motion.tabIn else Motion.deeperIn },
+            exitTransition = { if (targetState.isTab) Motion.tabOut else Motion.deeperOut },
+            popEnterTransition = { if (initialState.isTab) Motion.tabIn else Motion.backIn },
+            popExitTransition = { if (initialState.isTab) Motion.tabOut else Motion.backOut },
         ) {
             composable(Routes.HOME) {
                 TabPage(barHeight) {
@@ -199,6 +207,7 @@ private fun MainScaffold() {
                         onOpenWorkout = { nav.openWorkout(it) },
                         onOpenOverview = { nav.open(Routes.OVERVIEW) },
                         onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
+                        onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
                     )
                 }
             }
@@ -224,7 +233,7 @@ private fun MainScaffold() {
                 ProgramOverviewScreen(
                     onBack = { nav.back() },
                     onOpenExercise = { nav.open(Routes.exercise(it)) },
-                    onReplace = { id, part -> nav.open(Routes.pick(PickMode.REPLACE, id, part)) },
+                    onReplace = { id, from -> nav.open(Routes.pick(PickMode.REPLACE, id, from)) },
                     onAdd = { dayId -> nav.open(Routes.pick(PickMode.ADD_DAY, dayId)) },
                 )
             }
@@ -295,8 +304,15 @@ private fun MainScaffold() {
                         onOpenStrength = { nav.open(Routes.STRENGTH) },
                         onOpenWeight = { nav.open(Routes.WEIGHT) },
                         onOpenMuscles = { nav.open(Routes.MUSCLES) },
-                        onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING, it)) },
+                        onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING)) },
                         onOpenHistory = { nav.open(Routes.HISTORY) },
+                        onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
+                        onOpenDiary = { day ->
+                            if (nav.settled()) {
+                                diaryDay = day
+                                nav.navigateTab(Routes.NUTRITION)
+                            }
+                        },
                         onOpenAchievements = { nav.open(Routes.ACHIEVEMENTS) },
                         onOpenReport = { nav.open(Routes.MONTH_REPORT) },
                     )
@@ -319,7 +335,7 @@ private fun MainScaffold() {
                     dayId = dayId,
                     onBack = { nav.back() },
                     onOpenExercise = { nav.open(Routes.exercise(it)) },
-                    onReplace = { peId, part -> nav.open(Routes.pick(PickMode.REPLACE, peId, part)) },
+                    onReplace = { peId, from -> nav.open(Routes.pick(PickMode.REPLACE, peId, from)) },
                     onAdd = { nav.open(Routes.pick(PickMode.ADD_DAY, it)) },
                     onOpenWorkout = { nav.openWorkout(it) },
                 )
@@ -329,7 +345,8 @@ private fun MainScaffold() {
                 arguments = listOf(
                     navArgument("mode") { type = NavType.StringType },
                     navArgument("target") { type = NavType.LongType },
-                    navArgument("part") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("order") { type = NavType.IntType; defaultValue = 0 },
                 ),
             ) { entry ->
                 val mode = entry.arguments?.getString("mode").orEmpty()
@@ -337,10 +354,24 @@ private fun MainScaffold() {
                 val container = appContainer()
                 val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
                 val scope = rememberCoroutineScope()
+                val context = LocalContext.current
                 var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 ExercisePickerScreen(
-                    title = if (mode == PickMode.REPLACE) "Заменить на" else "Добавить упражнение",
-                    initialPart = entry.arguments?.getString("part"),
+                    title = if (mode == PickMode.REPLACE || mode == PickMode.REPLACE_WORKOUT) "Заменить на" else "Добавить упражнение",
+                    note = when (mode) {
+                        PickMode.REPLACE -> "Изменится программа, история останется"
+                        PickMode.REPLACE_WORKOUT -> "Только в этой тренировке"
+                        else -> null
+                    },
+                    insteadOf = entry.arguments?.getString("from"),
+                    present = { now ->
+                        when (mode) {
+                            PickMode.REPLACE_WORKOUT -> now.workout?.exercises.orEmpty().map { it.exercise.id }.toSet()
+                            PickMode.REPLACE -> now.program?.days?.firstOrNull { d -> d.exercises.any { it.item.id == target } }
+                                ?.exercises.orEmpty().map { it.exercise.id }.toSet()
+                            else -> emptySet()
+                        }
+                    },
                     onBack = { nav.back() },
                     onPick = { exerciseId ->
                         val p = profile ?: return@ExercisePickerScreen
@@ -350,10 +381,18 @@ private fun MainScaffold() {
                         scope.launch {
                             when (mode) {
                                 PickMode.REPLACE -> container.programs.replaceExercise(target, exerciseId, p)
+                                PickMode.REPLACE_WORKOUT ->
+                                    container.workouts.replaceExercise(target, entry.arguments?.getInt("order") ?: 0, exerciseId, p)
                                 PickMode.ADD_DAY -> container.programs.addExercise(target, exerciseId, p)
                                 PickMode.ADD_WORKOUT -> container.workouts.addExercise(target, exerciseId, p)
                             }
                             nav.popBackStack(Routes.PICK, inclusive = true)
+                            // Экран, куда возвращаемся, может и не показывать программу: говорим, что замена прошла.
+                            if (mode == PickMode.REPLACE) {
+                                android.widget.Toast.makeText(context, "Программа изменена", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            // Заменяли со страницы упражнения: показываем тренировку, где оно теперь стоит.
+                            if (mode == PickMode.REPLACE_WORKOUT) nav.openWorkout(target)
                         }
                     },
                 )
@@ -366,6 +405,7 @@ private fun MainScaffold() {
                     onOpenExercise = { nav.open(Routes.exercise(it)) },
                     onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
                     onAddExercise = { nav.open(Routes.pick(PickMode.ADD_WORKOUT, it)) },
+                    onReplaceExercise = { order, from -> nav.open(Routes.pick(PickMode.REPLACE_WORKOUT, sessionId, from, order)) },
                     onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
                     onFinished = { id ->
                         if (id != null) {
@@ -429,11 +469,17 @@ private fun MainScaffold() {
                     exerciseId = backStack.arguments?.getString("id").orEmpty(),
                     onBack = { nav.back() },
                     onOpenProgress = { nav.open(Routes.exerciseProgress(it)) },
+                    onOpenExercise = { nav.open(Routes.exercise(it)) },
+                    onOpenWorkout = { nav.openWorkout(it) },
+                    onReplacePlanned = { peId, from -> nav.open(Routes.pick(PickMode.REPLACE, peId, from)) },
+                    onReplaceInWorkout = { session, order, from -> nav.open(Routes.pick(PickMode.REPLACE_WORKOUT, session, from, order)) },
                 )
             }
         }
     }
 }
+
+private val androidx.navigation.NavBackStackEntry.isTab: Boolean get() = tabs.any { it.route == destination.route }
 
 /** Экран на месте, а не в середине перехода: второе быстрое нажатие приходит, когда экран уже уходит. */
 private fun NavHostController.settled(): Boolean =

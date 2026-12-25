@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 fun ProgramOverviewScreen(
     onBack: () -> Unit,
     onOpenExercise: (String) -> Unit,
-    onReplace: (programExerciseId: Long, bodyPart: String) -> Unit,
+    onReplace: (programExerciseId: Long, exerciseId: String) -> Unit,
     onAdd: (dayId: Long) -> Unit,
 ) {
     val container = appContainer()

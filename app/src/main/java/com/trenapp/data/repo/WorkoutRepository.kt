@@ -52,6 +52,9 @@ data class WorkoutExercise(
     /** Сделано и завершено кнопкой: до неё можно добавить ещё подход, поэтому само оно не сворачивается. */
     val isFinished: Boolean get() = closed && isComplete
     val doneSets: Int get() = sets.count { it.isDone }
+
+    /** Когда отметили первый подход; null — ещё не начинали. */
+    val startedAt: Long? get() = sets.mapNotNull { if (it.isDone) it.completedAt else null }.minOrNull()
 }
 
 data class ActiveWorkout(
@@ -65,6 +68,15 @@ data class ActiveWorkout(
     /** Все упражнения завершены: осталось завершить саму тренировку. */
     val allFinished: Boolean get() = exercises.isNotEmpty() && exercises.all { it.isFinished }
     val isPaused: Boolean get() = session.pausedAt != null
+
+    /** Какое по счёту это упражнение за тренировку: считаем начатые раньше него, а не место в списке. */
+    fun ordinal(we: WorkoutExercise): Int {
+        val start = we.startedAt ?: Long.MAX_VALUE
+        return exercises.count { it.order != we.order && (it.startedAt ?: Long.MAX_VALUE) < start } + 1
+    }
+
+    /** Поднято за отмеченные подходы, кг. */
+    val volume: Double get() = exercises.sumOf { e -> e.sets.sumOf { if (it.isDone) it.weight * it.reps else 0.0 } }
 
     /** Сколько идёт тренировка без пауз, мс. [now] — системное время. */
     fun activeMs(now: Long): Long {
@@ -232,6 +244,48 @@ class WorkoutRepository(
         val suggestion = suggestionFor(e, plan.sets, plan.repsMin, plan.repsMax, sessionId, reentry = false, profile, fasting, deload, steps)
         if (deload == DeloadKind.EXERCISE) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
         dao.insertSets(buildRows(sessionId, e, order, plan.sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null))
+    }
+
+    /**
+     * Заменяет упражнение только в этой тренировке, программа не меняется. Новое встаёт на то же место и с тем же
+     * числом подходов. Уже отмеченные подходы прежнего остаются: оно уходит в «Сделано» строкой выше,
+     * а новому достаются только несделанные.
+     */
+    suspend fun replaceExercise(sessionId: Long, order: Int, newExerciseId: String, profile: UserProfile) = db.withTransaction {
+        val session = dao.getSession(sessionId) ?: return@withTransaction
+        if (session.finishedAt != null) return@withTransaction
+        val all = dao.getSets(sessionId)
+        val mine = all.filter { it.exerciseOrder == order }
+        val old = mine.firstOrNull()?.let { exerciseDao.get(it.exerciseId)?.toModel() } ?: return@withTransaction
+        val e = exerciseDao.get(newExerciseId)?.toModel() ?: return@withTransaction
+        if (e.id == old.id) return@withTransaction
+        val (done, undone) = mine.partition { it.isDone }
+        undone.forEach { dao.deleteSet(it.id) }
+        var closed = session.closedOrders - order
+        if (done.isNotEmpty()) {
+            // Номер остаётся новому упражнению: на него смотрят экран и таймер отдыха. Прежнее сдвигаем на строку выше.
+            if (all.any { it.exerciseOrder == order - 1 }) {
+                dao.shiftOrdersBefore(sessionId, order)
+                closed = closed.map { if (it < order) it - 1 else it }.toSet()
+            }
+            done.forEach { dao.updateSet(it.copy(exerciseOrder = order - 1)) }
+            closed = closed + (order - 1)
+        }
+        dao.setClosedExercises(sessionId, closed.sorted().joinToString(","))
+
+        val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
+        // Кардио и интервалы считаются иначе, чем силовые: число подходов берём из плана.
+        val sets = when {
+            e.trackType == TrackType.CARDIO || e.isInterval || old.isInterval || old.trackType == TrackType.CARDIO -> plan.sets
+            else -> undone.size.coerceAtLeast(1)
+        }
+        val program = programDao.getActive()
+        val reentry = program != null && program.id == session.programId && reentryDaysLeft(program) > 0
+        val steps = plateauDao.getAll()
+        val deload = deloadFor(e, steps)
+        val suggestion = suggestionFor(e, sets, plan.repsMin, plan.repsMax, sessionId, reentry, profile, session.fasting, deload, steps)
+        if (deload == DeloadKind.EXERCISE) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
+        dao.insertSets(buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null))
     }
 
     /** Подсказки для каждого упражнения тренировки: что было в прошлый раз и что делать сегодня. */

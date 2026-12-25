@@ -93,9 +93,11 @@ fun ProgressScreen(
     onOpenStrength: () -> Unit,
     onOpenWeight: () -> Unit,
     onOpenMuscles: () -> Unit,
-    /** Календарь на выбранном дне; null — на сегодняшнем. */
-    onOpenCalendar: (Long?) -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenSession: (Long) -> Unit,
+    /** Дневник питания за день. */
+    onOpenDiary: (Long) -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
@@ -105,14 +107,16 @@ fun ProgressScreen(
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = null)
     val count by container.workouts.finishedCount.collectAsStateWithLifecycle(initialValue = null)
+    val recent by remember { container.workouts.historyPage(3) }.collectAsStateWithLifecycle(initialValue = null)
     var logOpen by remember { mutableStateOf(false) }
+    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val today = rememberNow().toLocalDate().toEpochDay()
     val p = profile
     val w = weights
     val lifts = insights
     val total = count
     // Список сразу целиком: иначе, вернувшись с другого экрана, он не нашёл бы прежнее место и встал бы выше.
-    if (p == null || w == null || lifts == null || total == null) return
+    if (p == null || w == null || lifts == null || total == null || recent == null) return
     val current = w.lastOrNull { it.weight != null }?.weight ?: p.weightKg
     val strength = lifts.filter { it.status.trend != Trend.NEW }
 
@@ -157,7 +161,10 @@ fun ProgressScreen(
             }
         }
         item(key = "calendar") {
-            CalendarBlock(LocalDate.ofEpochDay(today), total, onOpenCalendar, onOpenHistory)
+            CalendarBlock(LocalDate.ofEpochDay(today), onOpenCalendar) { openDay = it }
+        }
+        if (total > 0) {
+            item(key = "history") { RecentWorkouts(recent.orEmpty(), total, onOpenHistory, onOpenSession) }
         }
         item(key = "strength") {
             Slab(top = 22.dp, bottom = 8.dp) {
@@ -197,6 +204,7 @@ fun ProgressScreen(
             }
         }
     }
+    openDay?.let { DaySheet(it, { openDay = null }, onOpenSession, onOpenDiary) }
     if (logOpen) {
         LogWeightDialog(
             initial = current,
@@ -209,9 +217,9 @@ fun ProgressScreen(
     }
 }
 
-/** Текущий месяц прямо на экране: в какие дни были тренировки. Нажатие на день открывает его в календаре. */
+/** Текущий месяц прямо на экране: в какие дни были тренировки. Нажатие на день открывает его подробности. */
 @Composable
-private fun CalendarBlock(today: LocalDate, total: Int, onOpenCalendar: (Long?) -> Unit, onOpenHistory: () -> Unit) {
+private fun CalendarBlock(today: LocalDate, onOpenCalendar: () -> Unit, onOpenDay: (Long) -> Unit) {
     val container = appContainer()
     val month = YearMonth.from(today)
     val zone = ZoneId.systemDefault()
@@ -225,7 +233,7 @@ private fun CalendarBlock(today: LocalDate, total: Int, onOpenCalendar: (Long?) 
     Column(Modifier.padding(top = 16.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Календарь", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            HeaderButton("Открыть", { onOpenCalendar(null) }, icon = Icons.Rounded.CalendarMonth)
+            HeaderButton("Открыть", onOpenCalendar, icon = Icons.Rounded.CalendarMonth)
         }
         Text(
             month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("ru")).replaceFirstChar { it.uppercase() } +
@@ -239,10 +247,22 @@ private fun CalendarBlock(today: LocalDate, total: Int, onOpenCalendar: (Long?) 
             color = Palette.TextSecondary,
             modifier = Modifier.padding(bottom = 14.dp),
         )
-        MonthGrid(month, today, MonthMarks(CalendarMode.TRAINING, trained = trained), selected = null, onSelect = { onOpenCalendar(it) })
-        Spacer(Modifier.height(10.dp))
-        Hairline()
-        ListRow("История тренировок", trailing = if (total > 0) "$total" else null, onClick = onOpenHistory)
+        MonthGrid(month, today, MonthMarks(CalendarMode.TRAINING, trained = trained), selected = null, onSelect = onOpenDay)
+    }
+}
+
+/** Последние тренировки сразу на экране, вся история — по кнопке. */
+@Composable
+private fun RecentWorkouts(recent: List<SessionSummary>, total: Int, onOpenHistory: () -> Unit, onOpenSession: (Long) -> Unit) {
+    Column(Modifier.padding(top = 16.dp, bottom = 14.dp)) {
+        Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Последние тренировки", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            if (total > recent.size) HeaderButton("Все $total", onOpenHistory, Modifier.padding(start = 10.dp))
+        }
+        recent.forEachIndexed { i, s ->
+            if (i > 0) Hairline()
+            SessionRow(s) { onOpenSession(s.id) }
+        }
     }
 }
 
@@ -346,10 +366,19 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     }
 }
 
-/** Все завершённые тренировки, частями по 10–100. */
-@OptIn(ExperimentalLayoutApi::class)
+/** История отдельным экраном: сюда ведёт «Прогресс». */
 @Composable
 fun HistoryScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        BackBar(onBack)
+        HistoryList(onOpenSession, title = "История тренировок")
+    }
+}
+
+/** Все завершённые тренировки, частями по 10–100. [title] нужен, когда над списком нет подписанной вкладки. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HistoryList(onOpenSession: (Long) -> Unit, title: String? = null) {
     val container = appContainer()
     var limit by rememberSaveable { mutableIntStateOf(FIRST_PAGE) }
     val history by remember(limit) { container.workouts.historyPage(limit) }.collectAsStateWithLifecycle(initialValue = null)
@@ -357,42 +386,39 @@ fun HistoryScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
     // Пока грузится следующая часть, прежняя остаётся на месте: список не прыгает.
     var shown by remember { mutableStateOf<List<SessionSummary>?>(null) }
     LaunchedEffect(history) { history?.let { shown = it } }
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        BackBar(onBack)
-        val list = shown ?: return@Column
-        val total = count ?: return@Column
-        LazyColumn(contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp)) {
-            item {
-                Text("История тренировок", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
-                Text(
-                    if (total == 0) {
-                        "Здесь появятся завершённые тренировки: дата, длительность, подходы и общий поднятый вес."
-                    } else {
-                        "Показано ${list.size} из $total"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.TextSecondary,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
-                )
-            }
-            items(list, key = { it.id }) { s ->
+    val list = shown ?: return
+    val total = count ?: return
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp)) {
+        item {
+            if (title != null) Text(title, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
+            Text(
+                if (total == 0) {
+                    "Здесь появятся завершённые тренировки: дата, длительность, подходы и общий поднятый вес."
+                } else {
+                    "Показано ${list.size} из $total"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.TextSecondary,
+                modifier = Modifier.padding(top = if (title != null) 4.dp else 16.dp, bottom = 14.dp),
+            )
+        }
+        items(list, key = { it.id }) { s ->
+            Hairline()
+            SessionRow(s) { onOpenSession(s.id) }
+        }
+        if (total > 0) {
+            item(key = "more") {
+                val remaining = (total - list.size).coerceAtLeast(0)
                 Hairline()
-                SessionRow(s) { onOpenSession(s.id) }
-            }
-            if (total > 0) {
-                item(key = "more") {
-                    val remaining = (total - list.size).coerceAtLeast(0)
-                    Hairline()
-                    if (remaining > 0 || list.size > FIRST_PAGE) {
-                        FlowRow(
-                            Modifier.padding(top = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            moreSteps(remaining).forEach { step -> TonalButton("Ещё $step", { limit = list.size + step }, compact = true) }
-                            if (list.size > FIRST_PAGE) QuietLink("Свернуть", { limit = FIRST_PAGE })
-                        }
+                if (remaining > 0 || list.size > FIRST_PAGE) {
+                    FlowRow(
+                        Modifier.padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        moreSteps(remaining).forEach { step -> TonalButton("Ещё $step", { limit = list.size + step }, compact = true) }
+                        if (list.size > FIRST_PAGE) QuietLink("Свернуть", { limit = FIRST_PAGE })
                     }
                 }
             }

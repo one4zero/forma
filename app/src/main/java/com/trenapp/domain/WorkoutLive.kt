@@ -46,9 +46,9 @@ data class LiveContent(
     val chip: String?,
     val done: Int,
     val total: Int,
-    /** Идёт отдых: кнопки «+15 с» и «Дальше». */
+    /** Идёт отдых: кнопки «+15 с» и «Начать подход». */
     val resting: Boolean,
-    /** Отдых вышел, ждём следующий подход: только «Дальше». */
+    /** Отдых вышел, ждём следующий подход: только «Начать подход». */
     val restOver: Boolean,
 )
 
@@ -230,7 +230,7 @@ object WorkoutLive {
             }
         }
         if (c.resting) b.addAction(0, "+15 с", action(context, ACTION_ADD))
-        if (c.resting || c.restOver) b.addAction(0, "Дальше", action(context, ACTION_SKIP))
+        if (c.resting || c.restOver) b.addAction(0, "Начать подход", action(context, ACTION_SKIP))
         return b.build()
     }
 
@@ -370,7 +370,7 @@ object QuietLive {
     }
 }
 
-/** Кнопки уведомления: «+15 с» и «Дальше». */
+/** Кнопки уведомления: «+15 с» и «Начать подход». */
 class WorkoutActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? TrenApp ?: return

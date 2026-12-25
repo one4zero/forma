@@ -29,7 +29,6 @@ object SupplementAdvice {
                 ),
             )
         }
-        val w = profile.weightKg
         return buildList {
             add(proteinTip(proteinTarget, avgProtein, profile.goal))
             add(
@@ -41,7 +40,7 @@ object SupplementAdvice {
                         "в мышцах, это не жир. При болезнях почек — только после врача.",
                 ),
             )
-            val caffeine = ((w * 3 / 10).roundToInt() * 10).coerceAtMost(300)
+            val caffeine = caffeineMg(profile.weightKg)
             add(
                 SupplementTip(
                     SupplementKind.CAFFEINE,
@@ -114,6 +113,9 @@ object SupplementAdvice {
             )
         }
     }
+
+    /** Кофеин перед тренировкой: 3 мг на кг, не больше 300 мг. */
+    fun caffeineMg(weightKg: Double): Int = ((weightKg * 3 / 10).roundToInt() * 10).coerceAtMost(300)
 
     private fun cups(mg: Int): String {
         val cups = (mg / 90.0 * 2).roundToInt() / 2.0

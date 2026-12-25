@@ -60,7 +60,7 @@ fun ProgramDayScreen(
     dayId: Long,
     onBack: () -> Unit,
     onOpenExercise: (String) -> Unit,
-    onReplace: (programExerciseId: Long, bodyPart: String) -> Unit,
+    onReplace: (programExerciseId: Long, exerciseId: String) -> Unit,
     onAdd: (dayId: Long) -> Unit,
     onOpenWorkout: (Long) -> Unit,
 ) {

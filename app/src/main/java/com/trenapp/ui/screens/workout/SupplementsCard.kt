@@ -73,6 +73,7 @@ import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
+import com.trenapp.domain.SupplementGuide
 import com.trenapp.ui.components.AmountRow
 import com.trenapp.ui.theme.Palette
 import java.time.Instant
@@ -220,6 +221,7 @@ fun SupplementsSheet(
                 plain = true,
                 onAdded = onDismiss,
             )
+            SupplementTips()
         }
     }
 }
@@ -333,7 +335,11 @@ private fun SupplementsCardBody(
                 Spacer(Modifier.height(4.dp))
                 Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
             }
-            Spacer(Modifier.height(if (plain) 4.dp else 12.dp))
+            if (logDay == LocalDate.now().toEpochDay()) SupplementGuide.dueText(rememberDueSupplements())?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Ivory)
+            }
+            Spacer(Modifier.height(if (plain) 8.dp else 12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Supplement.entries.forEach { s ->
                     Chip(s.title, selected = open == s) { open = if (open == s) null else s }
@@ -349,7 +355,7 @@ private fun SupplementsCardBody(
                 var shown by remember { mutableStateOf(open) }
                 if (open != null) shown = open
                 shown?.let { s ->
-                    DosePanel(s, timingChoices, defaultTiming) { dose, remembered, timing, touched ->
+                    DosePanel(s, logDay, timingChoices, defaultTiming) { dose, remembered, timing, touched ->
                         open = null
                         scope.launch {
                             repo.addDose(logDay, s, dose, timing.takeIf { explicitDefault || touched })
@@ -600,6 +606,7 @@ private fun DoseDialog(e: MealEntryEntity, s: Supplement, parts: DoseParts, onSa
 @Composable
 private fun DosePanel(
     s: Supplement,
+    day: Long,
     timingChoices: List<IntakeTiming>,
     defaultTiming: IntakeTiming,
     onLog: (SupplementDose, String, IntakeTiming, Boolean) -> Unit,
@@ -612,6 +619,10 @@ private fun DosePanel(
     val dose = state.dose
 
     Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        rememberIntakeGuide(s, day)?.let { g ->
+            Text(g.dose, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+            Text(g.text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 2.dp, bottom = 16.dp))
+        }
         DoseFields(state)
         Spacer(Modifier.height(16.dp))
         Text("Когда приняли", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)

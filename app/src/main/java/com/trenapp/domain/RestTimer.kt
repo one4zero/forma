@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 /**
  * Отдых после подхода. [endsAt] и [startedAt] — по elapsedRealtime, смена часов не влияет.
  * Когда время вышло, состояние не исчезает: идёт перебор, пока человек не нажмёт
- * «Дальше» или не отметит следующий подход. Так записывается настоящее время отдыха.
+ * «Начать подход» или не отметит следующий подход. Так записывается настоящее время отдыха.
  */
 data class RestState(
     val endsAt: Long,
@@ -77,7 +77,7 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
         }
     }
 
-    /** «Дальше»: отдых закончен, записываем, сколько отдыхали. */
+    /** «Начать подход»: отдых закончен, записываем, сколько отдыхали. */
     fun skip() = finishRest(record = true, extraSetMs = 0)
 
     /** Отдых больше не нужен (подход сняли или всё сделано): убрать без записи. */
@@ -118,7 +118,7 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
     }
 
     /**
-     * Отмечен следующий подход, а «Дальше» не нажимали: отдых закончился, когда подход
+     * Отмечен следующий подход, а «Начать подход» не нажимали: отдых закончился, когда подход
      * начался. Длительность самого подхода вычитаем примерно.
      */
     fun onNextSetDone(estimatedSetMs: Long) = finishRest(record = true, extraSetMs = estimatedSetMs)
@@ -152,7 +152,7 @@ class RestTimer(private val signals: Signals, private val scope: CoroutineScope)
         }
     }
 
-    /** Забыли нажать «Дальше»: через 15 минут перебора записываем отдых и убираем полосу. */
+    /** Забыли нажать «Начать подход»: через 15 минут перебора записываем отдых и убираем полосу. */
     private suspend fun giveUp(s: RestState) {
         delay((s.startedAt + MAX_REST_MS - now()).coerceAtLeast(0))
         if (_state.value == s) finishRest(record = true, extraSetMs = 0)

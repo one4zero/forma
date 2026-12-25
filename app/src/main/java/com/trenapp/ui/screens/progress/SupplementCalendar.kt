@@ -50,8 +50,6 @@ private fun timingColor(t: IntakeTiming): Color = when (t) {
     IntakeTiming.NONE -> Palette.TextHint
 }
 
-private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
-
 /** Приём добавки в календаре: что приняли и когда относительно тренировки. */
 data class IntakeItem(
     val entry: MealEntryEntity,
@@ -156,46 +154,6 @@ internal fun SupplementSummary(
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextHint,
     )
-}
-
-/** Подробности дня: тренировки и все приёмы с временем. */
-@Composable
-internal fun SupplementDayDetails(
-    items: List<IntakeItem>,
-    sessions: List<SessionStamp>,
-    future: Boolean,
-    zone: ZoneId,
-    onOpenSession: (Long) -> Unit,
-) {
-    if (future) {
-        Text("Этот день ещё впереди", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-        return
-    }
-    sessions.forEach { s ->
-        SessionLine(s) { onOpenSession(s.id) }
-        Spacer(Modifier.height(4.dp))
-    }
-    if (items.isEmpty()) {
-        Text("Добавки не отмечены", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-        return
-    }
-    items.forEach { item ->
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(timingColor(item.timing)))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.entry.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
-                val at = Instant.ofEpochMilli(item.entry.createdAt).atZone(zone)
-                // Время записи показываем, только если запись сделана в тот же день.
-                val time = at.toLocalTime().format(timeFormat).takeIf { at.toLocalDate().toEpochDay() == item.day }
-                Text(
-                    listOfNotNull(item.timing.title, time?.let { "отмечено в $it" }).joinToString(", ").replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
-            }
-        }
-    }
 }
 
 /** «Как принимали»: по каждой добавке полоса из частей «до», «во время», «после» и «без тренировки». */

@@ -99,18 +99,17 @@ private const val WEEKS_IN_CHART = 8
 
 private val ru = Locale.forLanguageTag("ru")
 private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", ru)
-private val dayFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", ru)
 private val weekStartFormat = DateTimeFormatter.ofPattern("d.MM", ru)
 
 /**
- * Календарь: сверху месяц и сетка, под ней выбранный день, ниже показатели за месяц с графиком и средние показатели.
+ * Календарь: сверху месяц и сетка, ниже показатели за месяц с графиком и средние показатели.
  * «Тренировки»: дни с завершённой тренировкой залиты, график — тренировки по неделям против плана.
  * «Питание»: день подкрашен по разнице с нормой (голубой — меньше, оранжевый — больше), график — та же
  * разница столбиками вверх и вниз от нормы.
  * «Вода»: кольцо вокруг числа показывает долю нормы, график — выпито по дням.
  * «Добавки»: дни с приёмом залиты, точка под числом — день тренировки; ниже — как принимали
  * каждую добавку: до, во время, после тренировки или без неё.
- * Нажатие на день или столбик показывает подробности, смахивание по сетке листает месяцы.
+ * Нажатие на день или столбик открывает подробности дня ([DaySheet]), смахивание по сетке листает месяцы.
  */
 @Composable
 fun CalendarScreen(
@@ -136,6 +135,8 @@ fun CalendarScreen(
     var monthKey by rememberSaveable { mutableIntStateOf(firstDay.year * 12 + firstDay.monthValue - 1) }
     val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
     var selectedDay by rememberSaveable { mutableLongStateOf(firstDay.toEpochDay()) }
+    // День, подробности которого открыты поверх календаря.
+    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     // Наступил новый день: если смотрели на сегодня, переходим вместе с ним.
     var knownToday by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     LaunchedEffect(today) {
@@ -190,7 +191,6 @@ fun CalendarScreen(
     val kind = intakeKey.takeIf { k -> kinds.any { it.key == k } } ?: ""
     val shownIntakes = if (kind == "") intakes else intakes.filter { it.key == kind }
     val intakeDays = shownIntakes.map { it.day }.toSet()
-    val intakesByDay = intakes.groupBy { it.day }
 
     val selected = LocalDate.ofEpochDay(selectedDay)
     val canForward = month < currentMonth
@@ -245,7 +245,7 @@ fun CalendarScreen(
                     kcalTarget = kcalTarget,
                 )
                 MonthGrid(
-                    month, today, marks, selectedDay, { selectedDay = it },
+                    month, today, marks, selectedDay, { selectedDay = it; openDay = it },
                     Modifier.pointerInput(Unit) {
                         var moved = 0f
                         detectHorizontalDragGestures(
@@ -267,33 +267,7 @@ fun CalendarScreen(
                 }
             }
 
-            // Выбранный день сразу под сеткой: нажатие и ответ видно вместе.
-            if (YearMonth.from(selected) == month) {
-                DayDetails(
-                    selected = selected,
-                    today = today,
-                    mode = mode,
-                    sessions = sessionsByDay[selectedDay].orEmpty(),
-                    kcal = kcalByDay[selectedDay],
-                    kcalTarget = kcalTarget,
-                    proteinTarget = targets.protein,
-                    waterMl = waterByDay[selectedDay] ?: 0,
-                    waterTarget = waterTarget,
-                    intakes = intakesByDay[selectedDay].orEmpty(),
-                    zone = zone,
-                    onOpenSession = onOpenSession,
-                    onOpenDiary = onOpenDiary,
-                )
-            } else {
-                Text(
-                    "Нажмите на день, чтобы увидеть подробности",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.TextSecondary,
-                    modifier = Modifier.padding(vertical = 22.dp),
-                )
-            }
-
-            Slab {
+            Slab(Modifier.padding(top = 10.dp)) {
                 Text("За месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Spacer(Modifier.height(12.dp))
                 when (mode) {
@@ -341,7 +315,10 @@ fun CalendarScreen(
                 val selectedIndex = if (YearMonth.from(selected) == month) selected.dayOfMonth - 1 else null
                 val selectByIndex = { i: Int ->
                     val date = month.atDay(i + 1)
-                    if (!date.isAfter(today)) selectedDay = date.toEpochDay()
+                    if (!date.isAfter(today)) {
+                        selectedDay = date.toEpochDay()
+                        openDay = selectedDay
+                    }
                 }
                 when (mode) {
                     CalendarMode.TRAINING -> {
@@ -405,6 +382,7 @@ fun CalendarScreen(
             PeriodStatsCard(mode, targets, planPerWeek = profile.daysPerWeek, modifier = Modifier.padding(top = 6.dp))
         }
     }
+    openDay?.let { DaySheet(it, { openDay = null }, onOpenSession, onOpenDiary) }
 }
 
 @Composable
@@ -556,90 +534,6 @@ private fun WaterSummary(waterByDay: Map<Long, Int>, target: Int, past: Boolean)
     }
 }
 
-/** Подробности выбранного дня: значение крупно, разница с нормой рядом, полоса до нормы. */
-@Composable
-private fun DayDetails(
-    selected: LocalDate,
-    today: LocalDate,
-    mode: CalendarMode,
-    sessions: List<SessionStamp>,
-    kcal: DayKcal?,
-    kcalTarget: Int,
-    proteinTarget: Int,
-    waterMl: Int,
-    waterTarget: Int,
-    intakes: List<IntakeItem>,
-    zone: ZoneId,
-    onOpenSession: (Long) -> Unit,
-    onOpenDiary: (Long) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 20.dp)) {
-        Text(
-            selected.format(dayFormat).replaceFirstChar { it.uppercase() },
-            style = MaterialTheme.typography.titleLarge,
-            color = Palette.Ivory,
-        )
-        Spacer(Modifier.height(6.dp))
-        val future = selected.isAfter(today)
-        when (mode) {
-            CalendarMode.TRAINING -> when {
-                future -> Hint("Этот день ещё впереди")
-                sessions.isEmpty() -> Hint("Тренировки не было")
-                else -> sessions.forEach { s -> SessionLine(s) { onOpenSession(s.id) } }
-            }
-            CalendarMode.FOOD -> when {
-                future -> Hint("Этот день ещё впереди")
-                kcal == null -> Hint("Еда не записана")
-                else -> {
-                    val eaten = kcal.kcal.roundToInt()
-                    val delta = eaten - kcalTarget
-                    val unfinished = selected == today
-                    val color = kcalColor(delta.toFloat(), kcalTarget, unfinished)
-                    ValueWithDelta(
-                        value = "${formatThousands(eaten)} ккал",
-                        delta = (if (delta > 0) "+" else if (delta < 0) "−" else "") + formatThousands(abs(delta)),
-                        deltaColor = if (unfinished) Palette.TextSecondary else color,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Meter(eaten / kcalTarget.toFloat(), if (unfinished) Palette.Ivory else color, height = 6.dp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Норма $kcalTarget ккал. Белок ${kcal.protein.roundToInt()} из $proteinTarget г." +
-                            if (unfinished) " День ещё идёт." else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.TextSecondary,
-                    )
-                }
-            }
-            CalendarMode.WATER -> when {
-                future -> Hint("Этот день ещё впереди")
-                waterMl == 0 -> Hint("Вода не отмечена")
-                else -> {
-                    val left = waterTarget - waterMl
-                    ValueWithDelta(
-                        value = "${formatThousands(waterMl)} мл",
-                        delta = if (left <= 0) "норма" else "−${formatThousands(left)}",
-                        deltaColor = if (left <= 0) Palette.Water else Palette.TextSecondary,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Meter(waterMl / waterTarget.toFloat(), Palette.Water, height = 6.dp)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Норма $waterTarget мл.", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-                }
-            }
-            CalendarMode.SUPPLEMENTS -> SupplementDayDetails(intakes, sessions, future, zone, onOpenSession)
-        }
-        if (mode != CalendarMode.TRAINING && !future) {
-            HeaderButton("Открыть дневник за этот день", { onOpenDiary(selected.toEpochDay()) }, Modifier.padding(top = 12.dp))
-        }
-    }
-}
-
-@Composable
-private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-}
-
 @Composable
 internal fun ValueWithDelta(value: String, delta: String, deltaColor: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -654,10 +548,4 @@ internal fun ValueWithDelta(value: String, delta: String, deltaColor: Color) {
             Text(delta, style = MaterialTheme.typography.labelMedium, color = deltaColor)
         }
     }
-}
-
-@Composable
-internal fun SessionLine(s: SessionStamp, onClick: () -> Unit) {
-    val minutes = (((s.finishedAt ?: s.startedAt) - s.startedAt - s.pausedMs).coerceAtLeast(0) / 60_000).toInt()
-    ListRow(s.title, subtitle = minutesCount(minutes), onClick = onClick)
 }

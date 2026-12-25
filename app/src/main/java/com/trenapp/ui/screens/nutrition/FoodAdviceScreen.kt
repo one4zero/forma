@@ -170,11 +170,6 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
     val advice = rememberFoodAdvice(chosen?.let { todayPlan.slot(it.name) }?.takeIf { it in todayPlan.meals })
     val container = appContainer()
     val repo = container.nutrition
-    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
-    val today = LocalDate.now().toEpochDay()
-    val week by remember(today) { repo.kcalByDay(today - 7, today - 1) }.collectAsStateWithLifecycle(initialValue = emptyList())
-    // Белок в среднем по дням, когда еду записывали полностью (от 800 ккал), если таких дней хотя бы 3.
-    val avgProtein = week.filter { it.kcal >= 800 }.takeIf { it.size >= 3 }?.map { it.protein }?.average()
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<FoodPick?>(null) }
     var added by remember { mutableStateOf<String?>(null) }
@@ -280,14 +275,6 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
             }
             if (dayHints.isNotEmpty()) {
                 item(key = "hints") { TipsCard("Подсказки на сегодня", dayHints.map { it.toTip() }) }
-            }
-            item {
-                profile?.let { p ->
-                    TipsCard(
-                        "Добавки: что работает",
-                        com.trenapp.domain.SupplementAdvice.tips(p, NutritionCalculator.targets(p).protein, avgProtein).map { it.toTip() },
-                    )
-                }
             }
             item {
                 Text(
