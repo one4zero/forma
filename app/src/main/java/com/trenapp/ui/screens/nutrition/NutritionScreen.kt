@@ -13,7 +13,6 @@ import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.FactLine
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.components.PillButton
-import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.FigureText
 import androidx.compose.material.icons.rounded.Add
@@ -63,7 +62,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -133,18 +131,29 @@ fun rememberMealPlan(day: Long): MealPlan {
     }
 }
 
+/** «Питание» из двух разделов: дневник и что съесть под остаток нормы. */
 @Composable
 fun NutritionScreen(
+    /** 0 — дневник, 1 — что съесть. */
+    section: Int,
+    onSection: (Int) -> Unit,
     onAddFood: (MealType, Long) -> Unit,
-    /** Календари открываются на том дне, который сейчас в дневнике. */
-    onOpenWaterCalendar: (Long) -> Unit,
-    onOpenFoodCalendar: (Long) -> Unit,
-    onOpenSupplementCalendar: (Long) -> Unit,
-    onOpenAdvice: (MealType?) -> Unit,
-    onOpenFasting: () -> Unit = {},
+    onOpenFasting: () -> Unit,
     /** День, выбранный в календаре; после показа сообщаем через [onDayShown]. */
-    openDay: Long? = null,
-    onDayShown: () -> Unit = {},
+    openDay: Long?,
+    onDayShown: () -> Unit,
+) {
+    com.trenapp.ui.components.SectionPages(listOf("Дневник", "Что съесть"), section, onSection) { page ->
+        if (page == 0) Diary(onAddFood, onOpenFasting, openDay, onDayShown) else FoodAdvicePage()
+    }
+}
+
+@Composable
+private fun Diary(
+    onAddFood: (MealType, Long) -> Unit,
+    onOpenFasting: () -> Unit,
+    openDay: Long?,
+    onDayShown: () -> Unit,
 ) {
     val container = appContainer()
     val repo = container.nutrition
@@ -202,7 +211,6 @@ fun NutritionScreen(
     ) {
         item(key = "day") {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Кнопка справа берёт своё место первой, при крупном шрифте уменьшается дата.
                 Row(Modifier.weight(1f).bleedStart(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { day -= 1 }) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
@@ -216,7 +224,6 @@ fun NutritionScreen(
                         )
                     }
                 }
-                HeaderButton("Календарь", { onOpenFoodCalendar(day) }, icon = Icons.Rounded.CalendarMonth)
             }
         }
         if (fastDay) {
@@ -282,8 +289,6 @@ fun NutritionScreen(
                 day = day,
                 plan = plan,
                 open = openMeal == meal.name,
-                // Подсказка стоит только у приёма, который сейчас впереди и ещё пуст.
-                onAdvice = if (meal == current) ({ onOpenAdvice(meal) }) else null,
                 onToggle = { openMeal = if (openMeal == meal.name) null else meal.name },
                 onAdd = { addTo(meal) },
                 onEdit = edit,
@@ -295,11 +300,6 @@ fun NutritionScreen(
                     if (on) scope.launch { container.profileStore.setFastDay(day, true) } else unfast = true
                 }
                 Hairline()
-                // У пустого ближайшего приёма своя кнопка; когда он уже начат, советы открываются отсюда.
-                if (day == today && (current == null || meals.any { plan.slot(it.mealType) == current })) {
-                    ListRow("Что съесть", onClick = { onOpenAdvice(current) })
-                    Hairline()
-                }
             }
         }
     }
@@ -311,7 +311,6 @@ fun NutritionScreen(
             drinkWater = drinkWater,
             onAdd = { ml -> scope.launch { repo.addWater(day, ml) } },
             onUndo = { scope.launch { repo.undoWater(day) } },
-            onOpenCalendar = { onOpenWaterCalendar(day) },
             onDismiss = { waterSheet = false },
         )
     }
@@ -319,7 +318,6 @@ fun NutritionScreen(
         com.trenapp.ui.screens.workout.SupplementsSheet(
             day = day,
             onOther = onAddFood,
-            onOpenCalendar = { onOpenSupplementCalendar(day) },
             onDismiss = { supplementsSheet = false },
         )
     }
@@ -427,7 +425,6 @@ private fun WaterSheet(
     drinkWater: Int,
     onAdd: (Int) -> Unit,
     onUndo: () -> Unit,
-    onOpenCalendar: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var custom by remember { mutableStateOf(false) }
@@ -438,20 +435,13 @@ private fun WaterSheet(
         containerColor = Palette.Card,
     ) {
         Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Вода", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-                    Text(
-                        "${fmt1(water / 1000.0)} из ${fmt1(target / 1000.0)} л" +
-                            if (drinkWater > 0) ", из них $drinkWater мл из напитков" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.TextSecondary,
-                    )
-                }
-                IconButton(onClick = { onDismiss(); onOpenCalendar() }) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь воды", tint = Palette.Ivory)
-                }
-            }
+            Text("Вода", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+            Text(
+                "${fmt1(water / 1000.0)} из ${fmt1(target / 1000.0)} л" +
+                    if (drinkWater > 0) ", из них $drinkWater мл из напитков" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.TextSecondary,
+            )
             Spacer(Modifier.height(14.dp))
             FlowRow(
                 Modifier.padding(end = 8.dp),
@@ -593,7 +583,6 @@ private fun MealRow(
     day: Long,
     plan: MealPlan,
     open: Boolean,
-    onAdvice: (() -> Unit)?,
     onToggle: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (MealEntryEntity) -> Unit,
@@ -648,18 +637,14 @@ private fun MealRow(
                 )
             }
             Spacer(Modifier.width(10.dp))
-            if (empty && onAdvice != null) {
-                HeaderButton("Что съесть", onAdvice)
-            } else {
-                Image(painterResource(picture), contentDescription = null, modifier = Modifier.size(width = 58.dp, height = 43.dp))
-                // Числа и стрелки стоят своими столбцами, поэтому рисунки не сдвигаются от плашки к плашке.
-                Box(
-                    Modifier.padding(start = 8.dp).widthIn(min = 46.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    if (!empty && (meal != MealType.SUPPLEMENTS || kcal >= 1)) {
-                        Text("${kcal.roundToInt()}", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-                    }
+            Image(painterResource(picture), contentDescription = null, modifier = Modifier.size(width = 58.dp, height = 43.dp))
+            // Числа и стрелки стоят своими столбцами, поэтому рисунки не сдвигаются от плашки к плашке.
+            Box(
+                Modifier.padding(start = 8.dp).widthIn(min = 46.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                if (!empty && (meal != MealType.SUPPLEMENTS || kcal >= 1)) {
+                    Text("${kcal.roundToInt()}", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 }
             }
             Icon(

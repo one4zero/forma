@@ -22,8 +22,6 @@ import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.BackBar
 import com.trenapp.ui.components.HeaderButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.SessionSummary
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.formatKg
+import com.trenapp.ui.components.SectionPages
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.minutesCount
 import com.trenapp.ui.plural
@@ -65,12 +64,7 @@ import com.trenapp.ui.screens.workout.formatVolume
 import com.trenapp.ui.setsCount
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
 
 /** Сколько тренировок истории показано сразу и шаги «показать ещё». */
 private const val FIRST_PAGE = 10
@@ -83,21 +77,45 @@ internal fun moreSteps(remaining: Int): List<Int> {
     return below + remaining.coerceAtMost(STEPS.last()).takeIf { it !in below }.let { listOfNotNull(it) }
 }
 
-/**
- * «Прогресс» блоками, лист и полоса по очереди: вес и его путь, календарь тренировок, сила, цель и итоги месяца.
- * Подробности открываются на своих экранах.
- */
+/** «Прогресс» из трёх разделов: обзор, календарь и советы. */
 @Composable
 fun ProgressScreen(
+    /** 0 — обзор, 1 — календарь, 2 — советы. */
+    section: Int,
+    onSection: (Int) -> Unit,
     onOpenExercise: (String) -> Unit,
     onOpenStrength: () -> Unit,
     onOpenWeight: () -> Unit,
     onOpenMuscles: () -> Unit,
-    onOpenCalendar: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSession: (Long) -> Unit,
     /** Дневник питания за день. */
     onOpenDiary: (Long) -> Unit,
+    onOpenAchievements: () -> Unit,
+    onOpenReport: () -> Unit,
+) {
+    SectionPages(listOf("Обзор", "Календарь", "Советы"), section, onSection) { page ->
+        when (page) {
+            0 -> Overview(onOpenExercise, onOpenStrength, onOpenWeight, onOpenMuscles, onOpenHistory, onOpenSession, onOpenAchievements, onOpenReport)
+            // По сетке пальцем листают месяцы, мимо неё — разделы.
+            1 -> CalendarPage(onOpenSession, onOpenDiary)
+            else -> AdvicePage()
+        }
+    }
+}
+
+/**
+ * Обзор блоками, лист и полоса по очереди: вес и его путь, последние тренировки, сила, цель и итоги месяца.
+ * Подробности открываются на своих экранах.
+ */
+@Composable
+private fun Overview(
+    onOpenExercise: (String) -> Unit,
+    onOpenStrength: () -> Unit,
+    onOpenWeight: () -> Unit,
+    onOpenMuscles: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSession: (Long) -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
@@ -109,7 +127,6 @@ fun ProgressScreen(
     val count by container.workouts.finishedCount.collectAsStateWithLifecycle(initialValue = null)
     val recent by remember { container.workouts.historyPage(3) }.collectAsStateWithLifecycle(initialValue = null)
     var logOpen by remember { mutableStateOf(false) }
-    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val today = rememberNow().toLocalDate().toEpochDay()
     val p = profile
     val w = weights
@@ -160,9 +177,6 @@ fun ProgressScreen(
                 }
             }
         }
-        item(key = "calendar") {
-            CalendarBlock(LocalDate.ofEpochDay(today), onOpenCalendar) { openDay = it }
-        }
         if (total > 0) {
             item(key = "history") { RecentWorkouts(recent.orEmpty(), total, onOpenHistory, onOpenSession) }
         }
@@ -204,7 +218,6 @@ fun ProgressScreen(
             }
         }
     }
-    openDay?.let { DaySheet(it, { openDay = null }, onOpenSession, onOpenDiary) }
     if (logOpen) {
         LogWeightDialog(
             initial = current,
@@ -214,40 +227,6 @@ fun ProgressScreen(
             },
             onDismiss = { logOpen = false },
         )
-    }
-}
-
-/** Текущий месяц прямо на экране: в какие дни были тренировки. Нажатие на день открывает его подробности. */
-@Composable
-private fun CalendarBlock(today: LocalDate, onOpenCalendar: () -> Unit, onOpenDay: (Long) -> Unit) {
-    val container = appContainer()
-    val month = YearMonth.from(today)
-    val zone = ZoneId.systemDefault()
-    val sessions by remember(month) {
-        container.workouts.finishedBetween(
-            month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
-            month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(),
-        )
-    }.collectAsStateWithLifecycle(initialValue = null)
-    val trained = remember(sessions) { sessions.orEmpty().map { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate().toEpochDay() }.toSet() }
-    Column(Modifier.padding(top = 16.dp, bottom = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Календарь", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            HeaderButton("Открыть", onOpenCalendar, icon = Icons.Rounded.CalendarMonth)
-        }
-        Text(
-            month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("ru")).replaceFirstChar { it.uppercase() } +
-                when (val n = sessions?.size) {
-                    // Ещё читается: не говорим, что тренировок не было.
-                    null -> ""
-                    0 -> ", тренировок пока не было"
-                    else -> ", $n ${plural(n, "тренировка", "тренировки", "тренировок")}"
-                },
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.TextSecondary,
-            modifier = Modifier.padding(bottom = 14.dp),
-        )
-        MonthGrid(month, today, MonthMarks(CalendarMode.TRAINING, trained = trained), selected = null, onSelect = onOpenDay)
     }
 }
 

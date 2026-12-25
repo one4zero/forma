@@ -43,23 +43,12 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.trenapp.ui.components.FilterPill
-import com.trenapp.ui.components.SectionTabs
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalFocusManager
+import com.trenapp.ui.components.SectionPages
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** Поиск и группа мышц лежат в [saved]: они остаются, даже если система выгрузила приложение. */
 class ExerciseListViewModel(repo: ExerciseRepository, saved: SavedStateHandle, initialPart: BodyPart?) : ViewModel() {
@@ -100,26 +89,11 @@ fun TrainingScreen(
     onOpenProgress: (String) -> Unit,
     onOpenSession: (Long) -> Unit,
 ) {
-    // Раздел помнит [section] снаружи, поэтому здесь листание не сохраняем: второе место памяти спорило бы с первым.
-    val pager = remember { PagerState(currentPage = section) { 3 } }
-    val scope = rememberCoroutineScope()
-    val focus = LocalFocusManager.current
-    val settled by rememberUpdatedState(onSection)
-    val open: (Int) -> Unit = { page -> scope.launch { pager.animateScrollToPage(page) } }
-    BackHandler(pager.currentPage != 0) { open(0) }
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { settled(it) } }
-    // Клавиатура поиска не должна остаться над программой.
-    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { focus.clearFocus() } }
-    LaunchedEffect(section) { if (section != pager.settledPage && !pager.isScrollInProgress) pager.scrollToPage(section) }
-    Column(Modifier.fillMaxSize()) {
-        SectionTabs(listOf("Программа", "Упражнения", "История"), pager, open)
-        // Соседний раздел готов заранее, иначе при первом свайпе он приезжал бы пустым.
-        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
-            when (page) {
-                0 -> ProgramPage(onOpenDay, onOpenWorkout, onOpenOverview, onOpenExercise, onOpenProgress)
-                1 -> ExerciseLibrary(onSelect = onOpenExercise)
-                else -> com.trenapp.ui.screens.progress.HistoryList(onOpenSession)
-            }
+    SectionPages(listOf("Программа", "Упражнения", "История"), section, onSection) { page ->
+        when (page) {
+            0 -> ProgramPage(onOpenDay, onOpenWorkout, onOpenOverview, onOpenExercise, onOpenProgress)
+            1 -> ExerciseLibrary(onSelect = onOpenExercise)
+            else -> com.trenapp.ui.screens.progress.HistoryList(onOpenSession)
         }
     }
 }

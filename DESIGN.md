@@ -49,8 +49,8 @@ FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes f
 - **Главная** is a dashboard: next training day, what is left to eat, protein, water, weight, the week. It has no "start" button; while a workout runs it shows «Продолжить».
 - **Тренировки** has two sections as fixed tabs, switched by a tap or a swipe: «Программа» (the next day as one list, the start button pinned under it, then the block «Дни программы») and «Упражнения» (the library). The library is never a row of the programme.
 - **Питание** starts with kcal left and one button for the meal of the hour. Under it every meal is its own panel that opens.
-- **Прогресс** is four blocks: body weight, the current month as a calendar, strength, goals. Charts, muscles, history and the full calendar are second-level screens.
-- **Календарь** starts with the month grid: the header with arrows stays on top, the picked day opens right under the grid, sums and charts follow. It opens from «Прогресс», «Главная» and «Питание», and a day opens its diary.
+- **Прогресс** has three tabs, «Обзор», «Календарь» and «Советы». The overview is four blocks: body weight, last workouts, strength, goals. Charts and muscles are second-level screens.
+- **Календарь** starts with the month grid: the header with arrows stays on top, a day opens in a sheet, sums and charts follow. It lives in one place only, a tab of «Прогресс»; «Эта неделя» on «Главная» leads to it. No calendar buttons on other screens. A day leads on to its diary.
 
 ## Colors
 
@@ -85,15 +85,15 @@ Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, square ends. Circles o
 ## Components
 
 - **Buttons.** One lime button per screen. Next to it a tonal button or a quiet text link.
-- **Header buttons (`HeaderButton`).** An action beside a heading or a date that opens a screen («Календарь», «График», «Весь день и правка») stands on a filled plate, 38 dp high; the calendar one has its icon. Bare text there read as a caption, not as a button. `QuietLink` is left for rare and undo actions.
+- **Header buttons (`HeaderButton`).** An action beside a heading or a date that opens a screen («График», «Весь день и правка») stands on a filled plate, 38 dp high. Bare text there read as a caption, not as a button. `QuietLink` is left for rare and undo actions.
 - **Panels that open (`MealRow`).** Only for items that unfold in place: each on its own `slab` plate with 8 dp between them, an arrow down when there is something inside and a plus when it is empty. The contents open inside the same plate, with rules between the entries. The plate is 12 dp wider than the page margin, so its text keeps the common left edge.
 - **Rows (`ListRow`).** Title, a grey note under it, a value on the right, a chevron if it opens something.
 - **Exercise rows (`DrawingRow`).** Name and note on the left, drawing 72 × 54 dp on the right, after it a value if there is one. Same in the day, the whole programme, the library, «Дальше» in a workout and «Сила растёт». Done exercises in a workout have no drawing.
 - **Value rows (`FactLine`).** Label, value with its unit. No bar: «72 из 187 г» already says it.
 - **Drawings.** `ExerciseThumb` in lists, `ExerciseDrawing` when large. In lists the lines are evened out to about 5:1 (`evenStrokes`): thinner than a pixel they fade next to text. Red is not boosted. Every exercise has two frames. Food drawings (`FoodArt`, `food_*.xml`) are small; numbers and names lead.
 - **Amounts (`AmountRow`).** Minus, a field to type in, plus. Quick sizes stand under it as chips; any other number can be typed.
-- **Month grid (`MonthGrid`).** One grid for «Прогресс» and the calendar: a filled circle for a workout or a supplement, a ring for water, a tinted cell with the difference for food. Today is marked without a mark too.
-- **Section tabs (`SectionTabs`).** Sections of one screen («Программа», «Упражнения», «История»): fixed under the status bar, edge to edge, an ivory line under the selected one. The line follows the finger while the pages are swiped.
+- **Month grid (`MonthGrid`).** One grid for all calendars: a filled circle for a workout or a supplement, a ring for water, a tinted cell with the difference for food. Today is marked without a mark too.
+- **Section tabs (`SectionTabs`).** Sections of one screen («Программа», «Упражнения», «История»; «Дневник», «Что съесть»; «Обзор», «Календарь», «Советы»): fixed under the status bar, edge to edge, an ivory line under the selected one. The line follows the finger while the pages are swiped.
 - **Choice (`SegmentedPills`).** A choice inside a page: what the calendar shows, a period. Two or three share the width equally, four and more by the length of the label, so the letters are one size.
 - **Weight.** The line of weigh-ins is the top edge of the slab, under it what changed and whether the pace fits the goal. No rulers, ticks or pointers anywhere: they look like a control to turn.
 - **Week strip.** Day names, under them a tick for a workout and a dot for the rest. Today is ivory.

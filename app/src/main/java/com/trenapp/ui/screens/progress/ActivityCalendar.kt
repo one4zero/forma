@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -58,12 +56,10 @@ import com.trenapp.ui.components.DeltaBars
 import com.trenapp.ui.components.LevelBars
 import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.SegmentedPills
-import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.OneLine
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.StatTile
-import com.trenapp.ui.minutesCount
 import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Palette
 import java.time.DayOfWeek
@@ -112,14 +108,10 @@ private val weekStartFormat = DateTimeFormatter.ofPattern("d.MM", ru)
  * Нажатие на день или столбик открывает подробности дня ([DaySheet]), смахивание по сетке листает месяцы.
  */
 @Composable
-fun CalendarScreen(
-    initialMode: CalendarMode,
-    onBack: () -> Unit,
+internal fun CalendarPage(
     onOpenSession: (Long) -> Unit,
     /** Открыть дневник питания за этот день. */
     onOpenDiary: (Long) -> Unit,
-    /** День, на котором открыть календарь; null — сегодня. */
-    startDay: Long? = null,
 ) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
@@ -128,13 +120,12 @@ fun CalendarScreen(
     val today = com.trenapp.ui.screens.fasting.rememberNow(60_000).toLocalDate()
     val currentMonth = YearMonth.from(today)
 
-    var modeIndex by rememberSaveable { mutableIntStateOf(initialMode.ordinal) }
+    var modeIndex by rememberSaveable { mutableIntStateOf(CalendarMode.TRAINING.ordinal) }
     val mode = CalendarMode.entries[modeIndex]
     // Месяц храним числом «год × 12 + месяц», чтобы он переживал поворот экрана.
-    val firstDay = startDay?.let { LocalDate.ofEpochDay(it) }?.takeIf { YearMonth.from(it) <= currentMonth } ?: today
-    var monthKey by rememberSaveable { mutableIntStateOf(firstDay.year * 12 + firstDay.monthValue - 1) }
+    var monthKey by rememberSaveable { mutableIntStateOf(today.year * 12 + today.monthValue - 1) }
     val month = YearMonth.of(monthKey / 12, monthKey % 12 + 1)
-    var selectedDay by rememberSaveable { mutableLongStateOf(firstDay.toEpochDay()) }
+    var selectedDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     // День, подробности которого открыты поверх календаря.
     var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     // Наступил новый день: если смотрели на сегодня, переходим вместе с ним.
@@ -203,12 +194,12 @@ fun CalendarScreen(
     }
     val turnNow by rememberUpdatedState(turn)
 
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         // Месяц и стрелки не уезжают при прокрутке.
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
-            }
+        Row(
+            Modifier.fillMaxWidth().padding(start = PagePad - 4.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             OneLine(
                 month.format(monthFormat).replaceFirstChar { it.uppercase() },
                 MaterialTheme.typography.headlineSmall,

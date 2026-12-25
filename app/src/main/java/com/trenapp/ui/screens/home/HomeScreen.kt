@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -21,16 +20,10 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -39,9 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.prefs.UserProfile
-import com.trenapp.domain.Advice
 import com.trenapp.domain.NutritionCalculator
-import com.trenapp.domain.ProfileAdvice
 import com.trenapp.domain.ProgramAdvisor
 import com.trenapp.domain.Schedule
 import com.trenapp.domain.formatKg
@@ -55,12 +46,8 @@ import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.components.PillButton
-import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.TipsCard
 import com.trenapp.ui.components.WeekStrip
-import com.trenapp.ui.components.tipKey
-import com.trenapp.ui.components.toTip
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.exercisesCount
@@ -288,7 +275,6 @@ fun HomeScreen(
                 )
             }
         }
-        item(key = "advice") { AdviceRow(ProfileAdvice.forProfile(profile, targets, reentryDaysLeft = program?.reentryDaysLeft)) }
     }
 }
 
@@ -322,40 +308,6 @@ private fun TrainingBlock(
                     Spacer(Modifier.width(12.dp))
                     ExerciseDrawing(frames, Modifier.size(width = art, height = 118.dp), alignment = Alignment.BottomEnd)
                 }
-            }
-        }
-    }
-}
-
-/** Советы не висят на сводке: одна строка с их числом, сами советы открываются снизу экрана. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AdviceRow(advice: List<Advice>) {
-    val store = appContainer().profileStore
-    val scope = rememberCoroutineScope()
-    val hidden by store.hiddenTips.collectAsStateWithLifecycle(initialValue = null)
-    val gone = hidden ?: return
-    val shown = advice.filter { tipKey(it.title) !in gone }
-    val hiddenCount = advice.size - shown.size
-    var open by remember { mutableStateOf(false) }
-    if (advice.isEmpty()) return
-    Hairline()
-    ListRow("Советы", trailing = if (shown.isEmpty()) "все прочитаны" else "${shown.size}", onClick = { open = true })
-    if (open) {
-        ModalBottomSheet(
-            onDismissRequest = { open = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Palette.Card,
-        ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-                Text("Советы", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
-                Spacer(Modifier.height(10.dp))
-                if (shown.isEmpty()) {
-                    Text("Все советы прочитаны и убраны.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                } else {
-                    TipsCard(null, shown.map { it.toTip() }, onHide = { tip -> scope.launch { store.hideTip(tipKey(tip.title)) } })
-                }
-                if (hiddenCount > 0) QuietLink("Вернуть убранные: $hiddenCount", { scope.launch { store.showHiddenTips() } }, color = Palette.TextHint)
             }
         }
     }

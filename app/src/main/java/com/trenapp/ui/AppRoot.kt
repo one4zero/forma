@@ -19,7 +19,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,8 +48,6 @@ import com.trenapp.ui.screens.exercises.ExerciseDetailScreen
 import com.trenapp.ui.screens.home.HomeScreen
 import com.trenapp.ui.screens.nutrition.FoodSearchScreen
 import com.trenapp.ui.screens.nutrition.NutritionScreen
-import com.trenapp.ui.screens.progress.CalendarMode
-import com.trenapp.ui.screens.progress.CalendarScreen
 import com.trenapp.data.model.MealType
 import com.trenapp.ui.screens.onboarding.OnboardingScreen
 import com.trenapp.ui.screens.profile.ProfileScreen
@@ -92,10 +89,8 @@ object Routes {
     const val STRENGTH = "strength"
     const val HISTORY = "history"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
-    fun calendar(mode: CalendarMode, day: Long? = null) = "calendar/${mode.name}" + (day?.let { "?day=$it" } ?: "")
     fun food(meal: String, day: Long) = "food/$meal/$day"
     fun exercise(id: String) = "exercise/$id"
-    fun advice(meal: String?) = "food_advice" + (meal?.let { "?meal=$it" } ?: "")
     fun day(id: Long) = "day/$id"
     fun pick(mode: String, target: Long, from: String? = null, order: Int = 0) = "pick/$mode/$target" + (from?.let { "?from=$it&order=$order" } ?: "")
     fun workout(id: Long) = "workout/$id"
@@ -158,6 +153,9 @@ private fun MainScaffold() {
     var diaryDay by rememberSaveable { mutableStateOf<Long?>(null) }
     // Раздел «Тренировок»: 0 — программа, 1 — упражнения, 2 — история. Хранится здесь, потому что с «Главной» ведут именно к программе.
     var trainingSection by rememberSaveable { mutableIntStateOf(0) }
+    // Раздел «Питания»: 0 — дневник, 1 — что съесть; «Прогресса»: 0 — обзор, 1 — календарь, 2 — советы.
+    var nutritionSection by rememberSaveable { mutableIntStateOf(0) }
+    var progressSection by rememberSaveable { mutableIntStateOf(0) }
 
     // Место под нижней панелью вкладки держат всегда. Панель появляется чуть позже самой вкладки, и без этого
     // при возврате с внутреннего экрана список на миг становился выше и терял место прокрутки.
@@ -188,9 +186,9 @@ private fun MainScaffold() {
                 TabPage(barHeight) {
                     HomeScreen(
                         onOpenTraining = { trainingSection = 0; nav.navigateTab(Routes.TRAINING) },
-                        onOpenNutrition = { nav.navigateTab(Routes.NUTRITION) },
-                        onOpenProgress = { nav.navigateTab(Routes.PROGRESS) },
-                        onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING)) },
+                        onOpenNutrition = { nutritionSection = 0; nav.navigateTab(Routes.NUTRITION) },
+                        onOpenProgress = { progressSection = 0; nav.navigateTab(Routes.PROGRESS) },
+                        onOpenCalendar = { progressSection = 1; nav.navigateTab(Routes.PROGRESS) },
                         onOpenWorkout = { nav.openWorkout(it) },
                         onOpenOverview = { nav.open(Routes.OVERVIEW) },
                         onOpenFasting = { nav.open(Routes.FASTING) },
@@ -240,11 +238,9 @@ private fun MainScaffold() {
             composable(Routes.NUTRITION) {
                 TabPage(barHeight) {
                     NutritionScreen(
+                        section = nutritionSection,
+                        onSection = { nutritionSection = it },
                         onAddFood = { meal, day -> nav.open(Routes.food(meal.name, day)) },
-                        onOpenWaterCalendar = { nav.open(Routes.calendar(CalendarMode.WATER, it)) },
-                        onOpenFoodCalendar = { nav.open(Routes.calendar(CalendarMode.FOOD, it)) },
-                        onOpenSupplementCalendar = { nav.open(Routes.calendar(CalendarMode.SUPPLEMENTS, it)) },
-                        onOpenAdvice = { nav.open(Routes.advice(it?.name)) },
                         onOpenFasting = { nav.open(Routes.FASTING) },
                         openDay = diaryDay,
                         onDayShown = { diaryDay = null },
@@ -257,22 +253,7 @@ private fun MainScaffold() {
                     navArgument("mode") { type = NavType.StringType },
                     navArgument("day") { type = NavType.LongType; defaultValue = -1L },
                 ),
-            ) { entry ->
-                val mode = CalendarMode.entries.firstOrNull { it.name == entry.arguments?.getString("mode") } ?: CalendarMode.TRAINING
-                CalendarScreen(
-                    initialMode = mode,
-                    onBack = { nav.back() },
-                    onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
-                    onOpenDiary = { day ->
-                        if (nav.settled()) {
-                            diaryDay = day
-                            nav.popBackStack(Routes.CALENDAR, inclusive = true)
-                            if (nav.currentDestination?.route != Routes.NUTRITION) nav.navigateTab(Routes.NUTRITION)
-                        }
-                    },
-                    startDay = entry.arguments?.getLong("day")?.takeIf { it >= 0 },
-                )
-            }
+            ) { Gone(nav, Routes.CALENDAR) }
             composable(
                 Routes.FOOD,
                 arguments = listOf(
@@ -291,25 +272,22 @@ private fun MainScaffold() {
             composable(
                 Routes.ADVICE,
                 arguments = listOf(navArgument("meal") { type = NavType.StringType; nullable = true; defaultValue = null }),
-            ) { entry ->
-                com.trenapp.ui.screens.nutrition.FoodAdviceScreen(
-                    onBack = { nav.back() },
-                    startMeal = MealType.entries.firstOrNull { it.name == entry.arguments?.getString("meal") },
-                )
-            }
+            ) { Gone(nav, Routes.ADVICE) }
             composable(Routes.PROGRESS) {
                 TabPage(barHeight) {
                     ProgressScreen(
+                        section = progressSection,
+                        onSection = { progressSection = it },
                         onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
                         onOpenStrength = { nav.open(Routes.STRENGTH) },
                         onOpenWeight = { nav.open(Routes.WEIGHT) },
                         onOpenMuscles = { nav.open(Routes.MUSCLES) },
-                        onOpenCalendar = { nav.open(Routes.calendar(CalendarMode.TRAINING)) },
                         onOpenHistory = { nav.open(Routes.HISTORY) },
                         onOpenSession = { nav.open(Routes.result(it, fresh = false)) },
                         onOpenDiary = { day ->
                             if (nav.settled()) {
                                 diaryDay = day
+                                nutritionSection = 0
                                 nav.navigateTab(Routes.NUTRITION)
                             }
                         },
@@ -322,8 +300,7 @@ private fun MainScaffold() {
                 if (com.trenapp.BuildConfig.ACHIEVEMENTS) {
                     com.trenapp.ui.screens.motivation.AchievementsScreen(onBack = { nav.back() })
                 } else {
-                    // Сюда попадают, только если прошлую версию закрыли на этом экране: Android вернул бы его и после обновления.
-                    androidx.compose.runtime.LaunchedEffect(Unit) { nav.popBackStack(Routes.ACHIEVEMENTS, inclusive = true) }
+                    Gone(nav, Routes.ACHIEVEMENTS)
                 }
             }
             composable(Routes.MONTH_REPORT) {
@@ -507,6 +484,15 @@ private fun NavHostController.navigateTab(route: String) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/**
+ * Место экрана, которого больше нет. Сюда попадают, только если прошлую версию закрыли на нём: Android
+ * восстановил бы его и после обновления, а без записи о нём приложение не открылось бы.
+ */
+@Composable
+private fun Gone(nav: NavHostController, route: String) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { nav.popBackStack(route, inclusive = true) }
 }
 
 /** Экран вкладки: снизу всегда оставлено место под панель высотой [bar] dp. */

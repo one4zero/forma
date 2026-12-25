@@ -19,20 +19,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,10 +58,12 @@ import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.theme.Palette
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -101,21 +98,21 @@ fun MealType.into(): String = when (this) {
  * @param meal для какого приёма; null — следующий по времени
  */
 @Composable
-fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
+private fun rememberFoodAdvice(meal: MealType?, clock: java.time.LocalDateTime): FoodAdvice? {
     val container = appContainer()
     val repo = container.nutrition
-    val today = LocalDate.now().toEpochDay()
+    val today = clock.toLocalDate().toEpochDay()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val totals by remember(today) { repo.totals(today) }.collectAsStateWithLifecycle(initialValue = DayTotals())
     val meals by remember(today) { repo.meals(today) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val foods by repo.allFoods.collectAsStateWithLifecycle(initialValue = emptyList())
     val uses by remember(today) { repo.foodUse(today) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val plan = rememberMealPlan(today)
-    val p = profile ?: return null
-    if (foods.isEmpty()) return null
-    val t = NutritionCalculator.targets(p)
-    return remember(t, totals, meals, foods, uses, meal, plan) {
-        FoodAdvisor.advise(
+    val t = profile?.let(NutritionCalculator::targets)
+    // Раздел стоит рядом с дневником и считается вместе с ним: перебор всех продуктов не должен задерживать экран.
+    val advice by produceState<FoodAdvice?>(null, t, totals, meals, foods, uses, meal, plan, clock.hour) {
+        if (t == null || foods.isEmpty()) return@produceState
+        value = withContext(Dispatchers.Default) { FoodAdvisor.advise(
             targets = t,
             left = FoodAdvisor.remaining(t, totals.kcal, totals.protein, totals.fat, totals.carbs),
             foods = foods,
@@ -124,19 +121,20 @@ fun rememberFoodAdvice(meal: MealType?): FoodAdvice? {
                 FoodAdvisor.Eaten(list.sumOf { it.kcal }, list.sumOf { it.protein }, list.sumOf { it.fat }, list.sumOf { it.carbs })
             },
             eatenFoodIds = meals.mapNotNull { it.foodId }.toSet(),
-            now = LocalTime.now(),
+            now = clock.toLocalTime(),
             meal = meal,
             plan = plan,
-        )
+        ) }
     }
+    return advice
 }
 
 /** Подсказки дня: чем учесть вчерашний день, не отстают ли вода и клетчатка. */
 @Composable
-private fun rememberDayHints(): List<CoachHint> {
+private fun rememberDayHints(clock: java.time.LocalDateTime): List<CoachHint> {
     val container = appContainer()
     val repo = container.nutrition
-    val today = LocalDate.now().toEpochDay()
+    val today = clock.toLocalDate().toEpochDay()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val meals by remember(today) { repo.meals(today) }.collectAsStateWithLifecycle(initialValue = null)
     val water by remember(today) { repo.water(today) }.collectAsStateWithLifecycle(initialValue = null)
@@ -151,30 +149,30 @@ private fun rememberDayHints(): List<CoachHint> {
             .mapValues { (_, list) -> MealIntake(list.sumOf { it.kcal }, list.sumOf { it.protein }) },
         yesterday = yesterday.takeIf { it.kcal > 0 }?.let { MealIntake(it.kcal, it.protein) },
         waterMl = water ?: return emptyList(),
-        now = LocalTime.now(),
+        now = clock.toLocalTime(),
         fiber = eaten.sumOf { it.fiber },
         plan = plan,
     ).filter { it.kind != CoachKind.MEAL }
 }
 
-/**
- * Раздел «Что съесть»: остаток на сегодня, готовые тарелки, продукты по отдельности и подсказки дня.
- * @param startMeal для какого приёма открыть; null — следующий по времени
- */
+/** Раздел «Что съесть»: остаток на сегодня, готовые тарелки, продукты по отдельности и подсказки дня. */
 @Composable
-fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
-    var chosen by rememberSaveable { mutableStateOf(startMeal) }
-    val dayHints = rememberDayHints()
-    val todayPlan = rememberMealPlan(LocalDate.now().toEpochDay())
-    // Экран могли открыть вчера, а сегодня пост: приём, которого в этом дне нет, заменяет ближайший.
-    val advice = rememberFoodAdvice(chosen?.let { todayPlan.slot(it.name) }?.takeIf { it in todayPlan.meals })
+internal fun FoodAdvicePage() {
+    val clock = com.trenapp.ui.screens.fasting.rememberNow()
+    // Приём, выбранный руками; null — следующий по времени. Назавтра выбор начинается заново.
+    var chosen by rememberSaveable(clock.toLocalDate().toEpochDay()) { mutableStateOf<MealType?>(null) }
+    val dayHints = rememberDayHints(clock)
+    val todayPlan = rememberMealPlan(clock.toLocalDate().toEpochDay())
+    // Сегодня могли включить пост: приём, которого в этом дне нет, заменяет ближайший.
+    val advice = rememberFoodAdvice(chosen?.let { todayPlan.slot(it.name) }?.takeIf { it in todayPlan.meals }, clock)
     val container = appContainer()
     val repo = container.nutrition
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<FoodPick?>(null) }
     var added by remember { mutableStateOf<String?>(null) }
     // Какую тарелку только что записали. Пока кнопка говорит «Добавлено», второе нажатие не запишет ещё одну.
-    var plate by remember { mutableStateOf<Int?>(null) }
+    // После записи раздел сам переходит к следующему приёму, поэтому помним и приём: чужая кнопка не должна сказать «Добавлено».
+    var plate by remember { mutableStateOf<Pair<MealType, Int>?>(null) }
     LaunchedEffect(plate) {
         if (plate != null) {
             delay(2_500)
@@ -188,25 +186,18 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
-        }
-        if (advice == null) return@Column
+    if (advice != null) {
         LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 14.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(Modifier.padding(bottom = 4.dp)) {
-                    Text("Что съесть", style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
-                    Text(
-                        "По тому, что уже записано сегодня. Сначала то, что вы обычно едите.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Palette.TextSecondary,
-                    )
-                }
+                Text(
+                    "По тому, что уже записано сегодня. Сначала то, что вы обычно едите.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                )
             }
             item { RemainingCard(advice) }
             item {
@@ -236,11 +227,11 @@ fun FoodAdviceScreen(onBack: () -> Unit, startMeal: MealType? = null) {
                         idea = advice.ideas[i],
                         title = "Вариант ${i + 1}",
                         onPick = { picked = it },
-                        added = plate == i,
+                        added = plate == advice.meal to i,
                         enabled = plate == null,
                         onAddAll = {
                             val idea = advice.ideas[i]
-                            plate = i
+                            plate = advice.meal to i
                             scope.launch {
                                 repo.addPlate(LocalDate.now().toEpochDay(), idea)
                                 added = "Добавлено ${idea.meal.into(todayPlan)}: ${idea.items.size} ${productsWord(idea.items.size)}. Советы пересчитаны."
@@ -319,7 +310,8 @@ private fun RemainingCard(a: FoodAdvice) {
 
 @Composable
 private fun LeftValue(v: Double, label: String, color: Color, modifier: Modifier) {
-    val n = v.roundToInt()
+    // Половину округляем вниз: в дневнике остаток — норма минус округлённое съеденное, числа должны совпасть.
+    val n = kotlin.math.ceil(v - 0.5).toInt()
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(color, CircleShape))

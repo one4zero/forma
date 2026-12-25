@@ -34,11 +34,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -131,48 +126,7 @@ fun WorkoutSupplementsCard(
         // В поиске продуктов время приёма не выбрать, оно определится по времени записи:
         // для старой тренировки так не получится.
         onOther = if (recent) ({ onOther(MealType.SUPPLEMENTS, LocalDate.now().toEpochDay()) }) else null,
-        onOpenCalendar = null,
         onEditPortion = null,
-        sessions = spans,
-        modifier = modifier,
-    )
-}
-
-/**
- * Спортпит в дневнике питания за выбранный день. Время приёма по умолчанию подсказывает
- * идущая или недавняя тренировка. Если его не меняли, оно уточнится само: креатин,
- * отмеченный дома, станет «до тренировки», когда тренировка начнётся.
- */
-@Composable
-fun DaySupplementsCard(
-    day: Long,
-    entries: List<MealEntryEntity>,
-    onOther: (MealType, Long) -> Unit,
-    onOpenCalendar: () -> Unit,
-    onEditPortion: (MealEntryEntity) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val container = appContainer()
-    val zone = ZoneId.systemDefault()
-    val date = LocalDate.ofEpochDay(day)
-    val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
-    val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    // Тренировки, с которыми могут быть связаны приёмы этого дня: вчерашняя вечерняя тоже.
-    val sessions by remember(day) { container.workouts.sessionsBetween(dayStart - DAY_MS, dayEnd + IntakeLink.WINDOW_MS) }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val spans = sessions.map { SessionSpan(it.startedAt, it.finishedAt) }
-    val isToday = day == LocalDate.now().toEpochDay()
-    SupplementsCardBody(
-        title = MealType.SUPPLEMENTS.title,
-        note = null,
-        entries = entries.map { it to it.intakeTiming(spans, zone) },
-        logDay = day,
-        timingChoices = IntakeTiming.entries,
-        defaultTiming = if (isToday) IntakeLink.suggest(System.currentTimeMillis(), spans) else IntakeTiming.NONE,
-        explicitDefault = false,
-        onOther = { onOther(MealType.SUPPLEMENTS, day) },
-        onOpenCalendar = onOpenCalendar,
-        onEditPortion = onEditPortion,
         sessions = spans,
         modifier = modifier,
     )
@@ -187,7 +141,6 @@ fun DaySupplementsCard(
 fun SupplementsSheet(
     day: Long,
     onOther: (MealType, Long) -> Unit,
-    onOpenCalendar: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val spans = rememberSessionSpans(day)
@@ -199,12 +152,7 @@ fun SupplementsSheet(
     ) {
         // Своё число набирают на клавиатуре: меню поднимается над ней и прокручивается.
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                IconButton(onClick = { onDismiss(); onOpenCalendar() }) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь добавок", tint = Palette.Ivory)
-                }
-            }
+            Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
             SupplementsCardBody(
                 title = "",
                 note = null,
@@ -214,7 +162,6 @@ fun SupplementsSheet(
                 defaultTiming = if (isToday) IntakeLink.suggest(System.currentTimeMillis(), spans) else IntakeTiming.NONE,
                 explicitDefault = false,
                 onOther = { onDismiss(); onOther(MealType.SUPPLEMENTS, day) },
-                onOpenCalendar = null,
                 onEditPortion = null,
                 sessions = spans,
                 modifier = Modifier.padding(end = 8.dp),
@@ -296,7 +243,6 @@ private fun SupplementsCardBody(
     defaultTiming: IntakeTiming,
     explicitDefault: Boolean,
     onOther: (() -> Unit)?,
-    onOpenCalendar: (() -> Unit)?,
     onEditPortion: ((MealEntryEntity) -> Unit)?,
     sessions: List<SessionSpan>,
     modifier: Modifier = Modifier,
@@ -322,15 +268,8 @@ private fun SupplementsCardBody(
         }
     }
     frame {
-        Column(Modifier.padding(end = if (onOpenCalendar != null) 8.dp else 0.dp)) {
-            if (title.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                if (onOpenCalendar != null) {
-                    IconButton(onClick = onOpenCalendar) {
-                        Icon(Icons.Rounded.CalendarMonth, contentDescription = "Календарь добавок", tint = Palette.Ivory)
-                    }
-                }
-            }
+        Column {
+            if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             if (note != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
