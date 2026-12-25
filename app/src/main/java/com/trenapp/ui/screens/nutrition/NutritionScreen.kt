@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import com.trenapp.ui.components.Slab
-import com.trenapp.ui.components.FactLine
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.Hairline
@@ -247,18 +246,24 @@ private fun Diary(
                     MaterialTheme.typography.titleSmall,
                     Modifier.padding(top = 4.dp),
                 )
-                NormLine("Белок", "${totals.protein.roundToInt()}", "из ${t.protein} г", DayGoal.PROTEIN in fresh, Modifier.padding(top = 16.dp))
-                FactLine(
-                    "Вода", fmt1(water / 1000.0), "из ${fmt1(t.waterMl / 1000.0)} л",
-                    Modifier.goalBurst(DayGoal.WATER in fresh, Palette.Water, 1.5f).wideClick(label = "Добавить воду") { waterSheet = true }.padding(vertical = 7.dp),
-                    valueColor = if (water > 0) Palette.Ivory else Palette.TextSecondary,
+                QuietLine(totals.kcal.toFloat() / t.kcal.coerceAtLeast(1), KcalLine, Modifier.padding(top = 12.dp, bottom = 6.dp))
+                NormRow(
+                    Nutrient.PROTEIN, whole(totals.protein), t.protein.toDouble(), "г",
+                    Modifier.goalBurst(DayGoal.PROTEIN in fresh, Palette.Ivory, 1.4f).padding(vertical = 4.dp),
+                )
+                NormRow(
+                    Nutrient.WATER, tenth(water / 1000.0), tenth(t.waterMl / 1000.0), "л",
+                    Modifier.goalBurst(DayGoal.WATER in fresh, Palette.Water, 1.5f).wideClick(label = "Добавить воду") { waterSheet = true }.padding(vertical = 4.dp),
                 ) { Icon(Icons.Rounded.Add, contentDescription = null, tint = Palette.TextSecondary) }
                 Column(Modifier.animateContentSize()) {
                     if (showMacros) {
-                        Column(Modifier.padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            NormLine("Жиры", "${totals.fat.roundToInt()}", "из ${t.fat} г")
-                            NormLine("Углеводы", "${totals.carbs.roundToInt()}", "из ${t.carbs} г")
-                            NormLine("Клетчатка", "${totals.fiber.roundToInt()}", "из ${t.fiber} г", DayGoal.FIBER in burst && day == today)
+                        Column(Modifier.padding(bottom = 6.dp)) {
+                            NormRow(Nutrient.FAT, whole(totals.fat), t.fat.toDouble(), "г", Modifier.padding(vertical = 4.dp))
+                            NormRow(Nutrient.CARBS, whole(totals.carbs), t.carbs.toDouble(), "г", Modifier.padding(vertical = 4.dp))
+                            NormRow(
+                                Nutrient.FIBER, whole(totals.fiber), t.fiber.toDouble(), "г",
+                                Modifier.goalBurst(DayGoal.FIBER in burst && day == today, Palette.Ivory, 1.4f).padding(vertical = 4.dp),
+                            )
                         }
                     }
                     Row(
@@ -408,10 +413,9 @@ private fun LeftAndLog(left: Int, meal: String, onLog: () -> Unit, modifier: Mod
     }
 }
 
-/** Норма дня строкой; когда она только что набрана, под ней играет всплеск. */
-@Composable
-private fun NormLine(label: String, value: String, of: String, burst: Boolean = false, modifier: Modifier = Modifier) =
-    FactLine(label, value, of, modifier.goalBurst(burst, Palette.Ivory, 1.4f).padding(vertical = 5.dp))
+private fun whole(v: Double): Double = v.roundToInt().toDouble()
+
+private fun tenth(v: Double): Double = (v * 10).roundToInt() / 10.0
 
 /** Частые объёмы: стакан, банка, бутылки. Остальное — через «Другой объём». */
 private val WaterVolumes = listOf(150, 250, 330, 500, 750, 1000)

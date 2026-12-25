@@ -23,8 +23,8 @@ android {
         applicationId = "com.trenapp.gym"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.3.2"
+        versionCode = 29
+        versionName = "1.3.3"
         buildConfigField("boolean", "ACHIEVEMENTS", "$achievements")
     }
 
