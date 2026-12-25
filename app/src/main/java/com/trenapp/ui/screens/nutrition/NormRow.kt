@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.trenapp.R
+import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.theme.Palette
 
 /** Что считаем за день: своя иконка и приглушённый цвет. Линия ещё тише иконки: читают числа, она только подсказывает. */
@@ -47,6 +50,15 @@ enum class Nutrient(val title: String, @param:DrawableRes val icon: Int, val tin
 
 /** Цвет линии калорий: они главные и без своего цвета. */
 val KcalLine = Color(0xFFA39B8F)
+
+/** Стрелка строки, которая открывает подробности. */
+@Composable
+internal fun OpenArrow() = Icon(
+    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+    contentDescription = null,
+    tint = Palette.TextHint,
+    modifier = Modifier.size(ArrowSize),
+)
 
 /** Тонкая линия дня: пустая часть едва видна на полосе. */
 @Composable
@@ -73,7 +85,7 @@ internal fun leftWords(n: Nutrient, left: Double): Pair<String, Double?> = when 
 
 /**
  * Норма дня строкой: иконка, название, линия с подписью «118 из 187 г» и остаток справа. Начало линий и
- * остатки стоят друг под другом. Когда при крупном шрифте линии не хватает места, она переходит под строку.
+ * остатки стоят друг под другом. Нажатие открывает, из чего это набралось. Когда при крупном шрифте линии не хватает места, она переходит под строку.
  */
 @Composable
 fun NormRow(
@@ -82,8 +94,8 @@ fun NormRow(
     have: Double,
     target: Double,
     unit: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
     val name = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight(500))
     val small = MaterialTheme.typography.bodySmall
@@ -109,8 +121,8 @@ fun NormRow(
     }
     val (labelWidth, valueWidth, underWidth) = columns
     val progress = if (target > 0) (have / target).toFloat() else 0f
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val inline = maxWidth - (IconSize + Gap + labelWidth + Gap + Gap + valueWidth + Gap + TrailingSize) >= underWidth
+    BoxWithConstraints(modifier.wideClick(label = "Откуда пришло", onClick = onClick).padding(vertical = 4.dp).fillMaxWidth()) {
+        val inline = maxWidth - (IconSize + Gap + labelWidth + Gap + Gap + valueWidth + 4.dp + ArrowSize) >= underWidth
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(nutrient.icon), contentDescription = null, tint = nutrient.tint, modifier = Modifier.size(IconSize))
@@ -138,8 +150,8 @@ fun NormRow(
                     softWrap = false,
                     modifier = if (inline) Modifier.width(valueWidth) else Modifier,
                 )
-                Spacer(Modifier.width(Gap))
-                Box(Modifier.size(TrailingSize), contentAlignment = Alignment.CenterEnd) { trailing?.invoke() }
+                Spacer(Modifier.width(4.dp))
+                OpenArrow()
             }
             if (!inline) {
                 QuietLine(progress, nutrient.line, Modifier.padding(top = 9.dp, bottom = 5.dp))
@@ -150,5 +162,5 @@ fun NormRow(
 }
 
 private val IconSize = 20.dp
-private val TrailingSize = 24.dp
+private val ArrowSize = 20.dp
 private val Gap = 10.dp

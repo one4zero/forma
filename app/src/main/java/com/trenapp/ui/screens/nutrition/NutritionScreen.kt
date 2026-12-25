@@ -4,19 +4,17 @@ import com.trenapp.ui.components.HeadLine
 import com.trenapp.ui.components.capped
 import com.trenapp.ui.components.OneLine
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.wideClick
-import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.FigureText
 import androidx.compose.material.icons.rounded.Add
 import com.trenapp.ui.theme.Figure
 import com.trenapp.domain.FoodKind
+import com.trenapp.domain.DaySources
 import com.trenapp.domain.FoodArt
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
@@ -191,13 +189,12 @@ private fun Diary(
     var unfast by remember { mutableStateOf(false) }
     var waterSheet by remember { mutableStateOf(false) }
     var supplementsSheet by remember { mutableStateOf(false) }
+    // Какое число дня раскрыто: имя [Nutrient] или KCAL.
+    var sources by remember { mutableStateOf<String?>(null) }
     var supplementEditing by remember { mutableStateOf<MealEntryEntity?>(null) }
     val burst = rememberGoalBurst(today)
-    // Приём, чьё время сейчас (в пост — сухур, ифтар или поздний ужин). В другие дни — первый незаписанный.
+    // Приём, чьё время сейчас (в пост — сухур, ифтар или поздний ужин): его плюс выделен.
     val current: MealType? = if (day == today) plan.current(clock.toLocalTime()) else null
-    val logMeal = current
-        ?: (if (day == today) null else plan.shares.keys.firstOrNull { m -> meals.none { plan.slot(it.mealType) == m } })
-        ?: MealType.SNACK
     var openMeal by rememberSaveable(day) { mutableStateOf<String?>(null) }
     var macros by rememberSaveable { mutableStateOf(false) }
     val addTo: (MealType) -> Unit = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) }
@@ -239,30 +236,36 @@ private fun Diary(
             val showMacros = macros || DayGoal.FIBER in burst
             Slab(Modifier.padding(top = 8.dp, bottom = 14.dp), bottom = 10.dp) {
                 val left = t.kcal - totals.kcal.roundToInt()
-                LeftAndLog(left, plan.accusative[logMeal] ?: "перекус", { addTo(logMeal) }, Modifier.goalBurst(DayGoal.KCAL in fresh, Palette.Ivory, 1.4f))
-                HeadLine(
-                    if (left >= 0) "ккал осталось" else "ккал сверх нормы",
-                    "съедено ${totals.kcal.roundToInt()} из ${t.kcal}",
-                    MaterialTheme.typography.titleSmall,
-                    Modifier.padding(top = 4.dp),
-                )
-                QuietLine(totals.kcal.toFloat() / t.kcal.coerceAtLeast(1), KcalLine, Modifier.padding(top = 12.dp, bottom = 6.dp))
+                LeftAndWater(left, { waterSheet = true }, Modifier.goalBurst(DayGoal.KCAL in fresh, Palette.Ivory, 1.4f))
+                Column(Modifier.wideClick(label = "Откуда пришло") { sources = "KCAL" }.padding(top = 4.dp, bottom = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HeadLine(
+                            if (left >= 0) "ккал осталось" else "ккал сверх нормы",
+                            "съедено ${totals.kcal.roundToInt()} из ${t.kcal}",
+                            MaterialTheme.typography.titleSmall,
+                            Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        OpenArrow()
+                    }
+                    QuietLine(totals.kcal.toFloat() / t.kcal.coerceAtLeast(1), KcalLine, Modifier.padding(top = 12.dp))
+                }
                 NormRow(
-                    Nutrient.PROTEIN, whole(totals.protein), t.protein.toDouble(), "г",
-                    Modifier.goalBurst(DayGoal.PROTEIN in fresh, Palette.Ivory, 1.4f).padding(vertical = 4.dp),
+                    Nutrient.PROTEIN, whole(totals.protein), t.protein.toDouble(), "г", { sources = Nutrient.PROTEIN.name },
+                    Modifier.goalBurst(DayGoal.PROTEIN in fresh, Palette.Ivory, 1.4f),
                 )
                 NormRow(
-                    Nutrient.WATER, tenth(water / 1000.0), tenth(t.waterMl / 1000.0), "л",
-                    Modifier.goalBurst(DayGoal.WATER in fresh, Palette.Water, 1.5f).wideClick(label = "Добавить воду") { waterSheet = true }.padding(vertical = 4.dp),
-                ) { Icon(Icons.Rounded.Add, contentDescription = null, tint = Palette.TextSecondary) }
+                    Nutrient.WATER, tenth(water / 1000.0), tenth(t.waterMl / 1000.0), "л", { sources = Nutrient.WATER.name },
+                    Modifier.goalBurst(DayGoal.WATER in fresh, Palette.Water, 1.5f),
+                )
                 Column(Modifier.animateContentSize()) {
                     if (showMacros) {
                         Column(Modifier.padding(bottom = 6.dp)) {
-                            NormRow(Nutrient.FAT, whole(totals.fat), t.fat.toDouble(), "г", Modifier.padding(vertical = 4.dp))
-                            NormRow(Nutrient.CARBS, whole(totals.carbs), t.carbs.toDouble(), "г", Modifier.padding(vertical = 4.dp))
+                            NormRow(Nutrient.FAT, whole(totals.fat), t.fat.toDouble(), "г", { sources = Nutrient.FAT.name })
+                            NormRow(Nutrient.CARBS, whole(totals.carbs), t.carbs.toDouble(), "г", { sources = Nutrient.CARBS.name })
                             NormRow(
-                                Nutrient.FIBER, whole(totals.fiber), t.fiber.toDouble(), "г",
-                                Modifier.goalBurst(DayGoal.FIBER in burst && day == today, Palette.Ivory, 1.4f).padding(vertical = 4.dp),
+                                Nutrient.FIBER, whole(totals.fiber), t.fiber.toDouble(), "г", { sources = Nutrient.FIBER.name },
+                                Modifier.goalBurst(DayGoal.FIBER in burst && day == today, Palette.Ivory, 1.4f),
                             )
                         }
                     }
@@ -294,6 +297,7 @@ private fun Diary(
                 day = day,
                 plan = plan,
                 open = openMeal == meal.name,
+                now = meal == current,
                 onToggle = { openMeal = if (openMeal == meal.name) null else meal.name },
                 onAdd = { addTo(meal) },
                 onEdit = edit,
@@ -318,6 +322,41 @@ private fun Diary(
             onUndo = { scope.launch { repo.undoWater(day) } },
             onDismiss = { waterSheet = false },
         )
+    }
+    sources?.let { key ->
+        val meal: (MealEntryEntity) -> String = { diaryTitle(plan.slot(it.mealType), plan).lowercase() }
+        val close = { sources = null }
+        val n = Nutrient.entries.firstOrNull { it.name == key }
+        when (n) {
+            null -> SourcesSheet(
+                "Калории", "Съедено ${totals.kcal.roundToInt()} из ${t.kcal}", "ккал",
+                DaySources.of(meals, meal) { it.kcal }, NothingEaten, close,
+            )
+            Nutrient.WATER -> SourcesSheet(
+                n.title, "Выпито ${fmt1(water / 1000.0)} из ${fmt1(t.waterMl / 1000.0)} л", "мл",
+                DaySources.water(meals, water - drinkWater, meal), "В этот день воды ещё нет. Добавьте её кнопкой «Записать воду».", close,
+            )
+            else -> {
+                val (have, target) = when (n) {
+                    Nutrient.PROTEIN -> totals.protein to t.protein
+                    Nutrient.FAT -> totals.fat to t.fat
+                    Nutrient.CARBS -> totals.carbs to t.carbs
+                    else -> totals.fiber to t.fiber
+                }
+                SourcesSheet(
+                    n.title, "Съедено ${have.roundToInt()} из $target г", "г",
+                    DaySources.of(meals, meal) {
+                        when (n) {
+                            Nutrient.PROTEIN -> it.protein
+                            Nutrient.FAT -> it.fat
+                            Nutrient.CARBS -> it.carbs
+                            else -> it.fiber
+                        }
+                    },
+                    if (meals.isEmpty()) NothingEaten else "В записанной еде этого нет.", close,
+                )
+            }
+        }
     }
     if (supplementsSheet) {
         com.trenapp.ui.screens.workout.SupplementsSheet(
@@ -393,23 +432,14 @@ private fun shortDay(epochDay: Long, today: Long): String = when (epochDay) {
     else -> LocalDate.ofEpochDay(epochDay).format(dayFormat)
 }
 
-/**
- * Остаток калорий и рядом кнопка записи. Когда полное «Записать поздний ужин» рядом с числом
- * не помещается, на кнопке остаётся «Записать»: перенос оторвал бы число от подписи под ним.
- */
+private const val NothingEaten = "В этот день еда ещё не записана."
+
+/** Остаток калорий и рядом кнопка воды. Еду записывают плюсом в плашке приёма, второй кнопки для неё нет. */
 @Composable
-private fun LeftAndLog(left: Int, meal: String, onLog: () -> Unit, modifier: Modifier = Modifier) {
-    val measurer = rememberTextMeasurer()
-    val number = "${kotlin.math.abs(left)}"
-    val figure = Figure.huge.capped()
-    val button = MaterialTheme.typography.labelLarge
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gaps = with(LocalDensity.current) { 52.dp.roundToPx() }
-        val fits = measurer.measure(number, figure).size.width + measurer.measure("Записать $meal", button).size.width + gaps <= constraints.maxWidth
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FigureText(number, Figure.huge, Modifier.weight(1f).padding(end = 14.dp), if (left < 0) Palette.Danger else Palette.Big)
-            PillButton(if (fits) "Записать $meal" else "Записать", onLog, compact = true)
-        }
+private fun LeftAndWater(left: Int, onWater: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        FigureText("${kotlin.math.abs(left)}", Figure.huge, Modifier.weight(1f).padding(end = 14.dp), if (left < 0) Palette.Danger else Palette.Big)
+        HeaderButton("Записать воду", onWater, Modifier.heightIn(min = 42.dp))
     }
 }
 
@@ -587,6 +617,8 @@ private fun MealRow(
     day: Long,
     plan: MealPlan,
     open: Boolean,
+    /** Сейчас время этого приёма. */
+    now: Boolean,
     onToggle: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (MealEntryEntity) -> Unit,
@@ -654,7 +686,7 @@ private fun MealRow(
             Icon(
                 if (empty) Icons.Rounded.Add else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
-                tint = Palette.TextSecondary,
+                tint = if (empty && now) Palette.Lime else Palette.TextSecondary,
                 modifier = Modifier.padding(start = 8.dp).size(24.dp).rotate(turn),
             )
         }
