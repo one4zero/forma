@@ -122,6 +122,8 @@ private fun style(size: Int, weight: Int, line: Int, spacing: Double = 0.0) = Te
 object Figure {
     val huge = style(54, 700, 54, 0.005)
     val large = style(42, 700, 44, -0.005)
+    /** Остаток калорий в дневнике: главный на экране, но не кричит. */
+    val calm = style(40, 500, 42, 0.005)
     val timer = style(36, 700, 40, 0.005)
     val medium = style(32, 700, 36, 0.005)
     val field = style(30, 700, 36, 0.005)

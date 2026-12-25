@@ -29,11 +29,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.trenapp.R
 import com.trenapp.ui.components.wideClick
@@ -51,12 +49,12 @@ enum class Nutrient(val title: String, @param:DrawableRes val icon: Int, val tin
 /** Цвет линии калорий: они главные и без своего цвета. */
 val KcalLine = Color(0xFFA39B8F)
 
-/** Стрелка строки, которая открывает подробности. */
+/** Стрелка строки, которая открывает подробности. Маленькая и бледная: стоит в каждой строке и не должна спорить с числами. */
 @Composable
 internal fun OpenArrow() = Icon(
     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
     contentDescription = null,
-    tint = Palette.TextHint,
+    tint = Color(0xFF6E665B),
     modifier = Modifier.size(ArrowSize),
 )
 
@@ -99,23 +97,15 @@ fun NormRow(
 ) {
     val name = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight(500))
     val small = MaterialTheme.typography.bodySmall
-    val number = MaterialTheme.typography.titleLarge
     val (word, left) = leftWords(nutrient, Math.round((target - have) * 10) / 10.0)
     val eaten = "${fmt1(have)} из ${fmt1(target)} $unit"
-    val rest = buildAnnotatedString {
-        append(word)
-        if (left != null) {
-            append(" ")
-            withStyle(number.toSpanStyle().copy(color = Palette.Ivory)) { append(fmt1(left)) }
-            append(" $unit")
-        }
-    }
+    val rest = if (left != null) "$word ${fmt1(left)} $unit" else word
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Ширины столбцов — по самым длинным словам, поэтому у всех строк они одинаковые.
-    val columns = remember(name, small, number, density) {
+    val columns = remember(name, small, density) {
         val label = measurer.measure(Nutrient.FIBER.title, name).size.width
-        val value = measurer.measure("сверх ", small).size.width + measurer.measure("000", number).size.width + measurer.measure(" г", small).size.width
+        val value = measurer.measure("сверх 000 г", small).size.width
         val under = measurer.measure("200 из 200 г", small).size.width
         with(density) { Triple(label.toDp() + 2.dp, value.toDp() + 2.dp, under.toDp() + 2.dp) }
     }
@@ -144,7 +134,7 @@ fun NormRow(
                 Text(
                     rest,
                     style = small,
-                    color = Palette.TextSecondary,
+                    color = Palette.Big,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     softWrap = false,
@@ -162,5 +152,5 @@ fun NormRow(
 }
 
 private val IconSize = 20.dp
-private val ArrowSize = 20.dp
+private val ArrowSize = 16.dp
 private val Gap = 10.dp

@@ -1,6 +1,5 @@
 package com.trenapp.ui.screens.nutrition
 
-import com.trenapp.ui.components.HeadLine
 import com.trenapp.ui.components.capped
 import com.trenapp.ui.components.OneLine
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -79,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.DayTotals
@@ -145,6 +145,7 @@ fun NutritionScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Diary(
     onAddFood: (MealType, Long) -> Unit,
@@ -239,12 +240,21 @@ private fun Diary(
                 LeftAndWater(left, { waterSheet = true }, Modifier.goalBurst(DayGoal.KCAL in fresh, Palette.Ivory, 1.4f))
                 Column(Modifier.wideClick(label = "Откуда пришло") { sources = "KCAL" }.padding(top = 4.dp, bottom = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        HeadLine(
-                            if (left >= 0) "ккал осталось" else "ккал сверх нормы",
-                            "съедено ${totals.kcal.roundToInt()} из ${t.kcal}",
-                            MaterialTheme.typography.titleSmall,
-                            Modifier.weight(1f),
-                        )
+                        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (left >= 0) "ккал осталось" else "ккал сверх нормы",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight(500),
+                                color = Palette.Ivory,
+                                modifier = Modifier.padding(end = 12.dp).alignByBaseline(),
+                            )
+                            Text(
+                                "съедено ${totals.kcal.roundToInt()} из ${t.kcal}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Palette.TextHint,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                        }
                         Spacer(Modifier.width(4.dp))
                         OpenArrow()
                     }
@@ -438,8 +448,18 @@ private const val NothingEaten = "В этот день еда ещё не зап
 @Composable
 private fun LeftAndWater(left: Int, onWater: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        FigureText("${kotlin.math.abs(left)}", Figure.huge, Modifier.weight(1f).padding(end = 14.dp), if (left < 0) Palette.Danger else Palette.Big)
-        HeaderButton("Записать воду", onWater, Modifier.heightIn(min = 42.dp))
+        FigureText("${kotlin.math.abs(left)}", Figure.calm, Modifier.weight(1f).padding(end = 14.dp), if (left < 0) Palette.Danger else Palette.Big)
+        Surface(
+            onClick = onWater,
+            shape = ControlShape,
+            color = Color(0xFF332E28),
+            contentColor = Palette.TextSecondary,
+            modifier = Modifier.heightIn(min = 38.dp),
+        ) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Text("Записать воду", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight(500), maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
