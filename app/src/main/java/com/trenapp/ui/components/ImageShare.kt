@@ -39,13 +39,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.trenapp.ui.theme.Palette
 import com.trenapp.ui.theme.Shades
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -131,8 +134,10 @@ fun rememberImageShare(fileName: String, draw: suspend () -> Bitmap?): ImageShar
  * @param name начало имени файла
  * @param title заголовок системного окна «Поделиться»
  * @param content от чего зависит картинка: изменилось — рисуем заново
- * @param draw рисует картинку нужного формата в цветах темы; вызывается не в главном потоке
- * @param options что ещё можно настроить, между картинкой и кнопками
+ * @param draw рисует картинку нужного формата в цветах темы и со своими словами человека; вызывается не в главном потоке
+ * @param parts что на картинке такого формата можно скрыть
+ * @param hidden что скрыто сейчас; [onHide] просит скрыть или вернуть
+ * @param text свои слова на картинке
  */
 @Composable
 fun ShareCard(
@@ -140,35 +145,43 @@ fun ShareCard(
     title: String,
     description: String,
     content: Any?,
-    draw: suspend (ShareFormat, Shades) -> Bitmap,
+    draw: suspend (ShareFormat, Shades, String) -> Bitmap,
+    parts: (ShareFormat) -> List<SharePart>,
+    hidden: Set<SharePart>,
+    onHide: (SharePart, Boolean) -> Unit,
+    text: String,
+    onText: (String) -> Unit,
     modifier: Modifier = Modifier,
-    options: @Composable () -> Unit = {},
 ) {
     var format by rememberSaveable { mutableStateOf(ShareFormat.STORY) }
     val painter by rememberUpdatedState(draw)
     val shades = Palette.now
     var image by remember { mutableStateOf<Drawn?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(format, content, shades) {
+    val wanted by rememberUpdatedState(Wish(format, content, hidden, shades, text.trim()))
+    LaunchedEffect(wanted) {
+        val wish = wanted
         failed = false
-        val bmp = orNull { withContext(Dispatchers.Default) { painter(format, shades) } }
-        if (bmp == null) failed = true else image = Drawn(format, content, shades, bmp)
+        // Пока человек пишет, не рисуем на каждую букву.
+        if (image != null && image?.wish?.text != wish.text) delay(TYPING_MS)
+        val bmp = orNull { withContext(Dispatchers.Default) { painter(wish.format, wish.shades, wish.text) } }
+        if (bmp == null) failed = true else image = Drawn(wish, bmp)
     }
-    val wanted by rememberUpdatedState(content to shades)
     val fileName = "$name-${format.file}.png"
     // Пока новая картинка рисуется, прежнюю не отдаём: на ней мог быть вес, который только что скрыли.
     // Если её попросили раньше, чем она готова (экран открылся заново), ждём.
     val share = rememberImageShare(fileName) {
-        snapshotFlow { failed to image?.takeIf { it.format == format && it.content to it.shades == wanted }?.bitmap }
+        snapshotFlow { failed to image?.takeIf { it.wish == wanted }?.bitmap }
             .first { (no, bmp) -> no || bmp != null }.second ?: error("телефону не хватает памяти")
     }
 
     Column(modifier) {
         SegmentedPills(ShareFormat.entries.map { it.title }, format.ordinal, { format = ShareFormat.entries[it] })
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().height(PREVIEW), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(previewHeight()), contentAlignment = Alignment.Center) {
             if (failed) Text("Картинку не нарисовать: телефону не хватает памяти", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-            image?.let { (f, _, _, bmp) ->
+            image?.takeIf { !failed }?.let { (wish, bmp) ->
+                val f = wish.format
                 Image(
                     bmp.asImageBitmap(),
                     contentDescription = "$description. Формат: ${f.title.lowercase()}",
@@ -182,9 +195,11 @@ fun ShareCard(
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
-        options()
+        Spacer(Modifier.height(12.dp))
+        SharePills(parts(format), hidden, onHide)
         Spacer(Modifier.height(8.dp))
+        ShareWordsField(text, onText)
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             PillButton("Поделиться", { share.share(fileName, title) }, icon = Icons.Rounded.Share, compact = true)
             Spacer(Modifier.weight(1f))
@@ -197,7 +212,16 @@ fun ShareCard(
     }
 }
 
-private data class Drawn(val format: ShareFormat, val content: Any?, val shades: Shades, val bitmap: Bitmap)
+/** От чего зависит картинка: изменилось — рисуем заново. */
+private data class Wish(val format: ShareFormat, val content: Any?, val hidden: Set<SharePart>, val shades: Shades, val text: String)
 
-/** Высота предпросмотра: сторис целиком и кнопки под ней помещаются на экран без прокрутки. */
-private val PREVIEW = 430.dp
+private data class Drawn(val wish: Wish, val bitmap: Bitmap)
+
+private const val TYPING_MS = 250L
+
+/** Высота предпросмотра: сторис целиком, настройки и кнопки под ней помещаются на экран без прокрутки. */
+@Composable
+private fun previewHeight(): Dp {
+    val screen = LocalConfiguration.current
+    return (screen.screenHeightDp - 484 - (screen.fontScale - 1) * 200).coerceIn(300f, 430f).dp
+}

@@ -237,6 +237,15 @@ class ProgramRepository(
         dao.updateProgram(program.copy(nextDayIndex = (day.dayIndex + 1) % count))
     }
 
+    /** Обратное [markDayDone]. Если следующий день уже выбрали другой, его не трогаем. */
+    suspend fun unmarkDayDone(dayId: Long) {
+        val day = dao.getDay(dayId) ?: return
+        val program = dao.getActive() ?: return
+        val count = dao.getDays(program.id).size.coerceAtLeast(1)
+        if (program.id != day.programId || program.nextDayIndex != (day.dayIndex + 1) % count) return
+        dao.updateProgram(program.copy(nextDayIndex = day.dayIndex))
+    }
+
     suspend fun setNextDay(dayIndex: Int) {
         val program = dao.getActive() ?: return
         dao.updateProgram(program.copy(nextDayIndex = dayIndex))

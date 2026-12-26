@@ -7,6 +7,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.trenapp.ui.theme.Shades
@@ -45,12 +48,30 @@ class ShareSheet(context: Context, val format: ShareFormat, val shades: Shades) 
     fun shrunk(s: String, x: Float, y: Float, size: Float, weight: Int, width: Float, color: Color = shades.Ivory) =
         fitted(s, x, y, (size * width / measure(s, size, weight)).coerceIn(size * 0.6f, size), weight, width, color)
 
-    /** Строка не шире [width]: длинная обрезается многоточием. */
-    fun fitted(s: String, x: Float, y: Float, size: Float, weight: Int, width: Float, color: Color = shades.Ivory) {
+    /** Строка не шире [width]: длинная обрезается многоточием. @return ширина того, что вышло */
+    fun fitted(s: String, x: Float, y: Float, size: Float, weight: Int, width: Float, color: Color = shades.Ivory): Float {
         val p = paint(size, weight, color)
         var n = s.length
         while (n > 1 && p.measureText(cut(s, n)) > width) n--
         canvas.drawText(cut(s, n), x, y, p)
+        return p.measureText(cut(s, n))
+    }
+
+    /**
+     * Свои слова человека: не больше [lines] строк. Длинный текст сначала мельчает, а что и тогда не вошло,
+     * заменяет многоточие. @param y верх текста; @return его низ
+     */
+    fun words(s: String, x: Float, y: Float, width: Float, lines: Int): Float {
+        val text = s.trim().replace(Regex("\\s*\\n\\s*"), "\n")
+        fun lay(size: Float, max: Int = Int.MAX_VALUE): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(paint(size, 400)), width.toInt())
+                .setLineSpacing(0f, 1.05f).setMaxLines(max).setEllipsize(TextUtils.TruncateAt.END).build()
+        val layout = WORDS.firstNotNullOfOrNull { size -> lay(size).takeIf { it.lineCount <= lines } } ?: lay(WORDS.last(), lines)
+        canvas.save()
+        canvas.translate(x, y)
+        layout.draw(canvas)
+        canvas.restore()
+        return y + layout.height
     }
 
     private fun cut(s: String, n: Int) = if (n == s.length) s else s.take(n).trimEnd() + "…"
@@ -93,21 +114,20 @@ class ShareSheet(context: Context, val format: ShareFormat, val shades: Shades) 
 
     /**
      * Кто сделал модель тела: лицензия требует подпись на самой картинке. В сторис она стоит уже под границей
-     * [bottom]: там ничего важного, зато фигуре остаётся больше места. @return где кончается место над ней
+     * [bottom]: там ничего важного, зато фигуре остаётся больше места. Одна мелкая строка: видна, но не спорит
+     * с результатом. @return где кончается место над ней
      */
     fun credit(x: Float): Float {
-        val high = CREDIT.size * 25f
         val below = format.safe > 0
-        val y = if (below) bottom + 20f + high else bottom
-        CREDIT.asReversed().forEachIndexed { i, line -> text(line, x, y - 4f - i * 25f, 19f, 400, shades.TextHint.copy(alpha = if (night) 0.75f else 0.9f)) }
-        return if (below) bottom else y - high - 24f
+        text(CREDIT, x, if (below) bottom + 36f else bottom, 14f, 400, shades.TextHint.copy(alpha = if (night) 0.75f else 0.9f))
+        return if (below) bottom else bottom - 14f - 24f
     }
 
     private companion object {
         const val NAME = "KuwatUp"
-        val CREDIT = listOf(
-            "Фигура: Écorché, BodyParts3D © DBCLS, Z-Anatomy, с изменениями.",
-            "CC BY-SA 4.0, github.com/Charleeh/ecorche",
-        )
+        const val CREDIT = "Фигура: Écorché, BodyParts3D © DBCLS, Z-Anatomy, с изменениями. CC BY-SA 4.0, github.com/Charleeh/ecorche"
+
+        /** Размеры букв для своих слов: берём самый крупный, который помещается. */
+        val WORDS = listOf(42f, 37f, 33f)
     }
 }

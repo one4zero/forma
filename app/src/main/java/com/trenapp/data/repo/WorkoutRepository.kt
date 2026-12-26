@@ -480,6 +480,9 @@ class WorkoutRepository(
         dao.updateSession(s.copy(cooldownDone = done))
     }
 
+    /** Свои слова о тренировке: их пишут, когда делятся картинкой. */
+    suspend fun setNote(sessionId: Long, note: String) = dao.setNote(sessionId, note.trim())
+
     suspend fun removeSet(setId: Long) = dao.deleteSet(setId)
 
     suspend fun removeExercise(sessionId: Long, order: Int) {
@@ -520,6 +523,22 @@ class WorkoutRepository(
         // Назначенная разгрузка остаётся на следующую тренировку.
         plateauDao.releaseSession(sessionId)
         dao.deleteSession(sessionId)
+    }
+
+    /**
+     * Убирает тренировку из истории вместе с подходами. Если она была последней по программе, её день снова следующий:
+     * человек его как бы ещё не делал.
+     */
+    suspend fun delete(sessionId: Long) = withContext(NonCancellable) {
+        db.withTransaction {
+            val gone = dao.getSession(sessionId) ?: return@withTransaction
+            plateauDao.reopenDeload(sessionId, gone.startedAt)
+            discard(sessionId)
+            val day = gone.programDayId ?: return@withTransaction
+            val last = gone.programId?.let { dao.lastFinished(it) }
+            val wasLast = last == null || (last.startedAt < gone.startedAt && last.programDayId != day)
+            if (gone.finishedAt != null && wasLast) programs.unmarkDayDone(day)
+        }
     }
 
     suspend fun result(sessionId: Long): WorkoutResult? {

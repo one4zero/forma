@@ -218,6 +218,12 @@ interface WorkoutDao {
     @Query("UPDATE workout_sessions SET closedExercises = :orders WHERE id = :id")
     suspend fun setClosedExercises(id: Long, orders: String)
 
+    @Query("SELECT * FROM workout_sessions WHERE finishedAt IS NOT NULL AND programId = :programId ORDER BY startedAt DESC LIMIT 1")
+    suspend fun lastFinished(programId: Long): WorkoutSessionEntity?
+
+    @Query("UPDATE workout_sessions SET note = :note WHERE id = :id")
+    suspend fun setNote(id: Long, note: String)
+
     /** Освобождает место перед упражнением [order]: всё, что стоит раньше, поднимается на строку. */
     @Query("UPDATE workout_sets SET exerciseOrder = exerciseOrder - 1 WHERE sessionId = :sessionId AND exerciseOrder < :order")
     suspend fun shiftOrdersBefore(sessionId: Long, order: Int)
@@ -373,6 +379,18 @@ interface PlateauDao {
 
     @Query("UPDATE plateau_steps SET sessionId = NULL WHERE sessionId = :sessionId AND closedAt IS NULL")
     suspend fun releaseSession(sessionId: Long)
+
+    /**
+     * Тренировку с разгрузкой удалили: разгрузка снова впереди. Не возвращаем, если упражнение уже делали позже
+     * ([startedAt] — начало удаляемой) или для него назначена новая.
+     */
+    @Query(
+        "UPDATE plateau_steps SET closedAt = NULL, sessionId = NULL WHERE sessionId = :sessionId AND kind = 'DELOAD' AND closedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM workout_sets ws JOIN workout_sessions s ON s.id = ws.sessionId " +
+            "WHERE ws.exerciseId = plateau_steps.exerciseId AND ws.isDone = 1 AND s.startedAt > :startedAt) " +
+            "AND NOT EXISTS (SELECT 1 FROM plateau_steps p WHERE p.exerciseId = plateau_steps.exerciseId AND p.kind = 'DELOAD' AND p.closedAt IS NULL)",
+    )
+    suspend fun reopenDeload(sessionId: Long, startedAt: Long)
 }
 
 data class ExportRow(

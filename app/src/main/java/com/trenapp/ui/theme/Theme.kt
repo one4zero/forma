@@ -11,7 +11,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.trenapp.ui.components.PressFade
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -385,7 +388,9 @@ fun TrenTheme(content: @Composable () -> Unit) {
             activity.dress()
         }
     }
-    MaterialTheme(colorScheme = schemes.getValue(shades), typography = typography, shapes = if (Look.flat) sharp else round, content = content)
+    MaterialTheme(colorScheme = schemes.getValue(shades), typography = typography, shapes = if (Look.flat) sharp else round) {
+        CompositionLocalProvider(LocalIndication provides PressFade, content = content)
+    }
 }
 
 /** Окно под экраном и значки системы на нём: часы и заряд на светлом листе тёмные. */

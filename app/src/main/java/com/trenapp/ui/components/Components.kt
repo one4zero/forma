@@ -115,8 +115,7 @@ val PagePad = 24.dp
 fun Hairline(modifier: Modifier = Modifier) = androidx.compose.material3.HorizontalDivider(modifier, thickness = 1.dp, color = Palette.Divider)
 
 /**
- * Нажатие подсвечивает строку шире текста: след не упирается в буквы, а сам текст стоит
- * на той же линии, что и всё на странице.
+ * Нажимается строка чуть шире текста, а сам текст стоит на той же линии, что и всё на странице.
  */
 fun Modifier.wideClick(
     extra: Dp = 12.dp,

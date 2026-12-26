@@ -7,6 +7,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -84,13 +86,17 @@ fun DigestFigure(digest: WorkoutDigest, width: Dp, height: Dp, modifier: Modifie
             }
             plan?.takeIf { rest.size > 1 }?.let { p ->
                 val (w, h) = art.restSize(p)
-                // Нажимаем не только на буквы: вокруг строки есть поле.
+                // Нажимаем не только на буквы: вокруг строки есть поле. Сама надпись нарисована на фигуре под ним,
+                // бледнеть здесь нечему, поэтому подсветка обычная.
                 Box(
                     Modifier
                         .offset((-8).dp, (p.restTop - 8).dp)
                         .size((w + 16).dp, maxOf(h + 14, 48f).dp)
                         .clip(ControlShape)
-                        .clickable(role = Role.Button, onClickLabel = if (open) "Свернуть список мышц" else "Показать список") { open = !open }
+                        .clickable(
+                            remember { MutableInteractionSource() }, ripple(), role = Role.Button,
+                            onClickLabel = if (open) "Свернуть список мышц" else "Показать список",
+                        ) { open = !open }
                         .semantics { contentDescription = "${DigestArt.restName(p)}, ${p.restPercent}%" },
                 )
             }

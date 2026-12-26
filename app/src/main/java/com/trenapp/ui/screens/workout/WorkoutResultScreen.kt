@@ -59,6 +59,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToLong
+import com.trenapp.ui.components.ConfirmDialog
+import com.trenapp.ui.components.QuietLink
+import com.trenapp.ui.plural
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 private val dateFormat = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale.forLanguageTag("ru"))
 
@@ -100,6 +105,8 @@ fun WorkoutResultScreen(
     }
 
     var sharing by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf<Job?>(null) }
     val r = result
     if (r == null) {
         Box(Modifier.fillMaxSize().background(Palette.Ground))
@@ -160,6 +167,8 @@ fun WorkoutResultScreen(
                         },
                     )
                 } }
+                // Тихо и в самом низу: сюда доходят, только если ищут.
+                if (!justFinished) QuietLink("Удалить тренировку", { deleting = true }, Modifier.align(Alignment.CenterHorizontally))
             }
             Row(
                 Modifier.padding(horizontal = if (Look.flat) PagePad else CardGap, vertical = 12.dp).height(IntrinsicSize.Min),
@@ -170,7 +179,35 @@ fun WorkoutResultScreen(
             }
         }
     }
-    if (sharing) ShareDigestSheet(r, digest) { sharing = false }
+    if (deleting) ConfirmDialog(
+        title = "Удалить тренировку?",
+        text = "${r.session.title}, ${formatDate(r.session.startedAt)}: ${r.sets}\u00a0${plural(r.sets, "подход", "подхода", "подходов")}. " +
+            "Рекорды и графики пересчитаются без неё. Вернуть тренировку не получится.",
+        confirm = "Удалить",
+        destructive = true,
+        onConfirm = {
+            deleting = false
+            scope.launch {
+                container.workouts.delete(sessionId)
+                onDone()
+            }
+        },
+        onDismiss = { deleting = false },
+        dismiss = "Оставить",
+    )
+    if (sharing) ShareDigestSheet(
+        r, digest,
+        onNote = { text ->
+            result = result?.let { it.copy(session = it.session.copy(note = text)) }
+            saving?.cancel()
+            // Запись не должна оборваться, если экран сразу закроют.
+            saving = container.appScope.launch {
+                delay(400)
+                container.workouts.setNote(sessionId, text)
+            }
+        },
+        onDismiss = { sharing = false },
+    )
 }
 
 /** Фигуре достаётся всё, что не заняли заголовок, числа, строки и кнопки: дайджест виден целиком без прокрутки. */

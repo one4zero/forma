@@ -16,7 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,10 +47,53 @@ import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.theme.Palette
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val weekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("ru"))
+
+/** Название месяца и стрелки: вперёд нельзя дальше нынешнего. */
+@Composable
+internal fun MonthHeader(month: YearMonth, canForward: Boolean, onTurn: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        OneLine(
+            month.format(monthFormat).replaceFirstChar { it.uppercase() },
+            MaterialTheme.typography.headlineSmall,
+            Palette.Ivory,
+            Modifier.weight(1f).padding(horizontal = 4.dp),
+        )
+        IconButton(onClick = { onTurn(-1) }) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий месяц", tint = Palette.Ivory)
+        }
+        IconButton(onClick = { onTurn(1) }, enabled = canForward) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Следующий месяц",
+                tint = if (canForward) Palette.Ivory else Palette.CardHighest,
+            )
+        }
+    }
+}
+
+/** Смахивание по сетке листает месяцы. */
+@Composable
+internal fun Modifier.swipeMonths(onTurn: (Int) -> Unit): Modifier {
+    val turn by rememberUpdatedState(onTurn)
+    return pointerInput(Unit) {
+        var moved = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { moved = 0f },
+            onDragEnd = { if (abs(moved) > 56.dp.toPx()) turn(if (moved > 0) -1 else 1) },
+        ) { change, dx ->
+            change.consume()
+            moved += dx
+        }
+    }
+}
 
 /** Что отметить на днях месяца. Ключ везде — номер дня от 1970 года. */
 internal class MonthMarks(
@@ -66,6 +118,10 @@ internal fun MonthGrid(
     selected: Long?,
     onSelect: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** Всегда шесть недель: высота одна у всех месяцев. */
+    steady: Boolean = false,
+    /** Дни позже этого не нажимаются. */
+    lastDay: Long = Long.MAX_VALUE,
 ) {
     val cell = 48.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
     Column(modifier.fillMaxWidth()) {
@@ -82,7 +138,7 @@ internal fun MonthGrid(
             }
         }
         val leading = month.atDay(1).dayOfWeek.value - 1
-        val rows = (leading + month.lengthOfMonth() + 6) / 7
+        val rows = if (steady) 6 else (leading + month.lengthOfMonth() + 6) / 7
         for (r in 0 until rows) {
             Row(Modifier.fillMaxWidth()) {
                 for (c in 0 until 7) {
@@ -91,7 +147,7 @@ internal fun MonthGrid(
                         if (n in 1..month.lengthOfMonth()) {
                             val date = month.atDay(n)
                             val day = date.toEpochDay()
-                            DayCell(n, day, date == today, date.isAfter(today), day == selected, marks) { onSelect(day) }
+                            DayCell(n, day, date == today, date.isAfter(today), day == selected, day <= lastDay, marks) { onSelect(day) }
                         }
                     }
                 }
@@ -101,7 +157,7 @@ internal fun MonthGrid(
 }
 
 @Composable
-private fun DayCell(n: Int, day: Long, isToday: Boolean, isFuture: Boolean, isSelected: Boolean, marks: MonthMarks, onClick: () -> Unit) {
+private fun DayCell(n: Int, day: Long, isToday: Boolean, isFuture: Boolean, isSelected: Boolean, enabled: Boolean, marks: MonthMarks, onClick: () -> Unit) {
     val food = marks.mode == CalendarMode.FOOD
     val delta = if (food) marks.kcal[day]?.let { (it - marks.kcalTarget).roundToInt() } else null
     val water = if (marks.mode == CalendarMode.WATER) (marks.waterMl[day] ?: 0) / marks.waterTarget.coerceAtLeast(1).toFloat() else 0f
@@ -144,7 +200,7 @@ private fun DayCell(n: Int, day: Long, isToday: Boolean, isFuture: Boolean, isSe
                     else -> Modifier
                 },
             )
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
                 selected = isSelected

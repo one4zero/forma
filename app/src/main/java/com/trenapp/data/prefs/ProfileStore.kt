@@ -79,6 +79,7 @@ class ProfileStore(private val context: Context) {
         val keptProgram = stringPreferencesKey("kept_program_for")
         val capsule = booleanPreferencesKey("capsule_on")
         val liveIcon = booleanPreferencesKey("live_icon_on")
+        val shareHidden = stringSetPreferencesKey("share_hidden")
         val signalsMarked = stringSetPreferencesKey("signals_marked")
         val hrDevice = stringPreferencesKey("hr_device")
         val hrDeviceName = stringPreferencesKey("hr_device_name")
@@ -290,6 +291,16 @@ class ProfileStore(private val context: Context) {
                 p[Keys.fastOn] = on - d
                 p[Keys.fastOff] = off + d
             }
+        }
+    }
+
+    /** Что не показывать на картинках, которыми делятся. Помним выбор: скрывают обычно раз и навсегда. */
+    val shareHidden: Flow<Set<String>> = context.dataStore.data.map { it[Keys.shareHidden].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setShareHidden(part: String, hide: Boolean) {
+        context.dataStore.edit { p ->
+            val now = p[Keys.shareHidden].orEmpty()
+            p[Keys.shareHidden] = if (hide) now + part else now - part
         }
     }
 

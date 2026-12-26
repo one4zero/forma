@@ -11,6 +11,7 @@ import com.trenapp.domain.formatKg
 import com.trenapp.ui.components.ASPECT
 import com.trenapp.ui.components.BodyPictures
 import com.trenapp.ui.components.ShareFormat
+import com.trenapp.ui.components.SharePart
 import com.trenapp.ui.components.ShareSheet
 import com.trenapp.ui.components.painted
 import com.trenapp.ui.plural
@@ -23,28 +24,36 @@ object MonthCardImage {
     private const val PAD = 72f
     private val ru = Locale.forLanguageTag("ru")
 
-    suspend fun draw(context: Context, r: MonthReport, showWeight: Boolean, format: ShareFormat, shades: Shades): Bitmap {
+    /** @param words свои слова человека; пусто — их нет */
+    suspend fun draw(context: Context, r: MonthReport, format: ShareFormat, shades: Shades, hidden: Set<SharePart>, words: String): Bitmap {
         val s = ShareSheet(context, format, shades)
         val month = r.month.month.getDisplayName(TextStyle.FULL_STANDALONE, ru).replaceFirstChar { it.uppercase() }
         val square = format == ShareFormat.SQUARE
         val top = s.top + if (square) 84f else 100f
-        s.text(month, PAD, top, if (square) 80f else 100f, 300)
-        s.text("${r.month.year}", PAD, top + if (square) 52f else 66f, if (square) 34f else 38f, 400, shades.TextHint)
+        val under = if (square) 52f else 66f
         s.brand(s.w - PAD, top - if (square) 26f else 34f)
+        // Низ того, что уже стоит сверху: сначала это знак приложения.
+        var y = top - 8f
+        if (SharePart.MONTH !in hidden) {
+            s.text(month, PAD, top, if (square) 80f else 100f, 300)
+            s.text("${r.month.year}", PAD, top + under, if (square) 34f else 38f, 400, shades.TextHint)
+            y = top + under
+        }
+        if (words.isNotBlank()) y = s.words(words, PAD, y + 28f, s.w - PAD * 2, if (square) 2 else if (format == ShareFormat.POST) 3 else 4)
 
-        val rows = rows(r, showWeight).take(if (format == ShareFormat.POST) 3 else 2)
+        val rows = rows(r, hidden).take(if (format == ShareFormat.POST) 3 else 2)
         val rowStep = if (square) 60f else 70f
         val size = if (square) 34f else 38f
         // Снизу вверх: подпись о модели, строки, черта; всё, что осталось, — фигуре и числам.
         val rowsTop = s.credit(PAD) - rows.size * rowStep
         rows.forEachIndexed { i, row ->
-            val y = rowsTop + (i + 1) * rowStep - 20f
-            s.line(PAD, s.w - PAD, y - rowStep + 20f)
-            val v = if (row.before == null) s.text(row.value, s.w - PAD, y, size, 500, align = Paint.Align.RIGHT) else s.change(row.before, row.value, s.w - PAD, y, size)
-            s.fitted(row.name, PAD, y, size, 400, s.w - PAD * 2 - v - 32f, shades.TextSecondary)
+            val base = rowsTop + (i + 1) * rowStep - 20f
+            s.line(PAD, s.w - PAD, base - rowStep + 20f)
+            val v = if (row.before == null) s.text(row.value, s.w - PAD, base, size, 500, align = Paint.Align.RIGHT) else s.change(row.before, row.value, s.w - PAD, base, size)
+            s.fitted(row.name, PAD, base, size, 400, s.w - PAD * 2 - v - 32f, shades.TextSecondary)
         }
 
-        val from = top + if (square) 84f else 110f
+        val from = y + if (square) 32f else 44f
         val to = rowsTop - 24f
         val stats = stats(r)
         if (format == ShareFormat.STORY) {
@@ -59,9 +68,9 @@ object MonthCardImage {
         } else {
             val step = (to - from) / stats.size
             stats.forEachIndexed { i, (value, label) ->
-                val y = from + step * i + step * 0.5f
-                s.text(value, PAD, y, if (square) 72f else 88f, 300)
-                s.text(label, PAD, y + if (square) 36f else 42f, if (square) 27f else 31f, 400, shades.TextSecondary)
+                val base = from + step * i + step * 0.5f
+                s.text(value, PAD, base, if (square) 72f else 88f, 300)
+                s.text(label, PAD, base + if (square) 36f else 42f, if (square) 27f else 31f, 400, shades.TextSecondary)
             }
             figures(context, s.canvas, r, 390f, s.w - PAD + 20f, from - 40f, to - from + 40f)
         }
@@ -81,9 +90,9 @@ object MonthCardImage {
     private class Row(val name: String, val value: String, val before: String? = null)
 
     /** Рекорды, а без них — питание. Вес, если его показать попросили, всегда помещается. */
-    private fun rows(r: MonthReport, showWeight: Boolean): List<Row> = buildList {
-        if (showWeight) r.weight?.let { (a, b) -> add(Row("Вес тела", "${formatKg(b)} кг", formatKg(a))) }
-        r.records.take(3).forEach { add(Row("Рекорд, ${it.name.replaceFirstChar(Char::lowercase)}", "${formatKg(it.weight)} кг", formatKg(it.before))) }
+    private fun rows(r: MonthReport, hidden: Set<SharePart>): List<Row> = buildList {
+        if (SharePart.WEIGHT !in hidden) r.weight?.let { (a, b) -> add(Row("Вес тела", "${formatKg(b)} кг", formatKg(a))) }
+        if (SharePart.RECORDS !in hidden) r.records.take(3).forEach { add(Row("Рекорд, ${it.name.replaceFirstChar(Char::lowercase)}", "${formatKg(it.weight)} кг", formatKg(it.before))) }
         if (r.proteinDays > 0) add(Row("Норма белка", days(r.proteinDays)))
         if (r.waterDays > 0) add(Row("Норма воды", days(r.waterDays)))
         if (isEmpty()) {

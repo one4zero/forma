@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -193,6 +194,7 @@ private fun Diary(
     val plan = rememberMealPlan(day)
     var unfast by remember { mutableStateOf(false) }
     var waterSheet by remember { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     var supplementsSheet by remember { mutableStateOf(false) }
     // Какое число дня раскрыто: имя [Nutrient] или KCAL.
     var sources by remember { mutableStateOf<String?>(null) }
@@ -205,6 +207,7 @@ private fun Diary(
     val addTo: (MealType) -> Unit = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) }
     val edit: (MealEntryEntity) -> Unit = { e -> if (e.mealType == MealType.SUPPLEMENTS.name) supplementEditing = e else editing = e }
 
+    if (picking) DayPicker(day, today, t.kcal, { day = it }, { picking = false })
     if (loadedMeals != null) LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
@@ -213,6 +216,9 @@ private fun Diary(
         item(key = "day") {
             Row(Modifier.padding(top = if (Look.flat) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).bleedStart(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { picking = true }) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = "Выбрать день", tint = Palette.Ivory, modifier = Modifier.size(22.dp))
+                    }
                     IconButton(onClick = { day -= 1 }) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
                     }

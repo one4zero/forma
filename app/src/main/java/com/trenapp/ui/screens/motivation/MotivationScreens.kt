@@ -8,11 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -21,10 +20,12 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,13 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.trenapp.domain.MonthReport
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ShareCard
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.AppSwitch
+import com.trenapp.ui.components.SharePart
 import com.trenapp.ui.theme.Palette
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -68,10 +68,13 @@ fun MonthReportScreen(onBack: () -> Unit) {
     val month = YearMonth.of(key / 12, key % 12 + 1)
     // Вес — личное: на картинку попадает, только если включить.
     var showWeight by rememberSaveable { mutableStateOf(false) }
+    val stored = container.profileStore.shareHidden.collectAsState(null).value?.let(SharePart::of)
+    val scope = rememberCoroutineScope()
+    var words by rememberSaveable(month.toString()) { mutableStateOf("") }
     var report by remember { mutableStateOf<MonthReport?>(null) }
     LaunchedEffect(month) { report = container.motivation.report(month) }
 
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding().imePadding()) {
         Header("Итоги месяца", onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,6 +96,7 @@ fun MonthReportScreen(onBack: () -> Unit) {
                 }
             }
             val r = report ?: return@Column
+            if (stored == null) return@Column
             if (r.isEmpty) {
                 SoftCard {
                     Text("В этом месяце записей нет", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
@@ -100,28 +104,26 @@ fun MonthReportScreen(onBack: () -> Unit) {
                 }
                 return@Column
             }
+            val hidden = if (showWeight) stored else stored + SharePart.WEIGHT
             ShareCard(
                 name = "KuwatUp-итоги-$month",
                 title = "Поделиться итогами",
                 description = "Итоги месяца: тренировок ${r.workouts}, подходов ${r.sets}",
-                content = r to showWeight,
-                draw = { format, shades -> MonthCardImage.draw(context, r, showWeight, format, shades) },
-                options = {
-                    if (r.weight != null) {
-                        val source = remember { MutableInteractionSource() }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .toggleable(showWeight, source, indication = null, role = Role.Switch, onValueChange = { showWeight = it })
-                                .padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Показать вес тела", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                            AppSwitch(showWeight, onChange = null, source)
-                        }
-                    }
+                content = r,
+                draw = { format, shades, text -> MonthCardImage.draw(context, r, format, shades, hidden, text) },
+                parts = {
+                    listOfNotNull(
+                        SharePart.MONTH,
+                        SharePart.RECORDS.takeIf { r.records.isNotEmpty() },
+                        SharePart.WEIGHT.takeIf { r.weight != null },
+                    )
                 },
+                hidden = hidden,
+                onHide = { part, hide ->
+                    if (part == SharePart.WEIGHT) showWeight = !hide else scope.launch { container.profileStore.setShareHidden(part.name, hide) }
+                },
+                text = words,
+                onText = { words = it },
             )
         }
     }

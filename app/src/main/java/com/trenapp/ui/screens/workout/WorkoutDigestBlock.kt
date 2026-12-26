@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -22,7 +23,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +40,10 @@ import com.trenapp.data.repo.WorkoutResult
 import com.trenapp.domain.WorkoutDigest
 import com.trenapp.domain.formatKg
 import com.trenapp.ui.components.DigestFigure
+import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ShareCard
+import com.trenapp.ui.components.SharePart
+import kotlinx.coroutines.launch
 import com.trenapp.ui.plural
 import com.trenapp.ui.screens.training.restLabel
 import com.trenapp.ui.theme.DigestType
@@ -61,14 +67,36 @@ object DigestFacts {
     )
 
     /** Сравнение с прошлым разом и рекорды: слева о чём речь, справа значение. */
-    fun rows(r: WorkoutResult): List<Pair<String, String>> = buildList {
-        r.volumeBefore?.let { before ->
-            val d = r.volume.roundToLong() - before.roundToLong()
-            add("К прошлой такой же" to if (d == 0L) "столько же" else "${if (d > 0) "+" else "−"}${grouped(abs(d).toDouble())} кг")
-        }
-        r.exercises.filter { it.isRecord }.forEach { e ->
-            add("Рекорд, ${e.exercise.name.replaceFirstChar(Char::lowercase)}" to "${formatKg(e.sets.maxOf { it.weight })} кг")
-        }
+    fun rows(r: WorkoutResult): List<Pair<String, String>> = listOfNotNull(compare(r)) + records(r)
+
+    fun compare(r: WorkoutResult): Pair<String, String>? = r.volumeBefore?.let { before ->
+        val d = r.volume.roundToLong() - before.roundToLong()
+        "К прошлой такой же" to if (d == 0L) "столько же" else "${if (d > 0) "+" else "−"}${grouped(abs(d).toDouble())} кг"
+    }
+
+    fun records(r: WorkoutResult): List<Pair<String, String>> = r.exercises.filter { it.isRecord }.map { e ->
+        "Рекорд, ${e.exercise.name.replaceFirstChar(Char::lowercase)}" to "${formatKg(e.sets.maxOf { it.weight })} кг"
+    }
+
+    /** Строки для картинки, не больше [max]: рекорды первыми, но сравнению место остаётся, если его не скрыли. */
+    fun picked(r: WorkoutResult, hidden: Set<SharePart>, max: Int): List<Pair<String, String>> {
+        return fit(if (SharePart.RECORDS in hidden) emptyList() else records(r), if (SharePart.COMPARE in hidden) null else compare(r), max)
+    }
+
+    internal fun fit(records: List<Pair<String, String>>, compare: Pair<String, String>?, max: Int): List<Pair<String, String>> =
+        if (max <= 0) emptyList() else records.take(if (compare == null) max else max - 1) + listOfNotNull(compare)
+
+    /** Заголовок картинки: чужому человеку «Верх Б» ни о чём не говорит, поэтому сверху «Тренировка». */
+    class Heading(val head: String?, val name: String?, val date: String?)
+
+    fun heading(title: String, date: String, hidden: Set<SharePart>): Heading {
+        val shown = SharePart.TITLE !in hidden
+        val clear = title.contains("трениров", ignoreCase = true)
+        return Heading(
+            head = if (!shown) null else if (clear) title else "Тренировка",
+            name = title.takeIf { shown && !clear && it.isNotBlank() },
+            date = date.takeIf { SharePart.DATE !in hidden },
+        )
     }
 
     /** Отдых и паузы: важны, но не так, как числа, поэтому стоят последней тихой строкой. */
@@ -166,11 +194,18 @@ private fun Stats(values: List<Pair<String, String>>, width: Dp) {
     }
 }
 
-/** Картинка с дайджестом: формат, предпросмотр, «Поделиться» и «Сохранить». */
+/**
+ * Картинка с дайджестом: формат, предпросмотр, что показать, свои слова, «Поделиться» и «Сохранить».
+ * @param onNote свои слова хранятся вместе с тренировкой
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onDismiss: () -> Unit) {
+fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onNote: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val store = appContainer().profileStore
+    val scope = rememberCoroutineScope()
+    // Шторку показываем уже с содержимым: если оно появится следом, она остановится, не открывшись до конца.
+    val hidden = store.shareHidden.collectAsState(null).value?.let(SharePart::of) ?: return
     OnCard {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -178,7 +213,7 @@ fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onDismiss: () -> U
             containerColor = Palette.Card,
             scrimColor = Palette.Scrim,
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
+            Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
                 Text("Поделиться тренировкой", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Spacer(Modifier.height(14.dp))
                 val day = Instant.ofEpochMilli(r.session.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -187,7 +222,20 @@ fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onDismiss: () -> U
                     title = "Поделиться тренировкой",
                     description = "Картинка с итогами тренировки «${r.session.title}»",
                     content = r.session.id,
-                    draw = { format, shades -> DigestCardImage.draw(context, r, digest, format, shades) },
+                    draw = { format, shades, words -> DigestCardImage.draw(context, r, digest, format, shades, hidden, words) },
+                    parts = { format ->
+                        val rows = DigestCardImage.rows(format) > 0
+                        listOfNotNull(
+                            SharePart.TITLE,
+                            SharePart.DATE,
+                            SharePart.RECORDS.takeIf { rows && DigestFacts.records(r).isNotEmpty() },
+                            SharePart.COMPARE.takeIf { rows && r.volumeBefore != null },
+                        )
+                    },
+                    hidden = hidden,
+                    onHide = { part, hide -> scope.launch { store.setShareHidden(part.name, hide) } },
+                    text = r.session.note,
+                    onText = onNote,
                 )
             }
         }

@@ -2,7 +2,6 @@ package com.trenapp.ui.screens.progress
 
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -40,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.DayKcal
@@ -56,7 +48,6 @@ import com.trenapp.ui.components.DeltaBars
 import com.trenapp.ui.components.LevelBars
 import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.SegmentedPills
-import com.trenapp.ui.components.OneLine
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.StatTile
@@ -98,7 +89,6 @@ private const val KCAL_PER_KG_FAT = 7700.0
 private const val WEEKS_IN_CHART = 8
 
 private val ru = Locale.forLanguageTag("ru")
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", ru)
 private val weekStartFormat = DateTimeFormatter.ofPattern("d.MM", ru)
 
 /**
@@ -198,31 +188,10 @@ internal fun CalendarPage(
             if (monthKey == currentMonth.year * 12 + currentMonth.monthValue - 1) selectedDay = todayEpoch
         }
     }
-    val turnNow by rememberUpdatedState(turn)
 
     Column(Modifier.fillMaxSize()) {
         // Месяц и стрелки не уезжают при прокрутке.
-        Row(
-            Modifier.fillMaxWidth().padding(start = PagePad - 4.dp, end = 12.dp, top = onSheet(8.dp)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OneLine(
-                month.format(monthFormat).replaceFirstChar { it.uppercase() },
-                MaterialTheme.typography.headlineSmall,
-                Palette.Ivory,
-                Modifier.weight(1f).padding(horizontal = 4.dp),
-            )
-            IconButton(onClick = { turn(-1) }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий месяц", tint = Palette.Ivory)
-            }
-            IconButton(onClick = { turn(1) }, enabled = canForward) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Следующий месяц",
-                    tint = if (canForward) Palette.Ivory else Palette.CardHighest,
-                )
-            }
-        }
+        MonthHeader(month, canForward, turn, Modifier.padding(start = PagePad - 4.dp, end = 12.dp, top = onSheet(8.dp)))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = listEnd(28.dp))) {
             SegmentedPills(
                 CalendarMode.entries.map { it.title },
@@ -243,16 +212,7 @@ internal fun CalendarPage(
                 )
                 MonthGrid(
                     month, today, marks, selectedDay, { selectedDay = it; openDay = it },
-                    Modifier.pointerInput(Unit) {
-                        var moved = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { moved = 0f },
-                            onDragEnd = { if (abs(moved) > 56.dp.toPx()) turnNow(if (moved > 0) -1 else 1) },
-                        ) { change, dx ->
-                            change.consume()
-                            moved += dx
-                        }
-                    },
+                    Modifier.swipeMonths(turn),
                 )
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Legend(mode, Modifier.weight(1f))
@@ -394,7 +354,7 @@ private fun ChartTitle(text: String, note: String? = null) {
 /** Что значат отметки на сетке. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Legend(mode: CalendarMode, modifier: Modifier = Modifier) {
+internal fun Legend(mode: CalendarMode, modifier: Modifier = Modifier) {
     val items = when (mode) {
         CalendarMode.TRAINING -> listOf(Palette.Ivory to "была тренировка")
         CalendarMode.FOOD -> listOf(Palette.Protein to "меньше нормы", Palette.Ivory to "в норме", Palette.Fat to "больше")
