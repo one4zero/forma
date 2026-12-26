@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.trenapp.ui.theme.ControlShape
@@ -69,6 +70,11 @@ fun NumberField(
     big: Boolean = false,
     /** Фон поля: на полосе и вне её он разный, иначе поле сливается. */
     container: Color = Palette.Field,
+    /** Что стоит в пустом поле: например, прошлое значение. */
+    hint: String = "—",
+    /** Клавиша ввода ведёт в следующее поле, а не прячет клавиатуру. */
+    next: Boolean = false,
+    onFocus: (Boolean) -> Unit = {},
 ) {
     val number = if (big) Figure.field.capped() else MaterialTheme.typography.titleMedium
     val focus = LocalFocusManager.current
@@ -100,13 +106,16 @@ fun NumberField(
             cursorBrush = SolidColor(Palette.Lime),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
-                imeAction = ImeAction.Done,
+                imeAction = if (next) ImeAction.Next else ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            modifier = m.focusRequester(requester).onFocusChanged { focused = it.isFocused },
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }, onNext = { focus.moveFocus(FocusDirection.Down) }),
+            modifier = m.focusRequester(requester).onFocusChanged {
+                if (focused != it.isFocused) onFocus(it.isFocused)
+                focused = it.isFocused
+            },
             decorationBox = { inner ->
                 Box(contentAlignment = if (big) Alignment.CenterStart else Alignment.Center) {
-                    if (field.text.isEmpty()) Text("—", style = number, color = Palette.TextHint)
+                    if (field.text.isEmpty()) Text(hint, style = number, color = Palette.TextHint)
                     inner()
                 }
             },
@@ -130,7 +139,7 @@ fun NumberField(
         ) {
             // Число видно целиком: «102,5» на узком телефоне становится мельче, а не теряет первую цифру.
             val room = constraints.maxWidth - measurer.measure(unit, unitStyle).size.width - with(LocalDensity.current) { 9.dp.toPx() }
-            val need = measurer.measure(field.text.ifEmpty { "—" }, number).size.width
+            val need = measurer.measure(field.text.ifEmpty { hint }, number).size.width
             val k = (room / need).coerceIn(0.5f, 1f)
             Row {
                 input(

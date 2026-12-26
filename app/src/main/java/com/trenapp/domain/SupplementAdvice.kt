@@ -30,7 +30,7 @@ object SupplementAdvice {
             )
         }
         return buildList {
-            add(proteinTip(proteinTarget, avgProtein, profile.goal))
+            add(proteinTip(proteinTarget, avgProtein, NutritionCalculator.safeGoal(profile)))
             add(
                 SupplementTip(
                     SupplementKind.CREATINE,

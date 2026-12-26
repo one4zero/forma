@@ -81,13 +81,15 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.trenapp.data.db.BodyMetricEntity
 import com.trenapp.data.prefs.UserProfile
+import com.trenapp.domain.BodyChange
+import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.PaceVerdict
 import com.trenapp.domain.WeighIn
 import com.trenapp.domain.WeightTrend
 import com.trenapp.domain.formatKg
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
-import com.trenapp.ui.components.FilterPill
+import com.trenapp.ui.components.DayPills
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
@@ -216,7 +218,8 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
                 WeightChart(shown)
                 if (pace != null) {
                     Spacer(Modifier.height(12.dp))
-                    PaceNote(WeightTrend.verdict(profile.goal, current, pace), profile)
+                    val measures by container.body.measures.collectAsStateWithLifecycle(initialValue = emptyList())
+                    PaceNote(WeightTrend.verdict(NutritionCalculator.safeGoal(profile), current, pace), profile, BodyChange.waistDown(measures, today))
                 }
             } else {
                 Text(
@@ -269,14 +272,17 @@ private fun signed(v: Double, decimals: Int = 1): String {
 }
 
 @Composable
-private fun PaceNote(v: PaceVerdict, profile: UserProfile) {
+private fun PaceNote(v: PaceVerdict, profile: UserProfile, waistDown: Double?) {
+    val why = NutritionCalculator.keepWeight(profile, v)
     val icon = when {
         v.kgPerWeek > 0.05 -> Icons.AutoMirrored.Rounded.TrendingUp
         v.kgPerWeek < -0.05 -> Icons.AutoMirrored.Rounded.TrendingDown
         else -> Icons.AutoMirrored.Rounded.TrendingFlat
     }
     // Лайм в системе только для действий, поэтому «в норме» — слоновая кость, «не в норме» — оранжевый.
-    val tint = if (v.status == PaceVerdict.Status.ON_TRACK) Palette.Ivory else Palette.Fat
+    val fine = v.status == PaceVerdict.Status.ON_TRACK || v.status == PaceVerdict.Status.ABOVE && why != null ||
+        waistDown != null && WeightTrend.tapeWins(profile.goal, v)
+    val tint = if (fine) Palette.Ivory else Palette.Fat
     Row(
         Modifier
             .fillMaxWidth()
@@ -289,12 +295,16 @@ private fun PaceNote(v: PaceVerdict, profile: UserProfile) {
         Spacer(Modifier.width(10.dp))
         Column {
             Text(
-                "Для цели «${profile.goal.short}»: от ${signed(v.range.start, 2)} до ${signed(v.range.endInclusive, 2)} кг в неделю",
+                if (why != null) {
+                    "Сейчас вес лучше не снижать"
+                } else {
+                    "Для цели «${profile.goal.short}»: от ${signed(v.range.start, 2)} до ${signed(v.range.endInclusive, 2)} кг в неделю"
+                },
                 style = MaterialTheme.typography.titleSmall,
                 color = Palette.Ivory,
             )
             Spacer(Modifier.height(2.dp))
-            Text(WeightTrend.advice(profile.goal, v), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+            Text(if (why != null) WeightTrend.advice(why, v) else WeightTrend.advice(profile.goal, v, waistDown), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
     }
 }
@@ -425,9 +435,7 @@ private fun WeightChart(points: List<WeighIn>) {
 internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(formatKg(initial)) }
     var day by remember { mutableStateOf(LocalDate.now()) }
-    var picking by remember { mutableStateOf(false) }
     val parsed = text.replace(',', '.').toDoubleOrNull()?.takeIf { it in 30.0..300.0 }
-    val today = LocalDate.now()
     ConfirmDialog(
         title = "Записать вес",
         text = "Лучше взвешиваться утром натощак, после туалета.",
@@ -457,65 +465,7 @@ internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Uni
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterPill("Сегодня", day == today, { day = today })
-                FilterPill("Вчера", day == today.minusDays(1), { day = today.minusDays(1) })
-                FilterPill(
-                    if (day.isBefore(today.minusDays(1))) day.format(shortDate) else "Дата",
-                    day.isBefore(today.minusDays(1)),
-                    { picking = true },
-                )
-            }
-        }
-    }
-    if (picking) {
-        // Календарь всегда по-русски и с понедельника, даже если язык телефона другой.
-        val state = remember {
-            DatePickerState(
-                locale = ru,
-                initialSelectedDateMillis = day.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-                selectableDates = object : SelectableDates {
-                    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                        utcTimeMillis <= today.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-                },
-            )
-        }
-        OnCard {
-            DatePickerDialog(
-                onDismissRequest = { picking = false },
-                confirmButton = {
-                    TextButton(onClick = {
-                        state.selectedDateMillis?.let { day = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                        picking = false
-                    }) { Text("Выбрать", color = Palette.Lime) }
-                },
-                dismissButton = { TextButton(onClick = { picking = false }) { Text("Отмена", color = Palette.TextSecondary) } },
-                colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
-            ) {
-                run {
-                    DatePicker(
-                        state = state,
-                        showModeToggle = false,
-                        title = {
-                            Text(
-                                "Дата взвешивания",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Palette.TextSecondary,
-                                modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                            )
-                        },
-                        headline = {
-                            val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                            Text(
-                                picked?.format(longDate)?.replaceFirstChar { it.uppercase() } ?: "Выберите день",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = Palette.Ivory,
-                                modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                            )
-                        },
-                    )
-                }
-            }
+            DayPills(day, { day = it }, "Дата взвешивания")
         }
     }
 }

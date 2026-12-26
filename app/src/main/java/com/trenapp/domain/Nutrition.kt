@@ -31,20 +31,21 @@ object NutritionCalculator {
     }
 
     fun targets(p: UserProfile): NutritionTargets {
+        val goal = safeGoal(p)
         val bmr = bmr(p.sex, p.weightKg, p.heightCm, p.age)
         val factor = p.activity.factor + 0.04 * p.daysPerWeek
         val maintenance = bmr * factor
         val heightM = p.heightCm / 100.0
-        val bmi = p.weightKg / (heightM * heightM)
+        val bmi = Bmi.of(p.weightKg, p.heightCm)
         // Ниже базового обмена норму не опускаем: это уже слишком жёсткий дефицит.
-        val kcal = (maintenance * goalMultiplier(p.goal, bmi)).coerceAtLeast(bmr)
+        val kcal = (maintenance * goalMultiplier(goal, bmi)).coerceAtLeast(bmr)
 
         // Белок и жиры считаем от веса, но при ИМТ выше 27 — от веса, соответствующего ИМТ 27:
         // лишний жир не требует белка. Граница плавная, без скачка нормы.
         val refWeight = if (bmi > 27) 27 * heightM * heightM else p.weightKg
 
-        val protein = refWeight * proteinPerKg(p.goal)
-        var fat = refWeight * if (p.goal == Goal.FAT_LOSS || p.goal == Goal.RECOMP) 0.8 else 0.9
+        val protein = refWeight * proteinPerKg(goal)
+        var fat = refWeight * if (goal == Goal.FAT_LOSS || goal == Goal.RECOMP) 0.8 else 0.9
         var carbs = (kcal - protein * 4 - fat * 9) / 4
         if (carbs < MIN_CARBS) {
             // Мало калорий на углеводы: сначала уменьшаем жиры, но не ниже 0,6 г на кг.
@@ -63,6 +64,27 @@ object NutritionCalculator {
             fiber = fiberFor(kcal),
         )
     }
+
+    /** Почему норма считается без дефицита, хотя цель — худеть; null — цель считаем как есть. */
+    fun noDeficit(p: UserProfile): NoDeficit? = if (p.goal == Goal.FAT_LOSS || p.goal == Goal.RECOMP) fragile(p) else null
+
+    /** Почему этому человеку худеть не на пользу, какой бы ни была цель. */
+    fun fragile(p: UserProfile): NoDeficit? {
+        val bmi = Bmi.shown(p.weightKg, p.heightCm)
+        return when {
+            p.age < BodyAssessor.ADULT -> NoDeficit.TEEN
+            bmi < Bmi.LOW -> NoDeficit.LIGHT
+            p.age >= BodyAssessor.OLDER && bmi < BodyAssessor.OLDER_LEAN -> NoDeficit.OLDER
+            else -> null
+        }
+    }
+
+    /** Почему по темпу веса [v] нельзя советовать есть меньше; null — советуем по цели. */
+    fun keepWeight(p: UserProfile, v: PaceVerdict): NoDeficit? =
+        noDeficit(p) ?: if (v.status == PaceVerdict.Status.ABOVE) fragile(p) else null
+
+    /** Цель для калорий: растущему и слишком лёгкому человеку дефицит вреден, для них норма держит вес. */
+    fun safeGoal(p: UserProfile): Goal = if (noDeficit(p) == null) p.goal else Goal.FITNESS
 
     /**
      * Поправка на цель. Для рельефа дефицит зависит от ИМТ: при лишнем весе жира есть что

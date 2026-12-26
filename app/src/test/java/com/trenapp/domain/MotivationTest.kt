@@ -77,6 +77,35 @@ class MotivationTest {
         assertEquals(StrengthLevel.NOVICE, StrengthLevels.standing(ex("pull_up", TrackType.BODYWEIGHT_REPS), listOf(0.0 to 8), 80.0, Sex.MALE)!!.level)
     }
 
+    @Test
+    fun `общий уровень складывается из групп`() {
+        val bench = ex("barbell_bench_press") to listOf(80.0 to 10)
+        val squat = ex("barbell_back_squat") to listOf(100.0 to 1)
+        val row = ex("barbell_row") to listOf(60.0 to 1)
+        val two = OverallStrength.of(listOf(bench, row), 80.0, Sex.MALE)
+        assertFalse("по двум группам уровень не называем", two.known)
+        assertEquals(listOf(StrengthArea.LEGS, StrengthArea.SHOULDERS, StrengthArea.ARMS), two.missing)
+        // Жим 106,7: до «Продвинутого» треть; присед 100 — ровно «Любитель», тяга 60 — тоже.
+        val o = OverallStrength.of(listOf(bench, squat, row, ex("lateral_raise") to listOf(10.0 to 10)), 80.0, Sex.MALE)
+        assertTrue(o.known)
+        assertEquals((3 + 1 / 3.0 + 2 + 2) / 3, o.score, 0.01)
+        assertEquals(StrengthLevel.NOVICE, o.level)
+        assertEquals(StrengthLevel.INTERMEDIATE, o.next)
+        assertEquals(StrengthArea.LEGS, o.behind!!.area)
+        // В группе считается лучшее упражнение.
+        assertEquals("barbell_bench_press", OverallStrength.of(listOf(bench, ex("dumbbell_bench_press") to listOf(10.0 to 10)), 80.0, Sex.MALE).areas.single().exercise.id)
+        assertEquals(0.0, OverallStrength.of(emptyList(), 80.0, Sex.MALE).score, 0.0)
+        val top = OverallStrength.of(listOf("barbell_bench_press", "deadlift", "barbell_row").map { ex(it) to listOf(400.0 to 1) }, 80.0, Sex.MALE)
+        assertEquals(5.0, top.score, 0.0)
+        assertEquals(StrengthLevel.ELITE, top.level)
+        assertNull(top.next)
+        // У каждого упражнения с нормативами есть группа, и ступени идут вверх.
+        StrengthArea.entries.flatMap { it.exercises }.also { assertEquals(16, it.toSet().size) }.forEach { id ->
+            assertTrue(id, StrengthLevels.has(id))
+            Sex.entries.forEach { sex -> StrengthLevels.steps(id, 80.0, sex)!!.zipWithNext { a, b -> assertTrue(id, b >= a) } }
+        }
+    }
+
     private val targets = NutritionCalculator.targets(UserProfile())
 
     @Test

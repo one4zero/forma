@@ -63,6 +63,7 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.InfoRow
 import com.trenapp.ui.components.ListRow
+import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
@@ -223,6 +224,8 @@ private fun LevelCard(e: Exercise, sessions: List<ExerciseSession>) {
     val from = System.currentTimeMillis() - 16 * Plateau.WEEK
     val sets = sessions.filter { it.startedAt >= from }.flatMap { s -> s.sets.map { it.weight to it.reps } }
     val s = com.trenapp.domain.StrengthLevels.standing(e, sets, profile.weightKg, profile.sex) ?: return
+    var open by remember { mutableStateOf(false) }
+    if (open) com.trenapp.ui.screens.progress.ExerciseLevelsSheet(e, s, profile) { open = false }
     fun amount(v: Double) = if (s.reps) "${v.roundToInt()} повт." else "${kotlin.math.ceil(v - 1e-9).toInt()} кг"
     SoftCard {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -232,7 +235,7 @@ private fun LevelCard(e: Exercise, sessions: List<ExerciseSession>) {
         Spacer(Modifier.height(10.dp))
         com.trenapp.ui.components.Meter(s.fraction, Palette.Ivory, height = 6.dp)
         Spacer(Modifier.height(8.dp))
-        val now = if (s.reps) "Лучший подход ${s.value.roundToInt()} повт." else "Расчётный максимум ${s.value.toInt()} кг"
+        val now = if (s.reps) "Лучший подход ${s.value.roundToInt()} повт." else "Расчётный максимум ${com.trenapp.ui.screens.progress.ownResult(s.value, s.next)} кг"
         val next = s.next
         Text(
             if (next == null) "$now. Выше уровней нет." else "$now, для уровня «${s.nextLevel?.title}» нужно ${amount(next)}.",
@@ -244,6 +247,8 @@ private fun LevelCard(e: Exercise, sessions: List<ExerciseSession>) {
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
+        Hairline(Modifier.padding(top = 12.dp))
+        ListRow("Все уровни", onClick = { open = true })
     }
 }
 

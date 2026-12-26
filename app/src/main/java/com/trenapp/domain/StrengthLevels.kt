@@ -4,12 +4,16 @@ import com.trenapp.data.model.Sex
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 
-enum class StrengthLevel(val title: String) {
-    BEGINNER("Новичок"),
-    NOVICE("Любитель"),
-    INTERMEDIATE("Средний"),
-    ADVANCED("Продвинутый"),
-    ELITE("Элита"),
+/**
+ * @param of «до …»
+ * @param about сколько обычно занимаются и какую долю тренирующихся уровень обгоняет: так его описывает strengthlevel.com
+ */
+enum class StrengthLevel(val title: String, val of: String, val about: String) {
+    BEGINNER("Новичок", "Новичка", "От месяца занятий, техника освоена. Сильнее 5\u00A0% тренирующихся."),
+    NOVICE("Любитель", "Любителя", "Обычно от полугода регулярных занятий. Сильнее 20\u00A0% тренирующихся."),
+    INTERMEDIATE("Средний", "Среднего", "Обычно от двух лет регулярных занятий. Сильнее половины тренирующихся."),
+    ADVANCED("Продвинутый", "Продвинутого", "Обычно больше пяти лет занятий. Сильнее 80\u00A0% тренирующихся."),
+    ELITE("Элита", "Элиты", "Годы подготовки к соревнованиям. Сильнее 95\u00A0% тренирующихся."),
 }
 
 /**
@@ -28,6 +32,57 @@ data class StrengthStanding(
     val reps: Boolean,
 ) {
     val fraction: Float get() = if (next == null || next <= from) 1f else ((value - from) / (next - from)).toFloat().coerceIn(0f, 1f)
+
+    /** Место на лестнице: 0 — самое начало, 1 — «Новичок», 5 — «Элита», между ними доля пути. */
+    val score: Double get() = ((level?.ordinal ?: -1) + 1) + if (next == null) 0.0 else fraction.toDouble()
+}
+
+/** Группы движений, из которых складывается общий уровень: у каждой свои упражнения с нормативами. */
+enum class StrengthArea(val title: String, val inText: String, val exercises: List<String>, val single: Boolean = false) {
+    LEGS("Ноги", "ноги", listOf("barbell_back_squat", "deadlift", "romanian_deadlift", "front_squat", "hip_thrust")),
+    CHEST("Грудь", "грудь", listOf("barbell_bench_press", "dumbbell_bench_press", "incline_barbell_press", "incline_dumbbell_press"), single = true),
+    BACK("Спина", "спина", listOf("barbell_row", StrengthLevels.PULL_UP, "dumbbell_row"), single = true),
+    SHOULDERS("Плечи", "плечи", listOf("overhead_press", "seated_dumbbell_press")),
+    ARMS("Руки", "руки", listOf("barbell_curl", "dumbbell_curl")),
+}
+
+/** Лучшее упражнение группы. */
+data class AreaStrength(val area: StrengthArea, val exercise: Exercise, val standing: StrengthStanding)
+
+/**
+ * Общий уровень силы: в каждой группе берём лучшее упражнение, группы весят одинаково.
+ * @param areas группы, по которым есть подходы, в порядке [StrengthArea]
+ * @param standings все упражнения с нормативами, которые делали
+ */
+data class OverallStrength(val areas: List<AreaStrength>, val standings: Map<String, StrengthStanding>) {
+    val missing: List<StrengthArea> get() = StrengthArea.entries - areas.map { it.area }.toSet()
+
+    /** По одному жиму о силе всего тела не судят. */
+    val known: Boolean get() = areas.size >= ENOUGH
+
+    /** Как у [StrengthStanding.score]. */
+    val score: Double get() = if (areas.isEmpty()) 0.0 else areas.sumOf { it.standing.score } / areas.size
+    val level: StrengthLevel? get() = StrengthLevel.entries.getOrNull((score + 1e-9).toInt() - 1)
+    val next: StrengthLevel? get() = StrengthLevel.entries.getOrNull((score + 1e-9).toInt())
+
+    /** Чего добиваться дальше: самая слабая группа, если она заметно отстала. */
+    val behind: AreaStrength? get() {
+        val low = areas.minByOrNull { it.standing.score } ?: return null
+        return low.takeIf { areas.size > 1 && areas.maxOf { it.standing.score } - low.standing.score >= 0.5 }
+    }
+
+    companion object {
+        const val ENOUGH = 3
+
+        /** @param lifts упражнения и их подходы: вес и повторы */
+        fun of(lifts: List<Pair<Exercise, List<Pair<Double, Int>>>>, weightKg: Double, sex: Sex): OverallStrength {
+            val all = lifts.mapNotNull { (e, sets) -> StrengthLevels.standing(e, sets, weightKg, sex)?.let { e to it } }
+            val areas = StrengthArea.entries.mapNotNull { a ->
+                all.filter { it.first.id in a.exercises }.maxByOrNull { it.second.score }?.let { AreaStrength(a, it.first, it.second) }
+            }
+            return OverallStrength(areas, all.associate { it.first.id to it.second })
+        }
+    }
 }
 
 /**
@@ -65,6 +120,13 @@ object StrengthLevels {
 
     fun has(exerciseId: String): Boolean = exerciseId == PULL_UP || exerciseId in ratios
 
+    /** Что нужно для каждого из пяти уровней: килограммы на один раз, у подтягиваний повторы. */
+    fun steps(exerciseId: String, weightKg: Double, sex: Sex): List<Double>? {
+        val norm = if (exerciseId == PULL_UP) pullUps else ratios[exerciseId] ?: return null
+        val own = if (sex == Sex.MALE) norm.male else norm.female
+        return if (exerciseId == PULL_UP) own else own.map { it * weightKg }
+    }
+
     /** Лучший расчётный максимум по подходам «вес × повторы»; 0 — подходящих нет. */
     fun bestE1rm(sets: List<Pair<Double, Int>>): Double =
         sets.filter { it.second in 1..MAX_REPS }.maxOfOrNull { Plateau.e1rm(it.first, it.second) } ?: 0.0
@@ -74,12 +136,12 @@ object StrengthLevels {
         if (sets.isEmpty() || weightKg <= 0) return null
         if (e.id == PULL_UP) {
             val best = sets.maxOf { it.second }.toDouble()
-            return if (best < 1) null else stand(best, (if (sex == Sex.MALE) pullUps.male else pullUps.female), reps = true)
+            return if (best < 1) null else stand(best, steps(e.id, weightKg, sex)!!, reps = true)
         }
-        val norm = ratios[e.id]?.takeIf { e.trackType == TrackType.WEIGHT_REPS } ?: return null
+        if (e.trackType != TrackType.WEIGHT_REPS) return null
+        val steps = steps(e.id, weightKg, sex) ?: return null
         val best = bestE1rm(sets)
-        if (best <= 0) return null
-        return stand(best, (if (sex == Sex.MALE) norm.male else norm.female).map { it * weightKg }, reps = false)
+        return if (best <= 0) null else stand(best, steps, reps = false)
     }
 
     private fun stand(value: Double, steps: List<Double>, reps: Boolean): StrengthStanding {

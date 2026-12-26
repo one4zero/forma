@@ -3,6 +3,9 @@ package com.trenapp.data.backup
 import android.app.Application
 import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.BodyMetricEntity
+import com.trenapp.data.repo.toModel
+import com.trenapp.domain.BodyMeasure
+import com.trenapp.domain.BodySite
 import com.trenapp.data.db.MealEntryEntity
 import com.trenapp.data.db.WorkoutSessionEntity
 import com.trenapp.data.db.WorkoutSetEntity
@@ -57,6 +60,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         val exerciseIds = (sets.values.flatten().map { it.exerciseId } + programExerciseIds()).distinct()
         val exercises = if (exerciseIds.isEmpty()) emptyMap() else db.exerciseDao().getByIds(exerciseIds).associateBy { it.id }
         val body = db.bodyMetricDao().since(fromDay.toEpochDay())
+        val tape = db.bodyMeasureDao().since(fromDay.toEpochDay()).map { it.toModel() }
         val diary = db.diaryDao()
         val meals = diary.mealsBetween(fromDay.toEpochDay(), today.toEpochDay())
         val water = diary.waterBetween(fromDay.toEpochDay(), today.toEpochDay())
@@ -70,7 +74,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             summary(this, sessions, meals, body, profile, days, firstDay, fromDay, today)
             val tracked = exercises.mapValues { (_, e) -> e.name to (TrackType.entries.firstOrNull { it.name == e.trackType } ?: TrackType.WEIGHT_REPS) }
             program(this, tracked)
-            body(this, body)
+            body(this, body, tape)
             workouts(this, sessions, sets, tracked)
             nutrition(this, meals, water, profile, fast, fromDay, today)
             supplements(this, meals, spans)
@@ -138,7 +142,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                 "Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, клетчатка ${t.fiber} г, вода ${t.waterMl} мл",
         )
         out.appendLine("- Отдых между подходами по умолчанию: ${p.restTimerSec} с")
-        if (body.isEmpty()) out.appendLine("- Взвешиваний за период нет, вес взят из профиля")
+        if (body.none { it.weight != null }) out.appendLine("- Взвешиваний за период нет, вес взят из профиля")
         out.appendLine()
     }
 
@@ -213,23 +217,21 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine()
     }
 
-    private fun body(out: StringBuilder, body: List<BodyMetricEntity>) {
-        if (body.isEmpty()) return
+    private fun body(out: StringBuilder, body: List<BodyMetricEntity>, tape: List<BodyMeasure>) {
+        if (body.isEmpty() && tape.isEmpty()) return
         out.appendLine("## Вес тела и замеры")
         out.appendLine()
-        val cols = listOf<Pair<String, (BodyMetricEntity) -> Double?>>(
-            "Вес, кг" to { it.weight },
-            "Жир, %" to { it.bodyFat },
-            "Талия, см" to { it.waist },
-            "Грудь, см" to { it.chest },
-            "Бёдра, см" to { it.hips },
-            "Рука, см" to { it.arm },
-            "Бедро, см" to { it.thigh },
-        ).filter { (_, get) -> body.any { get(it) != null } }
+        val weights = body.associate { it.epochDay to it.weight }
+        val measures = tape.associate { it.day to it.cm }
+        val days = (weights.keys + measures.keys).sorted()
+        val cols = (
+            listOf<Pair<String, (Long) -> Double?>>("Вес, кг" to { weights[it] }) +
+                BodySite.entries.map { s -> "${s.title}, см" to { day: Long -> measures[day]?.get(s) } }
+            ).filter { (_, get) -> days.any { get(it) != null } }
         out.appendLine("| Дата | " + cols.joinToString(" | ") { it.first } + " |")
         out.appendLine("|---|" + cols.joinToString("") { "---|" })
-        body.forEach { m ->
-            out.appendLine("| ${LocalDate.ofEpochDay(m.epochDay).format(date)} | " + cols.joinToString(" | ") { (_, get) -> get(m)?.let(::num).orEmpty() } + " |")
+        days.forEach { d ->
+            out.appendLine("| ${LocalDate.ofEpochDay(d).format(date)} | " + cols.joinToString(" | ") { (_, get) -> get(d)?.let(::num).orEmpty() } + " |")
         }
         out.appendLine()
     }

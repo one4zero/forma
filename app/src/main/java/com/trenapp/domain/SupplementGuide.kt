@@ -1,6 +1,5 @@
 package com.trenapp.domain
 
-import com.trenapp.data.model.Goal
 import com.trenapp.data.prefs.UserProfile
 import kotlin.math.roundToInt
 
@@ -49,7 +48,7 @@ object SupplementGuide {
                 if (proteinLeft > 0) "До нормы не хватает $proteinLeft г белка" else "Белка сегодня уже хватает",
                 if (proteinLeft > 0) "Порция 30 г порошка даёт около 22 г. Время не важно, важен белок за весь день." else "Протеин сегодня не обязателен.",
             )
-            Supplement.GAINER -> if (profile.goal == Goal.FAT_LOSS || profile.goal == Goal.RECOMP) {
+            Supplement.GAINER -> if (Plateau.inDeficit(NutritionCalculator.safeGoal(profile))) {
                 IntakeGuide("Для вашей цели не нужен", "Это в основном сахар и крахмал: калории быстро уйдут за норму. Белок лучше добрать едой или протеином.")
             } else {
                 IntakeGuide("Если едой не добираете калории", "Порция заменяет перекус. Удобно после тренировки.")

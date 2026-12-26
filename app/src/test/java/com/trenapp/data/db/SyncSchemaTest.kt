@@ -80,7 +80,7 @@ class SyncSchemaTest {
     /** База версии 9 после обновления приложения. */
     private fun migrated(): Connection = open(9).apply {
         fillOld()
-        run(*AppDatabase.SYNC_TABLES.toTypedArray())
+        run(*AppDatabase.SYNC_TABLES.toTypedArray(), *AppDatabase.MEASURES_TABLE.toTypedArray())
         install()
     }
 
@@ -96,8 +96,7 @@ class SyncSchemaTest {
 
     @Test
     fun `витамины продуктов — новый столбец, учёт после него продолжает работать`() {
-        assertEquals(11, AppDatabase.VERSION)
-        val c = open(10).apply { install(); fillOld() }
+        val c = open(10).apply { run(*AppDatabase.MEASURES_TABLE.toTypedArray()); install(); fillOld() }
         val before = c.rows("SELECT id, seedKey, name FROM foods")
         val at = c.sync("foods", 1)!![1]!!.toLong()
         c.run(AppDatabase.MICROS_COLUMN)
@@ -117,10 +116,26 @@ class SyncSchemaTest {
     }
 
     @Test
+    fun `замеры — новая таблица, прежние записи не меняются`() {
+        assertEquals(12, AppDatabase.VERSION)
+        val c = open(11).apply { fillOld(); run(*AppDatabase.MEASURES_TABLE.toTypedArray()); install() }
+        fun columns(x: Connection) = x.rows("PRAGMA table_info(body_measures)")
+        fun indices(x: Connection) = x.rows("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'body_measures'")
+        assertEquals(columns(open(12)), columns(c))
+        assertEquals(indices(open(12)), indices(c))
+        assertEquals("80.5", c.one("SELECT weight FROM body_metrics"))
+        val id = c.add("body_measures", "epochDay" to 20500, "waist" to 88.5)
+        assertEquals("day-20500", c.sync("body_measures", id)!![0])
+        val at = c.sync("body_measures", id)!![1]!!.toLong()
+        c.run("UPDATE body_measures SET calf = 38")
+        assertTrue(c.sync("body_measures", id)!![1]!!.toLong() > at)
+    }
+
+    @Test
     fun `у каждой прежней записи появляется учёт, данные не меняются`() {
         val before = open(9).apply { fillOld() }
         val c = migrated()
-        SyncSchema.tables.forEach { t ->
+        SyncSchema.tables.filter { it.name != "body_measures" }.forEach { t ->
             assertEquals(t.name, before.rows("SELECT * FROM ${t.name}"), c.rows("SELECT * FROM ${t.name}"))
             assertEquals(t.name, c.one("SELECT count(*) FROM ${t.name}"), c.one("SELECT count(*) FROM sync_rows WHERE tbl = '${t.name}'"))
             assertEquals(t.name, "0", c.one("SELECT count(*) FROM sync_rows WHERE tbl = '${t.name}' AND (uid = '' OR updatedAt <= 0 OR syncedAt <> 0 OR deleted <> 0)"))
@@ -218,12 +233,12 @@ class SyncSchemaTest {
             add("foods", "seedKey" to "rice", "name" to "Рис", "isEdited" to 1)
             add("foods", "seedKey" to "beer", "name" to "Пиво", "isArchived" to 1)
             add("foods", "seedKey" to "egg", "name" to "Яйцо")
-            run(*AppDatabase.SYNC_TABLES.toTypedArray())
+            run(*AppDatabase.SYNC_TABLES.toTypedArray(), *AppDatabase.MEASURES_TABLE.toTypedArray())
             install()
         }
         assertEquals(listOf("2", "2", "1"), (1L..3L).map { old.sync("foods", it)!![1] })
         // Второй поставил приложение с нуля.
-        val fresh = open(10).apply { install() }
+        val fresh = open(12).apply { install() }
         fresh.quietly { listOf("rice", "beer", "egg").forEach { fresh.add("foods", "seedKey" to it, "name" to it) } }
         assertEquals(listOf(listOf("seed-rice", "1"), listOf("seed-beer", "1"), listOf("seed-egg", "1")), (1L..3L).map { fresh.sync("foods", it)!!.take(2) })
         // Обновление встроенной базы время не двигает, правка человека — двигает.
@@ -238,7 +253,7 @@ class SyncSchemaTest {
         val uids = listOf(8000, 9000).map { at ->
             open(9).run {
                 val id = add("meal_entries", "epochDay" to 20500, "supplement" to "CREATINE", "name" to "Креатин ${at / 1000} г", "createdAt" to at)
-                run(*AppDatabase.SYNC_TABLES.toTypedArray())
+                run(*AppDatabase.SYNC_TABLES.toTypedArray(), *AppDatabase.MEASURES_TABLE.toTypedArray())
                 install()
                 sync("meal_entries", id)!![0]
             }
@@ -267,7 +282,7 @@ class SyncSchemaTest {
         c.run("UPDATE water_entries SET cup = 'своя'")
         assertNotEquals("8100", c.sync("water_entries", 1)!![1])
         // Новая установка: база сразу версии 10, без записей.
-        val fresh = open(10)
+        val fresh = open(12)
         assertTrue(fresh.install().isNotEmpty())
         assertEquals("0", fresh.one("SELECT count(*) FROM sync_rows"))
         fresh.fillOld()

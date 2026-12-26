@@ -181,7 +181,7 @@ data class PlateauStepEntity(
     val weight: Double? = null,
 )
 
-/** Вес тела и замеры, одна запись на день. */
+/** Вес тела, одна запись на день. Столбцы обхватов остались пустыми: замеры лежат в [BodyMeasureEntity]. */
 @Entity(tableName = "body_metrics", indices = [Index(value = ["epochDay"], unique = true)])
 data class BodyMetricEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -194,6 +194,25 @@ data class BodyMetricEntity(
     val arm: Double? = null,
     val thigh: Double? = null,
     val note: String = "",
+)
+
+/**
+ * Обхваты тела в сантиметрах, одна запись на день. Не в [BodyMetricEntity]: при синхронизации побеждает более поздняя запись
+ * целиком, и вес с одного телефона стёр бы замеры, которые в тот же день сделали на другом.
+ */
+@Entity(tableName = "body_measures", indices = [Index(value = ["epochDay"], unique = true)])
+data class BodyMeasureEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochDay: Long,
+    /** На уровне пупка. */
+    val waist: Double? = null,
+    val hips: Double? = null,
+    val chest: Double? = null,
+    /** Напряжённая, локоть под прямым углом. */
+    val arm: Double? = null,
+    val thigh: Double? = null,
+    val calf: Double? = null,
+    val neck: Double? = null,
 )
 
 /** Продукт или рецепт. Пищевая ценность указана на 100 г. */

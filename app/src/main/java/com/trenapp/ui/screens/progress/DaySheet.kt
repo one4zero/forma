@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.trenapp.AppContainer
 import com.trenapp.data.db.DayKcal
 import com.trenapp.data.repo.WorkoutResult
+import com.trenapp.domain.BodyMeasure
+import com.trenapp.domain.BodySite
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.NutritionTargets
 import com.trenapp.domain.SessionSpan
@@ -48,9 +50,10 @@ private class DayInfo(
     val waterMl: Int,
     val intakes: List<String>,
     val weight: Double?,
+    val tape: BodyMeasure?,
     val targets: NutritionTargets,
 ) {
-    val empty: Boolean get() = workouts.isEmpty() && food == null && waterMl == 0 && intakes.isEmpty() && weight == null
+    val empty: Boolean get() = workouts.isEmpty() && food == null && waterMl == 0 && intakes.isEmpty() && weight == null && tape == null
 }
 
 private suspend fun load(c: AppContainer, day: Long): DayInfo {
@@ -66,6 +69,7 @@ private suspend fun load(c: AppContainer, day: Long): DayInfo {
         waterMl = c.nutrition.waterByDay(day, day).first().sumOf { it.ml },
         intakes = c.nutrition.supplementsBetween(day, day).first().map { "${it.name}, ${it.intakeTiming(spans, zone).title.lowercase()}" },
         weight = c.body.weights.first().firstOrNull { it.epochDay == day }?.weight,
+        tape = c.body.measures.first().firstOrNull { it.day == day },
         targets = NutritionCalculator.targets(c.profileStore.profile.first()),
     )
 }
@@ -108,6 +112,15 @@ internal fun DaySheet(day: Long, onDismiss: () -> Unit, onOpenSession: (Long) ->
             Group("Добавки") { d.intakes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory) } }
         }
         d.weight?.let { kg -> Group("Вес") { Text("${formatKg(kg)} кг", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory) } }
+        d.tape?.let { t ->
+            Group("Замеры, см") {
+                Text(
+                    BodySite.entries.mapNotNull { s -> t.cm[s]?.let { "${s.title.lowercase()}\u00A0${formatKg(it)}" } }.joinToString(", ").replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.Ivory,
+                )
+            }
+        }
         if (day <= today) {
             HeaderButton("Дневник питания за этот день", { close { onOpenDiary(day) } }, Modifier.padding(top = 18.dp).fillMaxWidth())
         }

@@ -28,8 +28,7 @@ data class PlannedDay(val name: String, val focus: String, val items: List<Plann
 data class ConditioningLimits(val intervalsAllowed: Boolean = true, val lowImpactOnly: Boolean = false) {
     companion object {
         fun of(p: UserProfile): ConditioningLimits {
-            val h = p.heightCm / 100.0
-            val bmi = if (h > 0) p.weightKg / (h * h) else 0.0
+            val bmi = Bmi.of(p.weightKg, p.heightCm)
             return ConditioningLimits(
                 intervalsAllowed = p.experience != Experience.BEGINNER && p.trainingBreak == TrainingBreak.NONE,
                 lowImpactOnly = bmi >= 30.0 || p.age >= 50,

@@ -1,18 +1,31 @@
 package com.trenapp.data.repo
 
+import com.trenapp.data.db.BodyMeasureDao
+import com.trenapp.data.db.BodyMeasureEntity
 import com.trenapp.data.db.BodyMetricDao
 import com.trenapp.data.db.BodyMetricEntity
 import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.domain.BodyMeasure
+import com.trenapp.domain.BodySite
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
-
-data class WeightPoint(val epochDay: Long, val kg: Double)
 
 class BodyRepository(
     private val dao: BodyMetricDao,
+    private val tape: BodyMeasureDao,
     private val profileStore: ProfileStore,
 ) {
     val weights: Flow<List<BodyMetricEntity>> = dao.observeWeights()
+
+    /** Замеры лентой по дням. */
+    val measures: Flow<List<BodyMeasure>> = tape.observeAll().map { rows -> rows.map(BodyMeasureEntity::toModel) }
+
+    /** Записывает замеры за день. Мест, которых в [values] нет, не трогает; null — убрать это место. */
+    suspend fun logMeasures(day: LocalDate, values: Map<BodySite, Double?>) =
+        tape.edit(day.toEpochDay()) { old -> values.entries.fold(old) { m, (site, cm) -> m.with(site, cm) } }
+
+    suspend fun deleteMeasures(epochDay: Long) = tape.delete(epochDay)
 
     /**
      * Записывает вес за день. Профиль (и норма калорий) обновляется, только если это
@@ -40,11 +53,9 @@ class BodyRepository(
         if (before.weightKg != after.weightKg || dao.latestWeight() == null) logWeight(after.weightKg)
     }
 
-    /** Удаляет вес за день. Если в этот день записаны и обхваты, они остаются. */
+    /** Удаляет вес за день. Замеры этого дня лежат отдельно и остаются. */
     suspend fun deleteWeight(epochDay: Long) {
-        val existing = dao.get(epochDay) ?: return
-        val hasOther = listOf(existing.bodyFat, existing.waist, existing.chest, existing.hips, existing.arm, existing.thigh).any { it != null }
-        if (hasOther) dao.update(existing.copy(weight = null)) else dao.delete(epochDay)
+        dao.delete(epochDay)
         syncProfileWeight()
     }
 
@@ -63,4 +74,31 @@ class BodyRepository(
     private companion object {
         const val FRESH_DAYS = 7
     }
+}
+
+fun BodyMeasureEntity.toModel() = BodyMeasure(
+    epochDay,
+    buildMap {
+        BodySite.entries.forEach { site ->
+            when (site) {
+                BodySite.WAIST -> waist
+                BodySite.HIPS -> hips
+                BodySite.CHEST -> chest
+                BodySite.ARM -> arm
+                BodySite.THIGH -> thigh
+                BodySite.CALF -> calf
+                BodySite.NECK -> neck
+            }?.let { put(site, it) }
+        }
+    },
+)
+
+internal fun BodyMeasureEntity.with(site: BodySite, cm: Double?) = when (site) {
+    BodySite.WAIST -> copy(waist = cm)
+    BodySite.HIPS -> copy(hips = cm)
+    BodySite.CHEST -> copy(chest = cm)
+    BodySite.ARM -> copy(arm = cm)
+    BodySite.THIGH -> copy(thigh = cm)
+    BodySite.CALF -> copy(calf = cm)
+    BodySite.NECK -> copy(neck = cm)
 }

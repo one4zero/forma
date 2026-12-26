@@ -48,6 +48,7 @@ interface ExerciseDao {
         WorkoutSessionEntity::class,
         WorkoutSetEntity::class,
         BodyMetricEntity::class,
+        BodyMeasureEntity::class,
         FoodEntity::class,
         RecipeIngredientEntity::class,
         MealEntryEntity::class,
@@ -64,6 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun programDao(): ProgramDao
     abstract fun workoutDao(): WorkoutDao
     abstract fun bodyMetricDao(): BodyMetricDao
+    abstract fun bodyMeasureDao(): BodyMeasureDao
     abstract fun foodDao(): FoodDao
     abstract fun diaryDao(): DiaryDao
     abstract fun plateauDao(): PlateauDao
@@ -71,7 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 11
+        const val VERSION = 12
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -195,6 +197,17 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(MICROS_COLUMN)
         }
 
+        /** Замеры тела лентой. */
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) = MEASURES_TABLE.forEach(db::execSQL)
+        }
+
+        internal val MEASURES_TABLE = listOf(
+            "CREATE TABLE IF NOT EXISTS `body_measures` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, " +
+                "`waist` REAL, `hips` REAL, `chest` REAL, `arm` REAL, `thigh` REAL, `calf` REAL, `neck` REAL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_body_measures_epochDay` ON `body_measures` (`epochDay`)",
+        )
+
         internal const val MICROS_COLUMN = "ALTER TABLE foods ADD COLUMN micros TEXT NOT NULL DEFAULT ''"
 
         internal val SYNC_TABLES = listOf(
@@ -214,7 +227,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** @param name другое имя — для пробы: открывается ли файл резервной копии */
         fun create(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) = SyncSchema.install(db)
                 })

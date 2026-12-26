@@ -180,7 +180,8 @@ class SyncEngineTest {
             "SELECT d.name AS d, e.exerciseId, e.repsMin, e.repsMax FROM program_exercises e JOIN program_days d ON d.id = e.dayId ORDER BY d, e.exerciseId, e.repsMin",
             "SELECT s.title, s.note, s.startedAt, p.name FROM workout_sessions s LEFT JOIN programs p ON p.id = s.programId WHERE finishedAt IS NOT NULL ORDER BY s.title, s.startedAt",
             "SELECT s.title, t.setIndex, t.weight, t.reps, t.rpe FROM workout_sets t JOIN workout_sessions s ON s.id = t.sessionId WHERE finishedAt IS NOT NULL ORDER BY s.title, t.setIndex, t.weight",
-            "SELECT epochDay, weight, waist FROM body_metrics ORDER BY epochDay",
+            "SELECT epochDay, weight FROM body_metrics ORDER BY epochDay",
+            "SELECT epochDay, waist, hips, chest, arm, thigh, calf, neck FROM body_measures ORDER BY epochDay",
             "SELECT name, kcal, isEdited, isArchived FROM foods ORDER BY name",
             "SELECT f.name AS r, g.name AS f, i.grams FROM recipe_ingredients i JOIN foods f ON f.id = i.recipeId JOIN foods g ON g.id = i.foodId ORDER BY r, f",
             "SELECT m.epochDay, m.name, m.grams, f.name AS f FROM meal_entries m LEFT JOIN foods f ON f.id = m.foodId ORDER BY m.epochDay, m.name, m.grams",
@@ -217,6 +218,7 @@ class SyncEngineTest {
         add("meal_entries", "epochDay" to 20500, "foodId" to dish, "name" to "Плов", "grams" to 250.0, "createdAt" to 5)
         add("water_entries", "epochDay" to 20500, "ml" to 330, "createdAt" to 6)
         add("body_metrics", "epochDay" to 20500, "weight" to 80.5)
+        add("body_measures", "epochDay" to 20500, "waist" to 88.5, "calf" to 38.0)
     }
 
     private fun check(api: PartsApi, session: Session) {
@@ -395,6 +397,27 @@ class SyncEngineTest {
             same(a, b)
             assertEquals(78.0, a.one("SELECT weight FROM body_metrics"))
         }
+    }
+
+    @Test
+    fun `вес с одного телефона и замеры с другого за один день остаются оба`() {
+        val cloud = FakeCloud()
+        val (a, b) = Phone(cloud) to Phone(cloud)
+        a.add("body_metrics", "epochDay" to 20501, "weight" to 80.0)
+        b.add("body_measures", "epochDay" to 20501, "waist" to 88.0, "arm" to 37.5)
+        listOf(a, b, a).forEach { it.sync() }
+        same(a, b)
+        assertEquals(80.0, b.one("SELECT weight FROM body_metrics"))
+        assertEquals(88.0, a.one("SELECT waist FROM body_measures"))
+        // Убрали одно место на одном телефоне: на другом его тоже нет, остальное цело.
+        a.exec("UPDATE body_measures SET arm = NULL")
+        listOf(a, b).forEach { it.sync() }
+        assertEquals(null, b.one("SELECT arm FROM body_measures"))
+        assertEquals(88.0, b.one("SELECT waist FROM body_measures"))
+        b.exec("DELETE FROM body_measures")
+        listOf(b, a).forEach { it.sync() }
+        assertEquals(0L, a.one("SELECT count(*) FROM body_measures"))
+        same(a, b)
     }
 
     @Test
@@ -639,7 +662,7 @@ class SyncEngineTest {
         val (a, b) = Phone(cloud) to Phone(cloud)
         a.fill()
         // Второй телефон поднят из той же копии: общие номера у записей те же.
-        listOf("programs", "program_days", "program_exercises", "workout_sessions", "workout_sets", "foods", "recipe_ingredients", "meal_entries", "water_entries", "body_metrics", "sync_rows").forEach { t ->
+        listOf("programs", "program_days", "program_exercises", "workout_sessions", "workout_sets", "foods", "recipe_ingredients", "meal_entries", "water_entries", "body_metrics", "body_measures", "sync_rows").forEach { t ->
             b.exec("DELETE FROM $t")
             a.query("SELECT * FROM $t").forEach { r ->
                 b.exec("INSERT INTO $t (${r.keys.joinToString { "`$it`" }}) VALUES (${r.keys.joinToString { "?" }})", *r.values.toTypedArray())

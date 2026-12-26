@@ -11,6 +11,7 @@ import com.trenapp.data.prefs.ProfileStore
 import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
 import com.trenapp.domain.ExerciseSession
 import com.trenapp.domain.ExerciseStatus
+import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.Plateau
 import com.trenapp.domain.PlateauAdvice
 import com.trenapp.domain.StepKind
@@ -86,7 +87,8 @@ class PlateauRepository(
         store.profile,
     ) { rows, steps, byId, items, profile ->
         val now = System.currentTimeMillis()
-        val deficit = Plateau.inDeficit(profile.goal)
+        val goal = NutritionCalculator.safeGoal(profile)
+        val deficit = Plateau.inDeficit(goal)
         val inProgram = items.map { it.exerciseId }.toSet()
         rows.groupBy { it.set.exerciseId }.mapNotNull { (id, list) ->
             val e = byId[id] ?: return@mapNotNull null
@@ -94,7 +96,7 @@ class PlateauRepository(
             val sessions = ExerciseSession.group(list)
             val item = items.firstOrNull { it.exerciseId == id }
             val status = Plateau.status(
-                e.trackType, sessions, Plateau.since(id, steps), Plateau.threshold(profile.goal), now,
+                e.trackType, sessions, Plateau.since(id, steps), Plateau.threshold(goal), now,
                 ceiling = item?.repsMax ?: e.repsMax,
             )
             val advice = if (status.trend == Trend.STALLED || status.trend == Trend.DECLINING) {

@@ -106,6 +106,7 @@ object SyncSchema {
         ),
         Table("plateau_steps", known = "r.id || '-' || r.appliedAt", at = "max(r.appliedAt, ifnull(r.closedAt, 0))"),
         Table("body_metrics", uid = "'day-' || new.epochDay", known = "'day-' || r.epochDay", at = "r.epochDay * 86400000"),
+        Table("body_measures", uid = "'day-' || new.epochDay", known = "'day-' || r.epochDay", at = "r.epochDay * 86400000"),
         Table(
             "foods",
             uid = "CASE WHEN new.seedKey IS NOT NULL THEN 'seed-' || new.seedKey ELSE $RANDOM END",

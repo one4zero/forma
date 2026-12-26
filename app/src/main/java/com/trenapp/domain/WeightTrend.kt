@@ -74,21 +74,35 @@ object WeightTrend {
     /**
      * Одна строка под изменением веса [change]: подходит ли темп для цели. Темп считается по всем взвешиваниям,
      * а изменение по двум крайним, поэтому слова «растёт» и «падает» стоят, только когда они об одном.
+     * @param waistDown на сколько сантиметров уменьшилась талия ([BodyChange.waistDown])
      */
-    fun note(goal: Goal, v: PaceVerdict, change: Double): String {
-        val shown = Math.round(change * 10) / 10.0
+    fun note(goal: Goal, v: PaceVerdict, change: Double, waistDown: Double? = null): String {
+        val unclear = unclear(v, change)
+        if (waistDown != null && tapeWins(goal, v)) return "${unclear ?: still(v)}, а талия меньше на ${formatKg(waistDown)}\u00A0см"
         val aimed = goal == Goal.FAT_LOSS || goal == Goal.MUSCLE_GAIN
         if (v.status == PaceVerdict.Status.ON_TRACK && !aimed) return pace(goal, v)
-        return when {
-            shown == 0.0 || abs(v.kgPerWeek) < FLAT && abs(shown) < 0.3 -> when (goal) {
-                Goal.FAT_LOSS -> "Вес держится, а цель похудеть"
-                Goal.MUSCLE_GAIN -> "Вес держится, а цель набрать массу"
-                else -> "Вес держится"
+        return when (unclear) {
+            null -> pace(goal, v)
+            HOLDS -> when (goal) {
+                Goal.FAT_LOSS -> "$HOLDS, а цель похудеть"
+                Goal.MUSCLE_GAIN -> "$HOLDS, а цель набрать массу"
+                else -> HOLDS
             }
-            shown * v.kgPerWeek < 0 -> "Вес колеблется, темп пока неясен"
-            else -> pace(goal, v)
+            else -> "$unclear, темп пока неясен"
         }
     }
+
+    /** Что сказать вместо «растёт» и «падает», когда темп и показанное изменение не об одном; null — они сходятся. */
+    private fun unclear(v: PaceVerdict, change: Double): String? {
+        val shown = Math.round(change * 10) / 10.0
+        return when {
+            shown == 0.0 || abs(v.kgPerWeek) < FLAT && abs(shown) < 0.3 -> HOLDS
+            shown * v.kgPerWeek < 0 -> "Вес колеблется"
+            else -> null
+        }
+    }
+
+    private const val HOLDS = "Вес держится"
 
     /** Темп меньше этого, кг в неделю, не отличить от обычных колебаний веса. */
     private const val FLAT = 0.05
@@ -117,8 +131,43 @@ object WeightTrend {
         }
     }
 
-    /** Что сделать, если темп не в коридоре. Для темпа в коридоре — короткое подтверждение. */
-    fun advice(goal: Goal, v: PaceVerdict): String = when (v.status) {
+    /** Весы зовут есть меньше, а талия уже уменьшается: права лента. */
+    fun tapeWins(goal: Goal, v: PaceVerdict): Boolean =
+        (goal == Goal.FAT_LOSS || goal == Goal.RECOMP) && v.status == PaceVerdict.Status.ABOVE
+
+    private fun still(v: PaceVerdict): String = when {
+        v.kgPerWeek >= FLAT -> "Вес растёт"
+        v.kgPerWeek > -FLAT -> HOLDS
+        else -> "Вес уходит медленно"
+    }
+
+    /** Совет тому, кому считаем норму без дефицита ([NutritionCalculator.noDeficit]). */
+    fun advice(why: NoDeficit, v: PaceVerdict): String = when {
+        v.status == PaceVerdict.Status.BELOW -> "Вес снижается, а сейчас это не на пользу. Добавьте 150–200 ккал."
+        why == NoDeficit.TEEN -> "До 18 лет вес меняется вместе с ростом. Если он беспокоит, спросите врача."
+        why == NoDeficit.OLDER -> if (v.status == PaceVerdict.Status.ABOVE) "Вес растёт. Небольшой запас после 65 лет полезен." else "Вес держится, так и нужно."
+        v.status == PaceVerdict.Status.ABOVE -> "Вес растёт, сейчас это на пользу."
+        else -> "Вес держится. Немного набрать было бы на пользу."
+    }
+
+    /** @param change как у [note] по цели */
+    fun note(why: NoDeficit, v: PaceVerdict, change: Double): String {
+        if (v.status == PaceVerdict.Status.ON_TRACK) return HOLDS
+        unclear(v, change)?.let { return if (it == HOLDS) it else "$it, темп пока неясен" }
+        return when {
+            v.status == PaceVerdict.Status.BELOW -> "Вес снижается, сейчас это не на пользу"
+            why == NoDeficit.LIGHT -> "Вес растёт, сейчас это на пользу"
+            else -> "Вес растёт"
+        }
+    }
+
+    /**
+     * Что сделать, если темп не в коридоре. Для темпа в коридоре — короткое подтверждение.
+     * @param waistDown на сколько сантиметров уменьшилась талия ([BodyChange.waistDown])
+     */
+    fun advice(goal: Goal, v: PaceVerdict, waistDown: Double? = null): String = if (waistDown != null && tapeWins(goal, v)) {
+        "${still(v)}, а талия меньше на ${formatKg(waistDown)}\u00A0см. План работает, менять ничего не нужно."
+    } else when (v.status) {
         PaceVerdict.Status.ON_TRACK -> "Темп подходит для цели, ничего менять не нужно."
         PaceVerdict.Status.BELOW -> when (goal) {
             Goal.FAT_LOSS -> "Быстрее безопасного темпа: вместе с жиром уходят мышцы. Добавьте 100–150 ккал."

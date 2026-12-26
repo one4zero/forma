@@ -448,6 +448,40 @@ interface BodyMetricDao {
 }
 
 @Dao
+interface BodyMeasureDao {
+    @Query("SELECT * FROM body_measures ORDER BY epochDay")
+    fun observeAll(): Flow<List<BodyMeasureEntity>>
+
+    @Query("SELECT * FROM body_measures WHERE epochDay = :day")
+    suspend fun get(day: Long): BodyMeasureEntity?
+
+    @Query("SELECT * FROM body_measures WHERE epochDay >= :from ORDER BY epochDay")
+    suspend fun since(from: Long): List<BodyMeasureEntity>
+
+    @Insert
+    suspend fun insert(m: BodyMeasureEntity): Long
+
+    @Update
+    suspend fun update(m: BodyMeasureEntity)
+
+    @Query("DELETE FROM body_measures WHERE epochDay = :day")
+    suspend fun delete(day: Long)
+
+    /** Одной операцией: в эту же таблицу пишет синхронизация. Пустая запись не хранится. */
+    @Transaction
+    suspend fun edit(day: Long, change: (BodyMeasureEntity) -> BodyMeasureEntity) {
+        val old = get(day)
+        val now = change(old ?: BodyMeasureEntity(epochDay = day))
+        val empty = now == BodyMeasureEntity(id = now.id, epochDay = day)
+        when {
+            empty -> if (old != null) delete(day)
+            old == null -> insert(now)
+            now != old -> update(now)
+        }
+    }
+}
+
+@Dao
 interface FoodDao {
     /** Свинину и пиво из встроенной базы убрали: в списке их нет, а записи в дневнике с ними остаются. */
     @Query("SELECT * FROM foods WHERE isArchived = 0 AND NOT ($GONE) ORDER BY name")

@@ -321,7 +321,7 @@ class AccountSync(
         override suspend fun format(): String = tx { it.format() } + "-" + profile.syncedKeys
 
         /** Норма считается по весу из профиля, а он всегда равен последнему взвешиванию: оно могло прийти с другого телефона. */
-        override suspend fun arrived() = BodyRepository(db.bodyMetricDao(), profile).onSynced()
+        override suspend fun arrived() = BodyRepository(db.bodyMetricDao(), db.bodyMeasureDao(), profile).onSynced()
     }
 
     private companion object {

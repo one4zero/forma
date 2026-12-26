@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -39,7 +41,12 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(close: (() -> Unit) -> Unit) -> Unit) {
+fun AppSheet(
+    onDismiss: () -> Unit,
+    /** Кнопка под содержимым: не прокручивается вместе с ним и стоит над клавиатурой. */
+    bottom: (@Composable (close: (() -> Unit) -> Unit) -> Unit)? = null,
+    content: @Composable ColumnScope.(close: (() -> Unit) -> Unit) -> Unit,
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
@@ -60,12 +67,15 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(close: (()
             scrimColor = Palette.Scrim,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
-            Column(
-                Modifier
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = PagePad, end = PagePad, bottom = 24.dp),
-            ) { content(close) }
+            Column(Modifier.navigationBarsPadding().then(if (bottom != null) Modifier.imePadding() else Modifier)) {
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = PagePad, end = PagePad, bottom = if (bottom == null) 24.dp else 12.dp),
+                ) { content(close) }
+                if (bottom != null) Box(Modifier.padding(start = PagePad, end = PagePad, top = 10.dp, bottom = 14.dp)) { bottom(close) }
+            }
         }
     }
 }

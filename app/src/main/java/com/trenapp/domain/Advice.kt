@@ -54,7 +54,7 @@ object ProfileAdvice {
                 ),
             )
         }
-        when (p.goal) {
+        when (NutritionCalculator.safeGoal(p)) {
             Goal.RECOMP -> {
                 add(
                     Advice(
@@ -80,7 +80,7 @@ object ProfileAdvice {
                 Advice(
                     AdviceKind.NUTRITION,
                     "Дефицит ${targets.maintenance - targets.kcal} ккал",
-                    "Безопасный темп — 0,5–1% веса тела в неделю. Если вес стоит 2 недели, " +
+                    "Безопасный темп — 0,5–1% веса тела в неделю. Если две-три недели стоят и вес, и талия, " +
                         "уберите ещё 100–150 ккал или добавьте 2–3 тысячи шагов.",
                     AdviceTopic.CALORIES,
                 ),

@@ -337,6 +337,7 @@ class SyncStore(private val sql: SyncSql) {
                 mapOf("sessionId" to Ref("workout_sessions", false), "programExerciseId" to Ref("program_exercises", false)),
             ),
             Table("body_metrics", "'d-' || r.epochDay"),
+            Table("body_measures", "'d-' || r.epochDay"),
             Table("meal_entries", "'d-' || r.epochDay", mapOf("foodId" to Ref("foods", false))),
             Table("water_entries", "'d-' || r.epochDay"),
         )

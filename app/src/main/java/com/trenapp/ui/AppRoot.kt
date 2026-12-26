@@ -100,6 +100,7 @@ object Routes {
     const val WEIGHT = "weight"
     const val MUSCLES = "muscles"
     const val STRENGTH = "strength"
+    const val LEVEL = "level"
     const val HISTORY = "history"
     fun exerciseProgress(id: String) = "exercise_progress/$id"
     fun food(meal: String, day: Long) = "food/$meal/$day"
@@ -239,6 +240,9 @@ private fun MainScaffold() {
             composable(Routes.STRENGTH) {
                 com.trenapp.ui.screens.progress.StrengthScreen(onBack = { nav.back() }, onOpen = { nav.open(Routes.exerciseProgress(it)) })
             }
+            composable(Routes.LEVEL) {
+                com.trenapp.ui.screens.progress.LevelScreen(onBack = { nav.back() }, onOpen = { nav.open(Routes.exerciseProgress(it)) })
+            }
             composable(Routes.HISTORY) {
                 com.trenapp.ui.screens.progress.HistoryScreen(onBack = { nav.back() }, onOpenSession = { nav.open(Routes.result(it, fresh = false)) })
             }
@@ -305,6 +309,7 @@ private fun MainScaffold() {
                         onSection = { progressSection = it },
                         onOpenExercise = { nav.open(Routes.exerciseProgress(it)) },
                         onOpenStrength = { nav.open(Routes.STRENGTH) },
+                        onOpenLevel = { nav.open(Routes.LEVEL) },
                         onOpenWeight = { nav.open(Routes.WEIGHT) },
                         onOpenMuscles = { nav.open(Routes.MUSCLES) },
                         onOpenHistory = { nav.open(Routes.HISTORY) },

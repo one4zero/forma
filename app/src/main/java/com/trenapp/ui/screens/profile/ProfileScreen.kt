@@ -29,6 +29,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.trenapp.data.model.Sex
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.FastSettings
+import com.trenapp.domain.NoDeficit
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.NutritionTargets
 import com.trenapp.domain.ProgramAdvisor
@@ -73,10 +74,10 @@ class ProfileLinks(
 )
 
 /**
- * Два раздела: кто вы, сколько вам нужно в день и на что рассчитан план; рядом настройки, по пункту на тему,
- * и под каждым видно, как он настроен сейчас.
+ * Три раздела: кто вы, сколько вам нужно в день и на что рассчитан план; тело с оценкой и замерами; настройки, по пункту
+ * на тему, и под каждым видно, как он настроен сейчас.
  *
- * @param section 0 — профиль, 1 — настройки
+ * @param section 0 — профиль, 1 — тело, 2 — настройки
  */
 @Composable
 fun ProfileScreen(section: Int, onSection: (Int) -> Unit, links: ProfileLinks) {
@@ -85,15 +86,15 @@ fun ProfileScreen(section: Int, onSection: (Int) -> Unit, links: ProfileLinks) {
     // Пока анкета читается, чужие значения по умолчанию не показываем.
     val profile = loaded ?: return
 
-    SectionPages(listOf("Профиль", "Настройки"), section, onSection) { page ->
-        LazyColumn(
+    SectionPages(listOf("Профиль", "Тело", "Настройки"), section, onSection) { page ->
+        if (page == 1) BodyPage(profile, shown = section == 1) else LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd(28.dp)),
         ) {
             if (page == 0) {
                 item(key = "who") { Who(profile, links.edit) }
                 item(key = "outdated") { ProgramOutdatedCard(onRebuilt = links.overview, modifier = Modifier.padding(bottom = onSheet(20.dp))) }
-                item(key = "norm") { Norm(NutritionCalculator.targets(profile)) }
+                item(key = "norm") { Norm(NutritionCalculator.targets(profile), NutritionCalculator.noDeficit(profile)) }
                 item(key = "plan") { Plan(profile) }
             } else {
                 if (container.account.available) item(key = "account") { AccountRow(links.account) }
@@ -126,7 +127,7 @@ private fun Who(profile: UserProfile, onEdit: () -> Unit) {
 
 /** Сколько нужно в день: калории крупно, остальное рядом. */
 @Composable
-private fun Norm(t: NutritionTargets) {
+private fun Norm(t: NutritionTargets, why: NoDeficit?) {
     Slab(top = 18.dp, bottom = 18.dp) {
         Text("Норма на день", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         Row(Modifier.padding(top = 2.dp)) {
@@ -147,6 +148,18 @@ private fun Norm(t: NutritionTargets) {
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 12.dp),
         )
+        if (why != null) {
+            Text(
+                when (why) {
+                    NoDeficit.TEEN -> "Без дефицита: до 18 лет есть меньше ради веса не стоит"
+                    NoDeficit.LIGHT -> "Без дефицита: вес и так ниже обычного для вашего роста"
+                    NoDeficit.OLDER -> "Без дефицита: после 65 лет худеть при таком весе не стоит"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.TextSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
 

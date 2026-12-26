@@ -5,6 +5,8 @@ import com.trenapp.ui.screens.fasting.rememberNow
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.ValueUnit
+import com.trenapp.domain.BodyChange
+import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.WeighIn
 import com.trenapp.domain.WeightTrend
 import androidx.compose.foundation.clickable
@@ -88,6 +90,7 @@ fun ProgressScreen(
     onSection: (Int) -> Unit,
     onOpenExercise: (String) -> Unit,
     onOpenStrength: () -> Unit,
+    onOpenLevel: () -> Unit,
     onOpenWeight: () -> Unit,
     onOpenMuscles: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -99,7 +102,7 @@ fun ProgressScreen(
 ) {
     SectionPages(listOf("Обзор", "Календарь", "Советы"), section, onSection) { page ->
         when (page) {
-            0 -> Overview(onOpenExercise, onOpenStrength, onOpenWeight, onOpenMuscles, onOpenHistory, onOpenSession, onOpenAchievements, onOpenReport)
+            0 -> Overview(onOpenExercise, onOpenStrength, onOpenLevel, onOpenWeight, onOpenMuscles, onOpenHistory, onOpenSession, onOpenAchievements, onOpenReport)
             // По сетке пальцем листают месяцы, мимо неё — разделы.
             1 -> CalendarPage(onOpenSession, onOpenDiary)
             else -> AdvicePage()
@@ -108,13 +111,14 @@ fun ProgressScreen(
 }
 
 /**
- * Обзор блоками, лист и полоса по очереди: вес и его путь, последние тренировки, сила, цель и итоги месяца.
+ * Обзор блоками, лист и полоса по очереди: вес и его путь, уровень, последние тренировки, сила, цель и итоги месяца.
  * Подробности открываются на своих экранах.
  */
 @Composable
 private fun Overview(
     onOpenExercise: (String) -> Unit,
     onOpenStrength: () -> Unit,
+    onOpenLevel: () -> Unit,
     onOpenWeight: () -> Unit,
     onOpenMuscles: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -127,6 +131,7 @@ private fun Overview(
     val insights by container.plateau.insights.collectAsStateWithLifecycle(initialValue = null)
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = null)
+    val tape by container.body.measures.collectAsStateWithLifecycle(initialValue = null)
     val count by container.workouts.finishedCount.collectAsStateWithLifecycle(initialValue = null)
     val recent by remember { container.workouts.historyPage(3) }.collectAsStateWithLifecycle(initialValue = null)
     var logOpen by remember { mutableStateOf(false) }
@@ -135,8 +140,9 @@ private fun Overview(
     val w = weights
     val lifts = insights
     val total = count
+    val measures = tape
     // Список сразу целиком: иначе, вернувшись с другого экрана, он не нашёл бы прежнее место и встал бы выше.
-    if (p == null || w == null || lifts == null || total == null || recent == null) return
+    if (p == null || w == null || lifts == null || total == null || recent == null || measures == null) return
     val current = w.lastOrNull { it.weight != null }?.weight ?: p.weightKg
     val strength = lifts.filter { it.status.trend != Trend.NEW }
 
@@ -173,7 +179,7 @@ private fun Overview(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Palette.Ivory,
                             )
-                            Text(weightNote(recent, p, today), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                            Text(weightNote(recent, p, BodyChange.waistDown(measures, today), today), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                         }
                         PillButton("Записать вес", { logOpen = true }, compact = true)
                     }
@@ -181,10 +187,11 @@ private fun Overview(
             }
         }
         if (total > 0) {
+            item(key = "level") { LevelBlock(remember(lifts, p) { overall(lifts, p) }, onOpenLevel) }
             item(key = "history") { RecentWorkouts(recent.orEmpty(), total, onOpenHistory, onOpenSession) }
         }
         item(key = "strength") {
-            Slab(top = 22.dp, bottom = 8.dp) {
+            Block(top = 22.dp, bottom = 8.dp, cardBottom = 6.dp) {
                 val rising = strength.filter { it.status.trend == Trend.RISING }
                 val top = (rising.sortedByDescending { strengthGain(it)?.share ?: 0.0 } + strength.filter { it !in rising }).take(3)
                 HeadLine(
@@ -215,7 +222,7 @@ private fun Overview(
             }
         }
         item(key = "goals") {
-            Block(top = 22.dp, cardBottom = 6.dp) {
+            Slab(top = 22.dp, bottom = 8.dp) {
                 Text(if (com.trenapp.BuildConfig.ACHIEVEMENTS) "Цели и награды" else "Цель и итоги", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                 com.trenapp.ui.screens.motivation.MotivationRows(onOpenAchievements, onOpenReport)
             }
@@ -236,7 +243,7 @@ private fun Overview(
 /** Последние тренировки сразу на экране, вся история — по кнопке. */
 @Composable
 private fun RecentWorkouts(recent: List<SessionSummary>, total: Int, onOpenHistory: () -> Unit, onOpenSession: (Long) -> Unit) {
-    Block(top = 16.dp, bottom = 14.dp, cardBottom = 6.dp) {
+    Slab(top = 18.dp, bottom = 8.dp) {
         Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Последние тренировки", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             if (total > recent.size) HeaderButton("Все $total", onOpenHistory, Modifier.padding(start = 10.dp))
@@ -249,7 +256,7 @@ private fun RecentWorkouts(recent: List<SessionSummary>, total: Int, onOpenHisto
 }
 
 /** Что значит изменение веса для цели; пока данных мало — что нужно, чтобы это сказать. */
-private fun weightNote(recent: List<WeighIn>, p: UserProfile, today: Long): String {
+private fun weightNote(recent: List<WeighIn>, p: UserProfile, waistDown: Double?, today: Long): String {
     val last = recent.lastOrNull() ?: return "Взвесьтесь утром натощак, и здесь начнётся линия"
     if (recent.size < 2) return "После второго появится линия"
     // Месяц без взвешиваний: темп уже ничего не говорит о том, что происходит сейчас.
@@ -259,7 +266,10 @@ private fun weightNote(recent: List<WeighIn>, p: UserProfile, today: Long): Stri
     } else {
         "Темп будет виден после третьего взвешивания"
     }
-    return WeightTrend.note(p.goal, WeightTrend.verdict(p.goal, last.kg, pace), last.kg - recent.first().kg)
+    val verdict = WeightTrend.verdict(NutritionCalculator.safeGoal(p), last.kg, pace)
+    val change = last.kg - recent.first().kg
+    NutritionCalculator.keepWeight(p, verdict)?.let { return WeightTrend.note(it, verdict, change) }
+    return WeightTrend.note(p.goal, verdict, change, waistDown)
 }
 
 /** На сколько вырос рабочий вес (или повторы, секунды) примерно за два месяца. */
@@ -342,7 +352,7 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 )
             }
             itemsIndexed(items, key = { _, it -> it.exercise.id }) { i, x ->
-                val level = StrengthLevels.standing(x.exercise, x.sessions.flatMap { s -> s.sets.map { it.weight to it.reps } }, p.weightKg, p.sex)?.level?.title
+                val level = StrengthLevels.standing(x.exercise, x.doneSets(), p.weightKg, p.sex)?.level?.title
                 LiftRow(x, level?.let { "Уровень: ${it.lowercase()}" }, line = i > 0 || Look.flat, Modifier.cardRow(i == 0, i == items.lastIndex)) { onOpen(x.exercise.id) }
             }
         }
