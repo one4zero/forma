@@ -61,6 +61,10 @@ import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.StatTile
 import com.trenapp.ui.plural
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.onSheet
+import com.trenapp.ui.theme.Look
+import com.trenapp.ui.components.rail
 import com.trenapp.ui.theme.Palette
 import java.time.DayOfWeek
 import java.time.Instant
@@ -199,7 +203,7 @@ internal fun CalendarPage(
     Column(Modifier.fillMaxSize()) {
         // Месяц и стрелки не уезжают при прокрутке.
         Row(
-            Modifier.fillMaxWidth().padding(start = PagePad - 4.dp, end = 12.dp, top = 8.dp),
+            Modifier.fillMaxWidth().padding(start = PagePad - 4.dp, end = 12.dp, top = onSheet(8.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OneLine(
@@ -219,13 +223,13 @@ internal fun CalendarPage(
                 )
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 28.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = listEnd(28.dp))) {
             SegmentedPills(
                 CalendarMode.entries.map { it.title },
                 modeIndex,
                 { modeIndex = it },
-                Modifier.padding(top = 6.dp, bottom = 14.dp),
-                container = Palette.Card,
+                Modifier.rail().padding(top = onSheet(6.dp), bottom = if (Look.flat) 14.dp else 12.dp),
+                container = Palette.Rail,
             )
             Slab(top = 14.dp, bottom = 14.dp) {
                 val marks = MonthMarks(
@@ -260,7 +264,7 @@ internal fun CalendarPage(
                 }
             }
 
-            Slab(Modifier.padding(top = 10.dp)) {
+            Slab(Modifier.padding(top = onSheet(10.dp))) {
                 Text("За месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Spacer(Modifier.height(12.dp))
                 when (mode) {

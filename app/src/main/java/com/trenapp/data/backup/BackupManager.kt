@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.trenapp.data.db.AppDatabase
+import com.trenapp.data.sync.AccountStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,7 @@ import kotlin.system.exitProcess
 /**
  * Резервная копия в файл: zip с базой и настройками профиля. Файл можно сохранить
  * куда угодно через системное окно выбора, в том числе на Google Диск, и восстановить
- * на этом или другом телефоне.
+ * на этом или другом телефоне. Копии прежней FORMA (до 1.4) устроены так же и тоже подходят.
  */
 class BackupManager(private val app: Application, private val db: AppDatabase, private val scope: CoroutineScope) {
 
@@ -109,7 +110,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
             ZipOutputStream(file.outputStream()).use { zip ->
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 val manifest = JSONObject()
-                    .put("app", "FORMA")
+                    .put("app", "KuwatUp")
                     .put("format", FORMAT)
                     .put("dbVersion", sql.version)
                     .put("createdAt", System.currentTimeMillis())
@@ -140,7 +141,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
             val input = app.contentResolver.openInputStream(uri) ?: return@withContext "Не удалось открыть файл"
             input.use { unzip(it, tmp) }
             val newDb = File(tmp, DB_ENTRY)
-            if (!newDb.exists()) return@withContext "Это не копия FORMA: в файле нет данных приложения"
+            if (!newDb.exists()) return@withContext "Это не резервная копия: в файле нет данных приложения"
             if (!isSqlite(newDb)) return@withContext "Файл копии повреждён"
             val version = runCatching {
                 SQLiteDatabase.openDatabase(newDb.path, null, SQLiteDatabase.OPEN_READONLY).use { d ->
@@ -151,7 +152,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
                 }
             }.getOrDefault(-1)
             if (version < 1) return@withContext "Файл копии повреждён"
-            if (version > AppDatabase.VERSION) return@withContext "Копия сделана в более новой версии FORMA. Сначала обновите приложение"
+            if (version > AppDatabase.VERSION) return@withContext "Копия сделана в более новой версии. Сначала обновите приложение"
 
             if (!opens(newDb)) return@withContext "Файл копии повреждён"
 
@@ -171,6 +172,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
                 swap(dbPart, dbFile)
                 listOf("-journal", "-wal", "-shm").forEach { File(dbFile.path + it).delete() }
                 if (prefsPart != null) swap(prefsPart, prefsFile)
+                AccountStore.restored(app)
             }
             null
         } catch (e: Exception) {
@@ -266,7 +268,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
     companion object {
         private const val FORMAT = 1
         private const val TRIAL = "restore_check.db"
-        private const val MANIFEST = "forma.json"
+        private const val MANIFEST = "kuwatup.json"
         private const val DB_ENTRY = "trenapp.db"
         private const val PREFS_ENTRY = "settings.preferences_pb"
         private const val PREFS_PATH = "datastore/settings.preferences_pb"

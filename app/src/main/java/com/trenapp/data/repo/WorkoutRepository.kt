@@ -23,7 +23,9 @@ import com.trenapp.domain.ProgramGenerator
 import com.trenapp.domain.StartingWeights
 import com.trenapp.domain.Suggestion
 import com.trenapp.domain.WorkoutEnd
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,6 +70,9 @@ data class ActiveWorkout(
     /** Все упражнения завершены: осталось завершить саму тренировку. */
     val allFinished: Boolean get() = exercises.isNotEmpty() && exercises.all { it.isFinished }
     val isPaused: Boolean get() = session.pausedAt != null
+
+    /** На чём остановились: начатое упражнение, иначе первое несделанное; null — сделаны все. */
+    val current: WorkoutExercise? get() = exercises.filter { !it.isFinished }.let { left -> left.firstOrNull { e -> e.sets.any { it.isDone } } ?: left.firstOrNull() }
 
     /** Какое по счёту это упражнение за тренировку: считаем начатые раньше него, а не место в списке. */
     fun ordinal(we: WorkoutExercise): Int {
@@ -127,6 +132,9 @@ class WorkoutRepository(
         exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }
 
     val unfinished: Flow<WorkoutSessionEntity?> = dao.observeUnfinished()
+
+    /** Идущая тренировка со всеми подходами. */
+    val running: Flow<ActiveWorkout?> = unfinished.map { it?.id }.distinctUntilChanged().flatMapLatest { id -> if (id == null) flowOf(null) else observe(id) }
 
     val history: Flow<List<SessionSummary>> = dao.observeHistory()
 
@@ -191,6 +199,9 @@ class WorkoutRepository(
 
     /** Начинать тренировку можно по одной: два быстрых нажатия не создадут две. */
     private val starting = Mutex()
+
+    /** Сколько простояли на паузе после последнего отмеченного подхода, мс: это время — не работа и не отдых. */
+    val pausedSinceMark = MutableStateFlow(0L)
 
     /** Тренировка ещё идёт: не завершена и не удалена. */
     suspend fun isRunning(sessionId: Long): Boolean = dao.getSession(sessionId)?.let { it.finishedAt == null } ?: false
@@ -404,6 +415,7 @@ class WorkoutRepository(
     /** Меняет только отметку: вес или повторы, набранные за миг до неё, не затираются. */
     suspend fun toggleDone(set: WorkoutSetEntity): Boolean {
         val done = !set.isDone
+        if (done) pausedSinceMark.value = 0
         dao.setDone(set.id, done, if (done) System.currentTimeMillis() else null)
         if (!done) setClosed(set.sessionId, set.exerciseOrder, false)
         return done
@@ -453,7 +465,9 @@ class WorkoutRepository(
     suspend fun resume(sessionId: Long) {
         val s = dao.getSession(sessionId) ?: return
         val at = s.pausedAt ?: return
-        dao.updateSession(s.copy(pausedAt = null, pausedMs = s.pausedMs + (System.currentTimeMillis() - at).coerceAtLeast(0)))
+        val pause = (System.currentTimeMillis() - at).coerceAtLeast(0)
+        pausedSinceMark.value += pause
+        dao.updateSession(s.copy(pausedAt = null, pausedMs = s.pausedMs + pause))
     }
 
     suspend fun setWarmupDone(sessionId: Long, done: Boolean) {

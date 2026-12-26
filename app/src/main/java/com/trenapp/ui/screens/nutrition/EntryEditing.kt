@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Schedule
@@ -162,33 +162,35 @@ fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
 @Composable
 fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.Card,
-        shape = RoundedCornerShape(10.dp),
-        title = { Text("Во сколько", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
-        text = {
-            TimeInput(
-                state = state,
-                colors = TimePickerDefaults.colors(
-                    timeSelectorSelectedContainerColor = Palette.CardHighest,
-                    timeSelectorUnselectedContainerColor = Palette.Card,
-                    timeSelectorSelectedContentColor = Palette.Ivory,
-                    timeSelectorUnselectedContentColor = Palette.Ivory,
-                ),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) {
-                Text("Готово", style = MaterialTheme.typography.labelLarge, color = Palette.Lime)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
-            }
-        },
-    )
+    OnCard {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Palette.Card,
+            shape = MaterialTheme.shapes.large,
+            title = { Text("Во сколько", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            text = {
+                TimeInput(
+                    state = state,
+                    colors = TimePickerDefaults.colors(
+                        timeSelectorSelectedContainerColor = Palette.CardHighest,
+                        timeSelectorUnselectedContainerColor = Palette.Card,
+                        timeSelectorSelectedContentColor = Palette.Ivory,
+                        timeSelectorUnselectedContentColor = Palette.Ivory,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) {
+                    Text("Готово", style = MaterialTheme.typography.labelLarge, color = Palette.Lime)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text("Отмена", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                }
+            },
+        )
+    }
 }
 
 /** «, клетчатка 2,4 г» — только если она есть. */

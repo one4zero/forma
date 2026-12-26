@@ -35,19 +35,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.trenapp.R
 import com.trenapp.ui.components.wideClick
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 
 /** Что считаем за день: своя иконка и цвет. Линия тише иконки: читают числа, она только подсказывает. */
-enum class Nutrient(val title: String, @param:DrawableRes val icon: Int, val tint: Color, val line: Color) {
-    PROTEIN("Белок", R.drawable.nutrient_protein, Palette.Protein, Color(0xFF5695CE)),
-    WATER("Вода", R.drawable.nutrient_water, Palette.Water, Color(0xFF35ACA4)),
-    FAT("Жиры", R.drawable.nutrient_fat, Palette.Fat, Color(0xFFCC914E)),
-    CARBS("Углеводы", R.drawable.nutrient_carbs, Palette.Carbs, Color(0xFF9C82CC)),
-    FIBER("Клетчатка", R.drawable.nutrient_fiber, Palette.Fiber, Color(0xFF7EA871)),
+enum class Nutrient(val title: String, @param:DrawableRes val icon: Int, private val shade: () -> Color, private val bar: () -> Color) {
+    PROTEIN("Белок", R.drawable.nutrient_protein, { Palette.Protein }, { Palette.ProteinBar }),
+    WATER("Вода", R.drawable.nutrient_water, { Palette.Water }, { Palette.WaterBar }),
+    FAT("Жиры", R.drawable.nutrient_fat, { Palette.Fat }, { Palette.FatBar }),
+    CARBS("Углеводы", R.drawable.nutrient_carbs, { Palette.Carbs }, { Palette.CarbsBar }),
+    FIBER("Клетчатка", R.drawable.nutrient_fiber, { Palette.Fiber }, { Palette.FiberBar });
+
+    val tint: Color get() = shade()
+    val line: Color get() = if (Look.dark) shade().copy(alpha = 0.8f) else bar()
 }
 
 /** Цвет линии калорий: они главные и без своего цвета. */
-val KcalLine = Palette.TextHint
+val KcalLine: Color get() = if (Look.dark) Palette.TextHint else Palette.Fill
 
 /** Стрелка строки, которая открывает подробности. Маленькая и бледная: стоит в каждой строке и не должна спорить с числами. */
 @Composable
@@ -63,9 +67,9 @@ internal fun OpenArrow() = Icon(
 fun QuietLine(progress: Float, color: Color, modifier: Modifier = Modifier) {
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(500), label = "line")
     Box(
-        modifier.fillMaxWidth().height(2.dp).drawBehind {
+        modifier.fillMaxWidth().height(if (!Look.flat) 5.dp else if (Look.dark) 2.dp else 3.dp).drawBehind {
             val round = CornerRadius(size.height / 2)
-            drawRoundRect(Palette.CardHighest, cornerRadius = round)
+            drawRoundRect(if (Look.dark) Palette.CardHighest else Palette.Track, cornerRadius = round)
             if (p > 0f) drawRoundRect(color, size = Size((size.width * p).coerceAtLeast(size.height), size.height), cornerRadius = round)
         },
     )

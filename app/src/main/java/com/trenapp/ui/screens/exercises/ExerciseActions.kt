@@ -191,8 +191,10 @@ internal fun AddExerciseSheet(
                             subtitle = if (has) "Уже есть в этом дне" else exercisesCount(d.exercises.size),
                             onClick = if (has) null else ({
                                 close {
-                                    save { container.programs.addExercise(d.day.id, e.id, it) }
-                                    toast(context, "Добавлено в день «${d.day.name}»")
+                                    save {
+                                        val added = container.programs.addExercise(d.day.id, e.id, it)
+                                        toast(context, if (added) "Добавлено в день «${d.day.name}»" else "Этого дня уже нет: программа сменилась")
+                                    }
                                 }
                             }),
                         )

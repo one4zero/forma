@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Только для аккаунта: вход через Google и синхронизация между телефонами. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Сигнал «отдых закончился», когда приложение свёрнуто или экран погашен. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -53,9 +55,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="false"
+        android:usesCleartextTraffic="${cleartext}"
         android:theme="@style/Theme.TrenApp">
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:screenOrientation="portrait"
             android:launchMode="singleTop"
@@ -68,6 +72,7 @@
         <!-- Health Connect: зачем приложению пульс. До Android 13 — по своему действию, с 14 — через VIEW_PERMISSION_USAGE. -->
         <activity
             android:name=".HealthRationaleActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:theme="@style/Theme.TrenApp">
             <intent-filter>

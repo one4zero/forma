@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.ui.components.OnCard
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -91,6 +92,7 @@ import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.plural
+import com.trenapp.ui.components.underColor
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -133,7 +135,7 @@ fun WeightScreen(onBack: () -> Unit) {
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val weights by container.body.weights.collectAsStateWithLifecycle(initialValue = null)
-    Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         BackBar(onBack)
         val p = profile
         val w = weights
@@ -311,6 +313,7 @@ private fun WeightChart(points: List<WeighIn>) {
     val d0 = points.first().epochDay
     val span = (points.last().epochDay - d0).coerceAtLeast(1)
     val axis = AxisStyle
+    val under = underColor()
     val desc = "График веса: от ${formatKg(points.first().kg)} до ${formatKg(points.last().kg)} кг"
 
     Canvas(
@@ -388,7 +391,7 @@ private fun WeightChart(points: List<WeighIn>) {
                 strokeWidth = 1.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
             )
-            drawCircle(Palette.Ground, radius = 7.dp.toPx(), center = Offset(px, y(p.kg)))
+            drawCircle(under, radius = 7.dp.toPx(), center = Offset(px, y(p.kg)))
             drawCircle(Palette.Ivory, radius = 5.dp.toPx(), center = Offset(px, y(p.kg)))
             val text = measurer.measure(
                 "${formatKg(p.kg)} кг, ${LocalDate.ofEpochDay(p.epochDay).format(shortDate)}",
@@ -477,39 +480,41 @@ internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Uni
                 },
             )
         }
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { day = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                    picking = false
-                }) { Text("Выбрать", color = Palette.Lime) }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Отмена", color = Palette.TextSecondary) } },
-            colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
-        ) {
-            run {
-                DatePicker(
-                    state = state,
-                    showModeToggle = false,
-                    title = {
-                        Text(
-                            "Дата взвешивания",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Palette.TextSecondary,
-                            modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                        )
-                    },
-                    headline = {
-                        val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                        Text(
-                            picked?.format(longDate)?.replaceFirstChar { it.uppercase() } ?: "Выберите день",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = Palette.Ivory,
-                            modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                        )
-                    },
-                )
+        OnCard {
+            DatePickerDialog(
+                onDismissRequest = { picking = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { day = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                        picking = false
+                    }) { Text("Выбрать", color = Palette.Lime) }
+                },
+                dismissButton = { TextButton(onClick = { picking = false }) { Text("Отмена", color = Palette.TextSecondary) } },
+                colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
+            ) {
+                run {
+                    DatePicker(
+                        state = state,
+                        showModeToggle = false,
+                        title = {
+                            Text(
+                                "Дата взвешивания",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Palette.TextSecondary,
+                                modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                            )
+                        },
+                        headline = {
+                            val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                            Text(
+                                picked?.format(longDate)?.replaceFirstChar { it.uppercase() } ?: "Выберите день",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Palette.Ivory,
+                                modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -518,65 +523,67 @@ internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-    ) {
-        Column(Modifier.padding(horizontal = PagePad).navigationBarsPadding()) {
-            Text("Взвешивания", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Справа — разница с предыдущим взвешиванием.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextSecondary,
-            )
-            Spacer(Modifier.height(8.dp))
-            val rows = weights.asReversed()
-            var asking by remember { mutableStateOf<WeighIn?>(null) }
-            asking?.let { w ->
-                com.trenapp.ui.components.ConfirmDialog(
-                    title = "Удалить взвешивание?",
-                    text = "${formatKg(w.kg)} кг, ${LocalDate.ofEpochDay(w.epochDay).format(longDate)}.",
-                    confirm = "Удалить",
-                    destructive = true,
-                    onConfirm = {
-                        asking = null
-                        onDelete(w.epochDay)
-                    },
-                    onDismiss = { asking = null },
+    OnCard {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
+        ) {
+            Column(Modifier.padding(horizontal = PagePad).navigationBarsPadding()) {
+                Text("Взвешивания", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Справа — разница с предыдущим взвешиванием.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
                 )
-            }
-            Text(
-                "Чтобы удалить ошибочное взвешивание, нажмите на него.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextHint,
-            )
-            Spacer(Modifier.height(4.dp))
-            LazyColumn(Modifier.heightIn(max = 520.dp)) {
-                items(rows.size, key = { rows[it].epochDay }) { i ->
-                    val p = rows[i]
-                    val prev = rows.getOrNull(i + 1)
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { asking = p },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${formatKg(p.kg)} кг", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                            Text(
-                                LocalDate.ofEpochDay(p.epochDay).format(longDate),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Palette.TextSecondary,
-                            )
-                        }
-                        if (prev != null) {
-                            Text(signed(p.kg - prev.kg), style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                Spacer(Modifier.height(8.dp))
+                val rows = weights.asReversed()
+                var asking by remember { mutableStateOf<WeighIn?>(null) }
+                asking?.let { w ->
+                    com.trenapp.ui.components.ConfirmDialog(
+                        title = "Удалить взвешивание?",
+                        text = "${formatKg(w.kg)} кг, ${LocalDate.ofEpochDay(w.epochDay).format(longDate)}.",
+                        confirm = "Удалить",
+                        destructive = true,
+                        onConfirm = {
+                            asking = null
+                            onDelete(w.epochDay)
+                        },
+                        onDismiss = { asking = null },
+                    )
+                }
+                Text(
+                    "Чтобы удалить ошибочное взвешивание, нажмите на него.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextHint,
+                )
+                Spacer(Modifier.height(4.dp))
+                LazyColumn(Modifier.heightIn(max = 520.dp)) {
+                    items(rows.size, key = { rows[it].epochDay }) { i ->
+                        val p = rows[i]
+                        val prev = rows.getOrNull(i + 1)
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { asking = p },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${formatKg(p.kg)} кг", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                                Text(
+                                    LocalDate.ofEpochDay(p.epochDay).format(longDate),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Palette.TextSecondary,
+                                )
+                            }
+                            if (prev != null) {
+                                Text(signed(p.kg - prev.kg), style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                            }
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }

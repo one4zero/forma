@@ -48,7 +48,9 @@ import com.trenapp.ui.theme.Palette
 fun rememberDigestArt(): DigestArt {
     val context = LocalContext.current
     val density = LocalDensity.current
-    return remember(density) { DigestArt(thinFace(context), density.density) { with(density) { it.sp.toDp().value } } }
+    val shades = Palette.now
+    val ground = underColor()
+    return remember(density, shades, ground) { DigestArt(thinFace(context), density.density, shades, ground) { with(density) { it.sp.toDp().value } } }
 }
 
 /**

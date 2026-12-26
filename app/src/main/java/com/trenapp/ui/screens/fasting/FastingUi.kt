@@ -1,10 +1,11 @@
 package com.trenapp.ui.screens.fasting
 
+import com.trenapp.ui.components.wideClick
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -38,7 +39,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -86,6 +86,7 @@ import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.StepperRow
 import com.trenapp.ui.components.TonalButton
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -165,8 +166,8 @@ fun FastLine(state: FastState, onClick: () -> Unit, modifier: Modifier = Modifie
     Column(
         modifier
             .fillMaxWidth()
-            .clip(ControlShape)
-            .clickable(onClick = onClick)
+            // Без запаса по бокам скругление срезало бы концы шкалы.
+            .wideClick(onClick = onClick)
             .padding(vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,15 +237,16 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = PagePad),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(onSheet(12.dp)),
         ) {
             Text(
                 "В дни поста еда — сухур до рассвета и ифтар после заката. Время считается по городу.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
+                modifier = Modifier.padding(bottom = 12.dp - onSheet(12.dp)),
             )
             // Город.
             SoftCard(padding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
@@ -340,7 +342,7 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                 QuietLink("Другие даты подряд", { addPeriod = true }, Modifier.offset(x = (-6).dp))
             }
             // Сверка с мечетью: метод и поправки нужны редко, поэтому свёрнуты.
-            SoftCard(Modifier.animateContentSize(), padding = PaddingValues(top = 2.dp, bottom = 2.dp)) {
+            SoftCard(padding = PaddingValues(top = 2.dp, bottom = 2.dp), animated = true) {
                 val adjusted = s.method != FajrMethod.DUM_RF || s.suhoorOffsetMin > 0 || s.iftarOffsetMin > 0
                 Row(
                     Modifier
@@ -452,77 +454,79 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
     var lat by remember { mutableStateOf(current?.lat?.toString().orEmpty()) }
     var lon by remember { mutableStateOf(current?.lon?.toString().orEmpty()) }
     val found = remember(query) { Cities.search(query) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.Card,
-        shape = RoundedCornerShape(10.dp),
-        title = { Text(if (custom) "Свои координаты" else "Город", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
-        text = {
-            if (custom) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Широта и долгота в градусах, например 55,75 и 37,62. Их можно взять в картах: долгое нажатие на точку.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.TextSecondary,
-                    )
-                    CoordField("Широта", lat) { lat = it }
-                    CoordField("Долгота", lon) { lon = it }
-                }
-            } else {
-                Column {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text("Найти город", color = Palette.TextHint) },
-                        colors = fieldColors(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                        items(found, key = { it.name }) { c ->
-                            val selected = current != null && Cities.isNear(current, c)
-                            Surface(onClick = { onPick(c) }, color = if (selected) Palette.CardHighest else Palette.CardHigh, shape = ControlShape) {
-                                Text(
-                                    c.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = Palette.Ivory,
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                                )
+    OnCard {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Palette.Card,
+            shape = MaterialTheme.shapes.large,
+            title = { Text(if (custom) "Свои координаты" else "Город", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            text = {
+                if (custom) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Широта и долгота в градусах, например 55,75 и 37,62. Их можно взять в картах: долгое нажатие на точку.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.TextSecondary,
+                        )
+                        CoordField("Широта", lat) { lat = it }
+                        CoordField("Долгота", lon) { lon = it }
+                    }
+                } else {
+                    Column {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            placeholder = { Text("Найти город", color = Palette.TextHint) },
+                            colors = fieldColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                            items(found, key = { it.name }) { c ->
+                                val selected = current != null && Cities.isNear(current, c)
+                                Surface(onClick = { onPick(c) }, color = if (selected) Palette.CardHighest else Palette.CardHigh, shape = ControlShape) {
+                                    Text(
+                                        c.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Palette.Ivory,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                                    )
+                                }
                             }
-                        }
-                        if (found.isEmpty()) {
-                            item {
-                                Text(
-                                    "Такого города нет в списке. Выберите ближайший или введите координаты.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Palette.TextSecondary,
-                                    modifier = Modifier.padding(vertical = 12.dp),
-                                )
+                            if (found.isEmpty()) {
+                                item {
+                                    Text(
+                                        "Такого города нет в списке. Выберите ближайший или введите координаты.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Palette.TextSecondary,
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            if (custom) {
-                val la = lat.replace(',', '.').toDoubleOrNull()
-                val lo = lon.replace(',', '.').toDoubleOrNull()
-                val ok = la != null && lo != null && la in -70.0..70.0 && lo in -180.0..180.0
-                TextButton(onClick = { if (ok) onPick(Cities.custom(la!!, lo!!)) }, enabled = ok) {
-                    Text("Готово", color = if (ok) Palette.Lime else Palette.TextHint)
+            },
+            confirmButton = {
+                if (custom) {
+                    val la = lat.replace(',', '.').toDoubleOrNull()
+                    val lo = lon.replace(',', '.').toDoubleOrNull()
+                    val ok = la != null && lo != null && la in -70.0..70.0 && lo in -180.0..180.0
+                    TextButton(onClick = { if (ok) onPick(Cities.custom(la!!, lo!!)) }, enabled = ok) {
+                        Text("Готово", color = if (ok) Palette.Lime else Palette.TextHint)
+                    }
+                } else {
+                    TextButton(onClick = { custom = true }) { Text("Свои координаты", color = Palette.TextSecondary) }
                 }
-            } else {
-                TextButton(onClick = { custom = true }) { Text("Свои координаты", color = Palette.TextSecondary) }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { if (custom) custom = false else onDismiss() }) {
-                Text(if (custom) "К списку" else "Отмена", color = Palette.TextSecondary)
-            }
-        },
-    )
+            },
+            dismissButton = {
+                TextButton(onClick = { if (custom) custom = false else onDismiss() }) {
+                    Text(if (custom) "К списку" else "Отмена", color = Palette.TextSecondary)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -551,39 +555,41 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 
 @Composable
 private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.Card,
-        shape = RoundedCornerShape(10.dp),
-        title = { Text("Как считать рассвет", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
-        text = {
-            Column {
-                Text(
-                    "Духовные управления считают рассвет при разном положении солнца. Выберите то, по которому составлено расписание вашей мечети.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
-                Spacer(Modifier.height(8.dp))
-                FajrMethod.entries.forEach { m ->
-                    Surface(onClick = { onPick(m) }, color = Palette.CardHigh, shape = ControlShape) {
-                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = m == current,
-                                onClick = { onPick(m) },
-                                colors = RadioButtonDefaults.colors(selectedColor = Palette.Ivory, unselectedColor = Palette.TextHint),
-                            )
-                            Column {
-                                Text(m.title, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
-                                Text("${formatAngle(m.angle)}°", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+    OnCard {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Palette.Card,
+            shape = MaterialTheme.shapes.large,
+            title = { Text("Как считать рассвет", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            text = {
+                Column {
+                    Text(
+                        "Духовные управления считают рассвет при разном положении солнца. Выберите то, по которому составлено расписание вашей мечети.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FajrMethod.entries.forEach { m ->
+                        Surface(onClick = { onPick(m) }, color = Palette.CardHigh, shape = ControlShape) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = m == current,
+                                    onClick = { onPick(m) },
+                                    colors = RadioButtonDefaults.colors(selectedColor = Palette.Ivory, unselectedColor = Palette.TextHint),
+                                )
+                                Column {
+                                    Text(m.title, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+                                    Text("${formatAngle(m.angle)}°", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть", color = Palette.TextSecondary) } },
-    )
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть", color = Palette.TextSecondary) } },
+        )
+    }
 }
 
 @Composable

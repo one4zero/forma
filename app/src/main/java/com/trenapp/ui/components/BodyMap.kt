@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -100,7 +101,7 @@ internal val muscleTones = listOf(Palette.MuscleLight, Palette.MuscleMid, Palett
  * @param strength нагрузка на мышцу от 0 (светло-розовая) до 1 (тёмно-красная); кого нет, тот не работал
  */
 fun BodySide.painted(strength: Map<Muscle, Float>, selected: Muscle? = null): Bitmap {
-    val pixels = BodyPainter.paint(this, strength, muscleTones, selected, Palette.Ivory.toArgb())
+    val pixels = BodyPainter.paint(this, strength, muscleTones, selected, Color.White.toArgb())
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).apply { setHasMipMap(true) }
 }
 

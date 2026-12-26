@@ -1,11 +1,8 @@
 package com.trenapp
 
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import com.trenapp.domain.AppVisibility
@@ -14,14 +11,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.trenapp.ui.AppRoot
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.TrenTheme
+import com.trenapp.ui.theme.dress
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        Look.follow(resources.configuration)
+        dress()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) readOpenWorkout(intent)
         setContent {
@@ -51,6 +48,7 @@ class MainActivity : ComponentActivity() {
             if (container.workouts.unfinished.first() != null) WorkoutLive.start(this@MainActivity)
         }
         container.heartRate.retry()
+        container.account.onOpen()
         // Часы выгружают пульс в Health Connect с задержкой: подтягиваем его к прошлым кардио.
         container.appScope.launch { container.pulse.fillMissing() }
     }
@@ -63,5 +61,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         AppVisibility.started = (AppVisibility.started - 1).coerceAtLeast(0)
+        (application as TrenApp).container.account.onClose()
     }
 }

@@ -22,6 +22,9 @@ import com.trenapp.domain.WeighIn
 import com.trenapp.domain.formatKg
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.components.fullBleed
+import com.trenapp.ui.components.LocalOnCard
+import com.trenapp.ui.components.CardPad
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -75,12 +78,14 @@ fun WeightPath(points: List<WeighIn>, today: Long, modifier: Modifier = Modifier
     val caption = with(LocalDensity.current) { maxOf(start.size.height, end.size.height).toDp() }
     val rise = 52.dp
     val gap = 7.dp
+    // На карточках линия идёт внутри карточки, и полосы под ней нет.
+    val pad = if (LocalOnCard.current) CardPad else PagePad
     Canvas(
-        modifier.fullBleed().fillMaxWidth().height(caption + gap + rise + 14.dp).semantics {
+        modifier.fullBleed(pad).fillMaxWidth().height(caption + gap + rise + 14.dp).semantics {
             contentDescription = "Вес с ${formatKg(first.kg)} до ${formatKg(last.kg)} кг. Открыть график"
         },
     ) {
-        val left = PagePad.toPx()
+        val left = pad.toPx()
         val r = 5.5.dp.toPx()
         val right = size.width - left - r
         val top = (caption + gap).toPx()
@@ -97,7 +102,7 @@ fun WeightPath(points: List<WeighIn>, today: Long, modifier: Modifier = Modifier
             lineTo(0f, size.height)
             close()
         }
-        drawPath(ground, Palette.Slab)
+        if (Look.flat) drawPath(ground, Palette.Slab)
         drawPath(line, Palette.Fill, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawCircle(Palette.Ivory, r, Offset(xs.last(), ys.last()))
 

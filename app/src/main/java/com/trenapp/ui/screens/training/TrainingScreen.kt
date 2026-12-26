@@ -45,6 +45,10 @@ import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.trenapp.ui.components.FilterPill
 import com.trenapp.ui.components.SectionPages
+import com.trenapp.ui.components.CardGap
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.cardRow
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -117,13 +121,13 @@ fun ExerciseLibrary(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(bottom = listEnd()),
     ) {
         item {
             TextField(
                 value = query,
                 onValueChange = { vm.query.value = it },
-                modifier = Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = if (Look.flat) PagePad else CardGap, end = if (Look.flat) PagePad else CardGap, top = if (Look.flat) 14.dp else 0.dp),
                 placeholder = { Text("Найти упражнение или мышцу", color = Palette.TextHint) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
                 trailingIcon = {
@@ -154,7 +158,7 @@ fun ExerciseLibrary(
                     frames = container.exerciseImages.frames(s.exercise.id),
                     title = s.exercise.name,
                     note = com.trenapp.ui.screens.exercises.similarNote(s),
-                    modifier = Modifier.padding(horizontal = PagePad),
+                    modifier = Modifier.padding(horizontal = PagePad).cardRow(i == 0, i == similar.lastIndex),
                     line = i > 0,
                     onClick = { onSelect(s.exercise.id) },
                 )
@@ -188,17 +192,17 @@ fun ExerciseLibrary(
             items.groupBy { it.bodyPart }.forEach { (bp, list) ->
                 item(key = "h_${bp.name}") {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = 24.dp, bottom = 6.dp),
+                        Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = if (Look.flat) 24.dp else 12.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(bp.title, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
                         Text("${list.size}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
                     }
                 }
-                itemsIndexed(list, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0) { onSelect(e.id) } }
+                itemsIndexed(list, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0, i == list.lastIndex) { onSelect(e.id) } }
             }
         } else {
-            itemsIndexed(items, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0) { onSelect(e.id) } }
+            itemsIndexed(items, key = { _, e -> e.id }) { i, e -> ExerciseRow(e, container.exerciseImages, i > 0, i == items.lastIndex) { onSelect(e.id) } }
         }
     }
 }
@@ -212,12 +216,12 @@ private fun LibraryTitle(text: String, note: String?) {
 }
 
 @Composable
-private fun ExerciseRow(e: Exercise, images: ExerciseImages, line: Boolean, onClick: () -> Unit) {
+private fun ExerciseRow(e: Exercise, images: ExerciseImages, line: Boolean, last: Boolean, onClick: () -> Unit) {
     DrawingRow(
         frames = images.frames(e.id),
         title = e.name,
         note = (listOf(e.equipment.title) + e.primary.map { it.title.lowercase() }).joinToString(", "),
-        modifier = Modifier.padding(horizontal = PagePad),
+        modifier = Modifier.padding(horizontal = PagePad).cardRow(!line, last),
         line = line,
         onClick = onClick,
     )

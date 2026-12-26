@@ -52,6 +52,8 @@ import com.trenapp.ui.components.FactPill
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.SectionTitle
 import com.trenapp.ui.components.SoftCard
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -88,8 +90,8 @@ fun ExerciseDetailScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = PagePad),
         ) {
             Text(
@@ -132,12 +134,10 @@ fun ExerciseDetailScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            ExerciseFrames(frames)
-            Spacer(Modifier.height(12.dp))
+            Block(Modifier.padding(top = 12.dp - onSheet(12.dp)), top = 20.dp, bottom = 12.dp) { ExerciseFrames(frames) }
             if (e.cautions.isNotEmpty()) {
                 Cautions(e.cautions)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(onSheet(12.dp)))
             }
             Muscles(e)
             Steps(e.steps)
@@ -160,15 +160,17 @@ fun ExerciseDetailScreen(
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
                 )
-                similar.forEachIndexed { i, s ->
-                    DrawingRow(
-                        frames = container.exerciseImages.frames(s.exercise.id),
-                        title = s.exercise.name,
-                        note = similarNote(s),
-                        line = i > 0,
-                        label = "Что сделать с упражнением",
-                        onClick = { similarOpen = s.exercise },
-                    )
+                Block(Modifier.padding(top = 12.dp - onSheet(12.dp)), cardTop = 4.dp, cardBottom = 4.dp) {
+                    similar.forEachIndexed { i, s ->
+                        DrawingRow(
+                            frames = container.exerciseImages.frames(s.exercise.id),
+                            title = s.exercise.name,
+                            note = similarNote(s),
+                            line = i > 0,
+                            label = "Что сделать с упражнением",
+                            onClick = { similarOpen = s.exercise },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(32.dp))

@@ -67,7 +67,7 @@ private fun SignalsBlock(status: SignalStatus, signals: Pair<Boolean, Boolean>) 
     val container = appContainer()
     val scope = rememberCoroutineScope()
 
-    SettingsBlock("Сигналы", "Конец отдыха и времени планки, даже если FORMA свёрнута или экран погашен.", band = true) {
+    SettingsBlock("Сигналы", "Конец отдыха и времени планки, даже если приложение свёрнуто или экран погашен.", band = true) {
         SwitchRow("Звук", "Короткий сигнал, за 10 секунд тихий", signals.first) { on -> scope.launch { container.profileStore.setSound(on) } }
         Hairline()
         SwitchRow("Вибрация", null, signals.second) { on -> scope.launch { container.profileStore.setVibration(on) } }
@@ -124,7 +124,7 @@ private fun OutsideBlock(status: SignalStatus, capsule: Boolean, liveIcon: Boole
     val scope = rememberCoroutineScope()
     val shown = status.overlay && capsule
 
-    SettingsBlock("Когда FORMA свёрнута", null, band = true) {
+    SettingsBlock("Когда приложение свёрнуто", null, band = true) {
         SwitchRow(
             "Таймер у камеры",
             if (status.overlay) "Отдых в небольшой капсуле вверху экрана" else "Отдых в капсуле вверху экрана. Понадобится разрешение «Поверх других приложений»",
@@ -136,7 +136,7 @@ private fun OutsideBlock(status: SignalStatus, capsule: Boolean, liveIcon: Boole
         if (shown) {
             // Это уведомление шлёт сама система, и приложение убрать его не может: подсказываем, где оно скрывается.
             Text(
-                "Android при этом пишет «FORMA поверх других приложений». Чтобы скрыть, зажмите это уведомление в шторке.",
+                "Android при этом пишет «KuwatUp поверх других приложений». Чтобы скрыть, зажмите это уведомление в шторке.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextHint,
                 modifier = Modifier.padding(end = 56.dp, bottom = 10.dp),

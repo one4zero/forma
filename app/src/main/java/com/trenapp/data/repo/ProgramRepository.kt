@@ -106,7 +106,7 @@ class ProgramRepository(
         val reentryWeeks = profile.trainingBreak.reentryWeeks
         val startedAt = previous?.startedAt?.takeIf { reentryWeeks > 0 && reentryDaysLeft(previous, now) > 0 } ?: now
         // Выбрали другое число тренировок в неделю: это и есть новые данные профиля.
-        if (daysPerWeek != profile.daysPerWeek) store.save(profile.copy(daysPerWeek = daysPerWeek))
+        if (daysPerWeek != profile.daysPerWeek) store.update { it.copy(daysPerWeek = daysPerWeek) }
         val program = ProgramEntity(
             name = generated.name,
             description = generated.description,
@@ -146,13 +146,14 @@ class ProgramRepository(
         if (program.reentryWeeks <= 0 || reentryDaysLeft(program) > 0) return
         val profile = store.profile.first()
         // Сначала профиль: если прервёт на середине, в следующий раз доделаем.
-        if (profile.trainingBreak != TrainingBreak.NONE) store.save(profile.copy(trainingBreak = TrainingBreak.NONE))
+        if (profile.trainingBreak != TrainingBreak.NONE) store.update { it.copy(trainingBreak = TrainingBreak.NONE) }
         dao.updateProgram(program.copy(reentryWeeks = 0))
     }
 
-    suspend fun replaceExercise(programExerciseId: Long, newExerciseId: String, profile: UserProfile) {
-        val pe = dao.getProgramExercise(programExerciseId) ?: return
-        val e = exerciseDao.get(newExerciseId)?.toModel() ?: return
+    /** @return false — этого места в программе уже нет: её успели сменить, здесь или на другом телефоне */
+    suspend fun replaceExercise(programExerciseId: Long, newExerciseId: String, profile: UserProfile): Boolean {
+        val pe = dao.getProgramExercise(programExerciseId) ?: return false
+        val e = exerciseDao.get(newExerciseId)?.toModel() ?: return false
         val old = exerciseDao.get(pe.exerciseId)?.toModel()
         val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
         dao.updateProgramExercise(
@@ -170,17 +171,18 @@ class ProgramRepository(
                 },
             ),
         )
+        return true
     }
 
-    suspend fun addExercise(dayId: Long, exerciseId: String, profile: UserProfile) {
-        val e = exerciseDao.get(exerciseId)?.toModel() ?: return
+    /** @return false — дня уже нет: программу успели сменить, здесь или на другом телефоне */
+    suspend fun addExercise(dayId: Long, exerciseId: String, profile: UserProfile): Boolean {
+        val e = exerciseDao.get(exerciseId)?.toModel() ?: return false
         val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
-        val order = (dao.getDayExercises(dayId).maxOfOrNull { it.orderIndex } ?: -1) + 1
-        dao.insertProgramExercise(
+        return dao.addToDay(
             ProgramExerciseEntity(
                 dayId = dayId,
                 exerciseId = e.id,
-                orderIndex = order,
+                orderIndex = 0,
                 sets = plan.sets,
                 repsMin = plan.repsMin,
                 repsMax = plan.repsMax,

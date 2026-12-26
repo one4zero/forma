@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
@@ -67,6 +67,8 @@ fun NumberField(
     dimmed: Boolean = false,
     /** Подход, который делают сейчас: поле на полосе, число крупно слева, единица рядом. */
     big: Boolean = false,
+    /** Фон поля: на полосе и вне её он разный, иначе поле сливается. */
+    container: Color = Palette.Field,
 ) {
     val number = if (big) Figure.field.capped() else MaterialTheme.typography.titleMedium
     val focus = LocalFocusManager.current
@@ -117,7 +119,7 @@ fun NumberField(
         BoxWithConstraints(
             modifier
                 .clip(ControlShape)
-                .background(Palette.Field)
+                .background(container)
                 .then(if (focused) Modifier.border(2.dp, Palette.Lime, ControlShape) else Modifier)
                 // Нажимают на всё поле, а не только на цифры. Клавиатуру зовём сами: если её спрятали
                 // жестом «назад», поле остаётся в фокусе и второй раз её не поднимает.
@@ -149,7 +151,7 @@ fun NumberField(
         Column(
             modifier
                 .clip(ControlShape)
-                .background(if (dimmed) Palette.Card else Palette.Field)
+                .background(if (dimmed) Palette.Card else container)
                 .heightIn(min = 54.dp)
                 .padding(top = 2.dp, bottom = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -173,32 +175,34 @@ fun ConfirmDialog(
     destructive: Boolean = false,
     content: (@Composable () -> Unit)? = null,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.Card,
-        shape = RoundedCornerShape(10.dp),
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory) },
-        text = {
-            // Окно с полями ввода может не влезть над клавиатурой: прокручивается.
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                if (content != null) {
-                    Spacer(Modifier.height(16.dp))
-                    content()
+    OnCard {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Palette.Card,
+            shape = MaterialTheme.shapes.large,
+            title = { Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory) },
+            text = {
+                // Окно с полями ввода может не влезть над клавиатурой: прокручивается.
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                    if (content != null) {
+                        Spacer(Modifier.height(16.dp))
+                        content()
+                    }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirm, style = MaterialTheme.typography.labelLarge, color = if (destructive) Palette.Danger else Palette.Lime)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(dismiss, style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
-            }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirm) {
+                    Text(confirm, style = MaterialTheme.typography.labelLarge, color = if (destructive) Palette.Danger else Palette.Lime)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(dismiss, style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                }
+            },
+        )
+    }
 }
 
 fun formatTimer(ms: Long): String {

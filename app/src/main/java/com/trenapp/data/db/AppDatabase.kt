@@ -53,6 +53,8 @@ interface ExerciseDao {
         MealEntryEntity::class,
         WaterEntryEntity::class,
         PlateauStepEntity::class,
+        SyncRowEntity::class,
+        SyncStateEntity::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -65,10 +67,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun foodDao(): FoodDao
     abstract fun diaryDao(): DiaryDao
     abstract fun plateauDao(): PlateauDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 9
+        const val VERSION = 10
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -182,6 +185,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Учёт записей для синхронизации. Заполняет его и ставит триггеры [SyncSchema.install] при открытии базы. */
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) = SYNC_TABLES.forEach(db::execSQL)
+        }
+
+        internal val SYNC_TABLES = listOf(
+            "CREATE TABLE IF NOT EXISTS `sync_rows` (`tbl` TEXT NOT NULL, `rowKey` TEXT NOT NULL, `uid` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, `syncedAt` INTEGER NOT NULL DEFAULT 0, `deleted` INTEGER NOT NULL DEFAULT 0, `part` TEXT NOT NULL DEFAULT '', " +
+                "PRIMARY KEY(`tbl`, `rowKey`))",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_rows_tbl_uid` ON `sync_rows` (`tbl`, `uid`)",
+            "CREATE INDEX IF NOT EXISTS `index_sync_rows_part` ON `sync_rows` (`part`)",
+            "CREATE TABLE IF NOT EXISTS `sync_state` (`id` INTEGER NOT NULL, `applying` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        )
+
         private const val PLATEAU_TABLE = "CREATE TABLE IF NOT EXISTS `plateau_steps` (" +
             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `exerciseId` TEXT, `kind` TEXT NOT NULL, " +
             "`appliedAt` INTEGER NOT NULL, `untilAt` INTEGER, `closedAt` INTEGER, `sessionId` INTEGER, " +
@@ -190,7 +207,10 @@ abstract class AppDatabase : RoomDatabase() {
         /** @param name другое имя — для пробы: открывается ли файл резервной копии */
         fun create(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) = SyncSchema.install(db)
+                })
                 // Без WAL вся база лежит в одном файле: так её целиком забирает резервная копия Android
                 // и ручная копия в файл. Данных мало, скорость не страдает.
                 .setJournalMode(JournalMode.TRUNCATE)

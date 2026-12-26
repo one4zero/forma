@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +57,9 @@ import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.exercisesCount
+import com.trenapp.ui.components.cardRow
+import com.trenapp.ui.components.onSheet
+import com.trenapp.ui.components.listEnd
 import com.trenapp.ui.theme.Palette
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -82,7 +84,7 @@ fun ProgramOverviewScreen(
     var renaming by remember { mutableStateOf<ProgramDayView?>(null) }
     val listState = rememberLazyListState()
 
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         com.trenapp.ui.components.BackBar(onBack)
         val p = program ?: return@Column
         // Индекс первой строки каждого дня в списке: шапка и вкладки занимают 0 и 1.
@@ -104,7 +106,7 @@ fun ProgramOverviewScreen(
         LazyColumn(
             Modifier.weight(1f),
             state = listState,
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(bottom = listEnd()),
         ) {
             item { OverviewHeader(p) }
             stickyHeader {
@@ -127,7 +129,7 @@ fun ProgramOverviewScreen(
                         frames = container.exerciseImages.frames(pe.exercise.id),
                         title = pe.exercise.name,
                         note = planLabel(pe),
-                        modifier = Modifier.padding(horizontal = PagePad),
+                        modifier = Modifier.padding(horizontal = PagePad).cardRow(i == 0, i == d.exercises.lastIndex),
                         line = i > 0,
                         onClick = { sheetFor = pe.item.id },
                     )
@@ -136,7 +138,7 @@ fun ProgramOverviewScreen(
                     TonalButton(
                         "Добавить упражнение",
                         { onAdd(d.day.id) },
-                        Modifier.fillMaxWidth().padding(horizontal = PagePad, vertical = 14.dp),
+                        Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = onSheet(14.dp), bottom = 14.dp),
                         icon = Icons.Rounded.Add,
                     )
                 }

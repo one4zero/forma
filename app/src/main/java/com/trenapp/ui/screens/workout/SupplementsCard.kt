@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.imePadding
@@ -147,31 +148,33 @@ fun SupplementsSheet(
 ) {
     val spans = rememberSessionSpans(day)
     val isToday = day == LocalDate.now().toEpochDay()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-    ) {
-        // Своё число набирают на клавиатуре: меню поднимается над ней и прокручивается.
-        Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-            Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
-            SupplementsCardBody(
-                title = "",
-                note = null,
-                entries = emptyList(),
-                logDay = day,
-                timingChoices = IntakeTiming.entries,
-                defaultTiming = if (isToday) IntakeLink.suggest(System.currentTimeMillis(), spans) else IntakeTiming.NONE,
-                explicitDefault = false,
-                onOther = { onDismiss(); onOther(MealType.SUPPLEMENTS, day) },
-                onEditPortion = null,
-                sessions = spans,
-                modifier = Modifier.padding(end = 8.dp),
-                plain = true,
-                onAdded = onDismiss,
-            )
-            SupplementTips()
+    OnCard {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
+        ) {
+            // Своё число набирают на клавиатуре: меню поднимается над ней и прокручивается.
+            Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
+                Text("Спортпит", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+                SupplementsCardBody(
+                    title = "",
+                    note = null,
+                    entries = emptyList(),
+                    logDay = day,
+                    timingChoices = IntakeTiming.entries,
+                    defaultTiming = if (isToday) IntakeLink.suggest(System.currentTimeMillis(), spans) else IntakeTiming.NONE,
+                    explicitDefault = false,
+                    onOther = { onDismiss(); onOther(MealType.SUPPLEMENTS, day) },
+                    onEditPortion = null,
+                    sessions = spans,
+                    modifier = Modifier.padding(end = 8.dp),
+                    plain = true,
+                    onAdded = onDismiss,
+                )
+                SupplementTips()
+            }
         }
     }
 }
@@ -388,8 +391,8 @@ private fun EntryDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var timing by remember(e.id) { mutableStateOf(current) }
-    var touched by remember(e.id) { mutableStateOf(false) }
+    // Только то, что выбрали сами: тренировки догружаются позже, и до тех пор «когда» по ним ещё не известно.
+    var timing by remember(e.id) { mutableStateOf<IntakeTiming?>(null) }
     var time by remember(e.id) { mutableStateOf(e.eatenAt()) }
     var timeTouched by remember(e.id) { mutableStateOf(false) }
     var asking by remember(e.id) { mutableStateOf(false) }
@@ -401,7 +404,7 @@ private fun EntryDialog(
             SupplementCalc.dose(s, p.powder, p.liquid, p.ml).matches(e)
         }
     }
-    val newTiming = timing.takeIf { touched }
+    val newTiming = timing
     val newTime = time?.takeIf { timeTouched }?.let { atTime(e.epochDay, it) }
     if (dosing && supplement != null && parts != null) {
         DoseDialog(e, supplement, parts, { onDose(it, newTiming, newTime) }, onDismiss = { dosing = false })
@@ -423,7 +426,7 @@ private fun EntryDialog(
         text = SupplementCalc.summary(e.kcal, e.protein, e.waterMl),
         confirm = "Сохранить",
         onConfirm = {
-            if (touched || timeTouched) {
+            if (timing != null || timeTouched) {
                 onSave(newTiming, newTime)
             } else {
                 onDismiss()
@@ -438,10 +441,7 @@ private fun EntryDialog(
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IntakeTiming.entries.forEach { t ->
-                    Chip(t.label, selected = timing == t) {
-                        timing = t
-                        touched = true
-                    }
+                    Chip(t.label, selected = (timing ?: current) == t) { timing = t }
                 }
             }
             Spacer(Modifier.height(8.dp))

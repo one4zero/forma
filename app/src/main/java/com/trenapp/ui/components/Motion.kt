@@ -2,6 +2,7 @@ package com.trenapp.ui.components
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -21,6 +22,9 @@ import androidx.compose.ui.Alignment
 object Motion {
     const val FAST = 180
     private const val OUT = 120
+
+    /** Отметка выбора: срывается с места быстро и мягко тормозит у нового. */
+    fun <T> glide() = tween<T>(420, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
 
     private fun <T> ease(ms: Int = FAST) = tween<T>(ms, easing = FastOutSlowInEasing)
 

@@ -1,5 +1,10 @@
 package com.trenapp.ui.components
 
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -23,6 +28,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +87,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 
 /** Мягкая пружина при нажатии: единственная «живая» реакция интерфейса. */
@@ -198,18 +205,6 @@ fun FitTitle(text: String, style: TextStyle, modifier: Modifier = Modifier, maxL
     }
 }
 
-/**
- * Спокойная полоса от края до края под главным на экране: на ней стоит то, на что смотрят и что меняют.
- * На экране она одна; содержимое внутри выровнено по полю страницы.
- */
-@Composable
-fun Slab(modifier: Modifier = Modifier, top: Dp = 22.dp, bottom: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fullBleed().fillMaxWidth().background(Palette.Slab).padding(start = PagePad, end = PagePad, top = top, bottom = bottom),
-        content = content,
-    )
-}
-
 /** Ширина подписи, когда значения стоят столбцом: «План» в профиле. */
 val LabelColumn = 100.dp
 
@@ -248,7 +243,7 @@ fun FactLine(
     }
 }
 
-/** Раздел листа: тонкая черта сверху и содержимое без подложки. Одна мысль на раздел. */
+/** Раздел листа: тонкая черта сверху и содержимое без подложки, на карточках — одна из них. Одна мысль на раздел. */
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
@@ -256,12 +251,17 @@ fun SoftCard(
     padding: PaddingValues = PaddingValues(top = 16.dp, bottom = 4.dp),
     /** false — черта уже есть у соседа сверху. */
     line: Boolean = true,
+    /** Высота меняется плавно. Снаружи [modifier] этого не сделать: он обрезал бы края карточки и тень. */
+    animated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        if (line) Hairline()
+    val card = !Look.flat && !LocalOnCard.current
+    Block(modifier, cardTop = 10.dp, cardBottom = 12.dp) {
+        if (line && !card) Hairline()
         Column(
-            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.wideClick(onClick = onClick) else Modifier).padding(padding),
+            (if (animated) Modifier.animateContentSize() else Modifier)
+                .fillMaxWidth().then(if (onClick != null) Modifier.wideClick(onClick = onClick) else Modifier)
+                .padding(if (card) PaddingValues(vertical = 4.dp) else padding),
             content = content,
         )
     }
@@ -332,7 +332,7 @@ fun PillButton(
         enabled = enabled,
         interactionSource = source,
         shape = ControlShape,
-        color = if (enabled) Palette.Lime else Palette.CardHigh,
+        color = if (enabled) Palette.LimeFill else Palette.CardHigh,
         contentColor = if (enabled) Palette.OnLime else Palette.TextHint,
         modifier = modifier.semantics { role = Role.Button }.heightIn(min = if (compact) 42.dp else 52.dp).scale(scale),
     ) {
@@ -363,7 +363,7 @@ fun TonalButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     compact: Boolean = false,
-    container: Color = Palette.CardHigh,
+    container: Color = softFill(),
 ) {
     val source = remember { MutableInteractionSource() }
     val scale = pressScale(source)
@@ -396,7 +396,7 @@ fun Meter(
     progress: Float,
     color: Color,
     modifier: Modifier = Modifier,
-    height: Dp = 4.dp,
+    height: Dp = if (Look.flat) 4.dp else 7.dp,
     animated: Boolean = false,
     track: Color = Palette.Divider,
 ) {
@@ -423,7 +423,7 @@ fun Meter(
     }
 }
 
-private val MeterShape = RoundedCornerShape(2.dp)
+private val MeterShape = RoundedCornerShape(4.dp)
 
 /** «Белок — 40 из 188 г» с полосой. */
 @Composable
@@ -444,7 +444,7 @@ fun FactPill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier
             .clip(ControlShape)
-            .background(Palette.CardHigh)
+            .background(softFill())
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Ivory, maxLines = 1)
@@ -453,13 +453,13 @@ fun FactPill(text: String, modifier: Modifier = Modifier) {
 
 /** Фильтр-пилюля: выбранная светлая, лайм остаётся только у действий. */
 @Composable
-fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.CardHigh, inset: Dp = 14.dp) {
+fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = softFill(), inset: Dp = 14.dp) {
     Surface(
         selected = selected,
         onClick = onClick,
         shape = ControlShape,
         color = if (selected) Palette.Ivory else container,
-        contentColor = if (selected) Palette.Ground else Palette.Ivory,
+        contentColor = if (selected) Palette.OnFill else Palette.Ivory,
         modifier = modifier.heightIn(min = 40.dp),
     ) {
         Box(Modifier.padding(horizontal = inset, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -468,55 +468,69 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
     }
 }
 
-/** Переключатель из нескольких вариантов; активный — светлый. */
+/**
+ * Переключатель из нескольких вариантов. Выбранный залит целиком, без просвета до края дорожки, и при смене выбора
+ * заливка едет на новое место; буквы светлеют ровно под ней.
+ */
 @Composable
 fun SegmentedPills(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    container: Color = Palette.CardHigh,
+    container: Color = if (Look.flat || LocalOnCard.current) Palette.CardHigh else Palette.Rail,
 ) {
     val label = MaterialTheme.typography.labelLarge
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val density = LocalDensity.current
     // Когда вкладок много, место делится по длине подписей: иначе длинная сжимается одна, и буквы выходят разными.
     val shares = remember(options, label, density) {
-        if (options.size < 4) {
+        val raw = if (options.size < 4) {
             List(options.size) { 1f }
         } else {
-            options.map { measurer.measure(it, label, maxLines = 1).size.width + with(density) { 10.dp.toPx() } }
+            options.map { measurer.measure(it, label, maxLines = 1).size.width + with(density) { 18.dp.toPx() } }
         }
+        raw.map { it / raw.sum() }
     }
-    Surface(shape = ControlShape, color = container, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(3.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    val from = shares.take(selected.coerceAtLeast(0)).sum()
+    val left = animateFloatAsState(from, Motion.glide(), label = "from")
+    val right = animateFloatAsState(from + (shares.getOrNull(selected) ?: 0f), Motion.glide(), label = "to")
+    val shape = ControlShape
+    val fill = remember { Path() }
+    Box(modifier.fillMaxWidth().clip(shape).background(container)) {
+        Row(Modifier.selectableGroup()) {
             options.forEachIndexed { i, title ->
-                val isSel = i == selected
-                Surface(
-                    selected = isSel,
-                    onClick = { onSelect(i) },
-                    shape = RoundedCornerShape(4.dp),
-                    color = if (isSel) Palette.Ivory else container,
-                    contentColor = if (isSel) Palette.Ground else Palette.TextSecondary,
-                    modifier = Modifier.weight(shares[i]).heightIn(min = 40.dp).semantics { role = Role.RadioButton },
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)) {
-                        // На узком экране длинная подпись уменьшается, а не обрезается.
-                        val style = label
-                        androidx.compose.foundation.text.BasicText(
-                            title,
-                            style = style.copy(color = androidx.compose.material3.LocalContentColor.current, textAlign = TextAlign.Center),
-                            maxLines = 1,
-                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                                minFontSize = 8.sp,
-                                maxFontSize = style.fontSize,
-                                stepSize = 0.5.sp,
-                            ),
-                        )
-                    }
-                }
+                SegmentLabel(
+                    title, label, Palette.TextSecondary,
+                    Modifier.weight(shares[i]).selectable(i == selected, role = Role.RadioButton) { onSelect(i) },
+                )
             }
         }
+        // Те же подписи поверх, видны только сквозь заливку.
+        Row(
+            Modifier.matchParentSize().clearAndSetSemantics { }.drawWithContent {
+                val r = shape.topStart.toPx(size, this)
+                fill.reset()
+                fill.addRoundRect(RoundRect(left.value * size.width, 0f, right.value * size.width, size.height, CornerRadius(r)))
+                drawPath(fill, Palette.Fill)
+                clipPath(fill) { this@drawWithContent.drawContent() }
+            },
+        ) {
+            options.forEachIndexed { i, title -> SegmentLabel(title, label, Palette.OnFill, Modifier.weight(shares[i])) }
+        }
+    }
+}
+
+@Composable
+private fun SegmentLabel(title: String, style: TextStyle, color: Color, modifier: Modifier) {
+    Box(modifier.heightIn(min = 44.dp).padding(vertical = 10.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        // На узком экране длинная подпись уменьшается, а не обрезается.
+        androidx.compose.foundation.text.BasicText(
+            title,
+            style = style.copy(color = color, textAlign = TextAlign.Center),
+            maxLines = 1,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        )
     }
 }
 
@@ -537,7 +551,7 @@ fun ChoiceCard(
         onClick = onClick,
         interactionSource = source,
         shape = ControlShape,
-        color = if (selected) Palette.CardHigh else Palette.Card,
+        color = if (selected && (Look.flat || Look.dark)) Palette.CardHigh else Palette.Card,
         border = if (selected) BorderStroke(2.dp, Palette.Ivory) else null,
         modifier = modifier.fillMaxWidth().scale(scale).semantics { role = Role.RadioButton },
     ) {
@@ -640,12 +654,12 @@ fun WeekBars(days: List<WeekDay>, today: LocalDate, modifier: Modifier = Modifie
     }
 }
 
-private val BarShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
+private val BarShape get() = if (Look.flat) RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp) else RoundedCornerShape(7.dp, 7.dp, 3.dp, 3.dp)
 
 /** Контур будущего столбика: пунктир по бокам и сверху, снизу открыт. */
 private fun DrawScope.drawPlanned() {
     val line = 1.5.dp.toPx()
-    val r = 4.dp.toPx()
+    val r = (if (Look.flat) 4.dp else 7.dp).toPx()
     val l = line / 2
     val w = size.width - l
     val path = Path().apply {
@@ -686,7 +700,7 @@ fun BrandMark(modifier: Modifier = Modifier, size: Dp = 72.dp) {
         val topLeft = Offset(center.x - r, center.y - r)
         val arcSize = Size(r * 2, r * 2)
         drawArc(Palette.Ivory, 34f, 232f, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
-        drawArc(Palette.Lime, -86f, 112f, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
+        drawArc(Palette.LimeFill, -86f, 112f, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
         drawCircle(Palette.Ivory, radius = s * 0.1f, center = center)
     }
 }
@@ -752,7 +766,7 @@ fun HeaderButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     Surface(
         onClick = onClick,
         shape = ControlShape,
-        color = Palette.CardHighest,
+        color = if (Look.flat || Look.dark) Palette.CardHighest else softFill(),
         contentColor = Palette.Ivory,
         modifier = modifier.semantics { role = Role.Button }.heightIn(min = 38.dp),
     ) {

@@ -53,51 +53,53 @@ fun DateRangeDialog(
             },
         )
     }
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            val a = state.selectedStartDateMillis
-            val b = state.selectedEndDateMillis ?: a
-            TextButton(
-                onClick = {
-                    if (a != null && b != null) {
-                        val d1 = a.toDay().toEpochDay()
-                        val d2 = b.toDay().toEpochDay()
-                        onPick(minOf(d1, d2), maxOf(d1, d2))
-                    }
-                },
-                enabled = a != null,
-            ) { Text(confirm, color = if (a != null) Palette.Lime else Palette.TextHint) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Palette.TextSecondary) } },
-        colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
-    ) {
-        DateRangePicker(
-            state = state,
-            showModeToggle = false,
-            title = {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Palette.TextSecondary,
-                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                )
-            },
-            headline = {
-                val a = state.selectedStartDateMillis?.toDay()
-                val b = state.selectedEndDateMillis?.toDay()
-                Text(
-                    when {
-                        a == null -> "Первый день"
-                        b == null -> "${a.format(dayMonth)} — последний день"
-                        else -> "${a.format(dayMonth)} — ${b.format(dayMonth)}"
+    OnCard {
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                val a = state.selectedStartDateMillis
+                val b = state.selectedEndDateMillis ?: a
+                TextButton(
+                    onClick = {
+                        if (a != null && b != null) {
+                            val d1 = a.toDay().toEpochDay()
+                            val d2 = b.toDay().toEpochDay()
+                            onPick(minOf(d1, d2), maxOf(d1, d2))
+                        }
                     },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Palette.Ivory,
-                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                )
+                    enabled = a != null,
+                ) { Text(confirm, color = if (a != null) Palette.Lime else Palette.TextHint) }
             },
-            modifier = Modifier.heightIn(max = 520.dp),
-        )
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Palette.TextSecondary) } },
+            colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
+        ) {
+            DateRangePicker(
+                state = state,
+                showModeToggle = false,
+                title = {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.TextSecondary,
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                    )
+                },
+                headline = {
+                    val a = state.selectedStartDateMillis?.toDay()
+                    val b = state.selectedEndDateMillis?.toDay()
+                    Text(
+                        when {
+                            a == null -> "Первый день"
+                            b == null -> "${a.format(dayMonth)} — последний день"
+                            else -> "${a.format(dayMonth)} — ${b.format(dayMonth)}"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Palette.Ivory,
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
+                    )
+                },
+                modifier = Modifier.heightIn(max = 520.dp),
+            )
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.trenapp
 
 import android.app.Application
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.provider.Settings
 import com.trenapp.data.backup.BackupManager
@@ -36,14 +37,18 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val plateau = com.trenapp.data.repo.PlateauRepository(
         database.workoutDao(), database.plateauDao(), database.programDao(), database.exerciseDao(), programs, profileStore,
     )
+    val nutrition = NutritionRepository(app, database, database.foodDao(), database.diaryDao(), profileStore)
     val body = BodyRepository(database.bodyMetricDao(), profileStore)
     val motivation = com.trenapp.data.repo.MotivationRepository(
         database.workoutDao(), database.diaryDao(), database.bodyMetricDao(), database.plateauDao(), database.programDao(),
         database.exerciseDao(), profileStore,
     )
+
+    /** Встроенные продукты загружены: записи из аккаунта могут на них ссылаться. */
+    val foodSeeded: Job = scope.launch { nutrition.seedIfNeeded() }
+    val account = com.trenapp.data.sync.AccountSync(app, database, profileStore, foodSeeded, scope)
     val signals = Signals(app)
     val restTimer = RestTimer(signals, scope)
-    val nutrition = NutritionRepository(app, database.foodDao(), database.diaryDao(), profileStore)
     val backup = BackupManager(app, database, scope)
     val export = com.trenapp.data.backup.CsvExport(app, database)
     val aiExport = com.trenapp.data.backup.AiExport(app, database, profileStore)
@@ -107,12 +112,17 @@ class TrenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.trenapp.ui.theme.Look.load(this)
         container = AppContainer(this, appScope)
         appScope.launch {
             container.exercises.seedIfNeeded()
             if (BuildConfig.ACHIEVEMENTS) container.motivation.baselineAchievements()
         }
-        appScope.launch { container.nutrition.seedIfNeeded() }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.trenapp.ui.theme.Look.follow(newConfig)
     }
 
     override fun onTrimMemory(level: Int) {

@@ -57,7 +57,7 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, valueC
 /** Столбик графика. [value] null — данных нет, столбик не рисуется. */
 data class Bar(val value: Float?, val color: Color, val label: String? = null)
 
-private val axisStyle = AxisStyle
+private val axisStyle get() = AxisStyle
 
 /**
  * Столбики от нуля с пунктирной линией цели (что она значит, пишем в заголовке: на графике подпись
@@ -73,7 +73,7 @@ fun LevelBars(
     selected: Int? = null,
     valueLabels: List<String?>? = null,
     /** Цвет, на котором стоит график: им прерывается линия цели под числом. */
-    background: Color = Palette.Ground,
+    background: Color = Palette.Slab,
     onSelect: ((Int) -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()

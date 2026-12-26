@@ -76,6 +76,14 @@ interface ProgramDao {
     @Query("DELETE FROM programs WHERE isActive = 0")
     suspend fun deleteInactive()
 
+    /** Ставит упражнение последним в день. @return false — такого дня уже нет */
+    @Transaction
+    suspend fun addToDay(e: ProgramExerciseEntity): Boolean {
+        if (getDay(e.dayId) == null) return false
+        insertProgramExercise(e.copy(orderIndex = (getDayExercises(e.dayId).maxOfOrNull { it.orderIndex } ?: -1) + 1))
+        return true
+    }
+
     @Transaction
     suspend fun replaceActive(
         program: ProgramEntity,
@@ -413,6 +421,9 @@ interface BodyMetricDao {
 
     @Query("SELECT * FROM body_metrics WHERE weight IS NOT NULL ORDER BY epochDay DESC LIMIT 1")
     suspend fun latestWeight(): BodyMetricEntity?
+
+    @Query("SELECT COUNT(*) FROM body_metrics WHERE weight IS NOT NULL")
+    suspend fun weighIns(): Int
 
     @Query("DELETE FROM body_metrics WHERE epochDay = :day")
     suspend fun delete(day: Long)

@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.ui.components.OnCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -141,29 +142,31 @@ private fun Shelf(a: Achievement, tilt: State<Offset>, onOpen: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AchievementSheet(a: Achievement, tilt: State<Offset>, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    OnCard {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
         ) {
-            val day = a.day?.takeIf { a.unlocked }?.let(LocalDate::ofEpochDay)
-            BadgeTurn(a.badge, a.title, locked = !a.unlocked, date = day?.format(engraved), size = 280.dp, tilt = tilt)
-            Spacer(Modifier.height(12.dp))
-            Text(a.title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(14.dp))
-            if (a.unlocked) {
-                Text(if (day != null) "Получено ${day.format(longDate)}" else "Получено", style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
-            } else {
-                Text(a.progress, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                Spacer(Modifier.height(8.dp))
-                Meter(a.fraction, Palette.Ivory, Modifier.width(200.dp), height = 6.dp)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val day = a.day?.takeIf { a.unlocked }?.let(LocalDate::ofEpochDay)
+                BadgeTurn(a.badge, a.title, locked = !a.unlocked, date = day?.format(engraved), size = 280.dp, tilt = tilt)
+                Spacer(Modifier.height(12.dp))
+                Text(a.title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(14.dp))
+                if (a.unlocked) {
+                    Text(if (day != null) "Получено ${day.format(longDate)}" else "Получено", style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+                } else {
+                    Text(a.progress, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                    Spacer(Modifier.height(8.dp))
+                    Meter(a.fraction, Palette.Ivory, Modifier.width(200.dp), height = 6.dp)
+                }
             }
         }
     }

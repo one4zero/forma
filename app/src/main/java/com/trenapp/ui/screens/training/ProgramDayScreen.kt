@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.ui.components.melt
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,8 @@ import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.exercisesCount
+import com.trenapp.ui.components.cardRow
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -77,7 +80,7 @@ fun ProgramDayScreen(
         com.trenapp.ui.components.BackBar(onBack)
         val d = day ?: return@Column
         LazyColumn(
-            Modifier.weight(1f),
+            Modifier.weight(1f).melt(),
             contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 24.dp),
         ) {
             item {
@@ -93,10 +96,10 @@ fun ProgramDayScreen(
                 }
             }
             itemsIndexed(d.exercises, key = { _, it -> it.item.id }) { i, pe ->
-                DrawingRow(container.exerciseImages.frames(pe.exercise.id), pe.exercise.name, planLabel(pe), line = i > 0, onClick = { sheetFor = pe })
+                DrawingRow(container.exerciseImages.frames(pe.exercise.id), pe.exercise.name, planLabel(pe), Modifier.cardRow(i == 0, i == d.exercises.lastIndex), line = i > 0, onClick = { sheetFor = pe })
             }
             item {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(onSheet(12.dp)))
                 TonalButton("Добавить упражнение", { onAdd(dayId) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
             }
         }

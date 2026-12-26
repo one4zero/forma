@@ -10,6 +10,7 @@ import android.content.Context
 import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -25,6 +26,7 @@ import com.trenapp.data.model.Goal
 import com.trenapp.data.model.Sex
 import com.trenapp.data.model.TrainingBreak
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -99,6 +101,50 @@ class ProfileStore(private val context: Context) {
         val achievementsSeen = stringSetPreferencesKey("achievements_seen")
         val phone = stringPreferencesKey("phone")
         val timers = stringPreferencesKey("timers")
+    }
+
+    /**
+     * Что едет в аккаунт: профиль, пост, цель месяца, план по неделям. Звук, датчик пульса, разрешения и таймеры
+     * относятся к этому телефону и остаются на нём.
+     */
+    private val shared: Map<String, Preferences.Key<*>> = with(Keys) {
+        listOf(
+            name, sex, birthYear, height, weight, goal, experience, trainingBreak, days, activity, restTimer, onboarded,
+            fastCity, fastLat, fastLon, fastMethod, fastSuhoorOffset, fastIftarOffset, fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff,
+            hiddenTips, monthGoal, planHistory,
+        ).associateBy { it.name }
+    }
+    private val sharedInts = with(Keys) { setOf(birthYear, height, days, restTimer, fastSuhoorOffset, fastIftarOffset) }
+    private val sharedDoubles = with(Keys) { setOf(weight, fastLat, fastLon) }
+    private val sharedSets = with(Keys) { setOf(fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff, hiddenTips, planHistory) }
+
+    val synced: Flow<Map<String, Any>> = context.dataStore.data.map { p ->
+        p.asMap().entries.filter { it.key.name in shared || it.key.name.startsWith(DOSE) }.associate { it.key.name to it.value }
+    }.distinctUntilChanged()
+
+    /** Знакомая ли это настройка и того ли она вида: значение не того вида уронило бы приложение при чтении. */
+    fun isSynced(key: String, value: Any?): Boolean {
+        val k = shared[key]
+        return when {
+            k == null -> key.startsWith(DOSE) && (value == null || value is String)
+            value == null -> true
+            k == Keys.onboarded -> value is Boolean
+            k in sharedInts -> value is Int
+            k in sharedDoubles -> value is Double
+            k in sharedSets -> value is Set<*>
+            else -> value is String
+        }
+    }
+
+    /** @param values null — убрать настройку */
+    suspend fun setSynced(values: Map<String, Any?>) {
+        context.dataStore.edit { p ->
+            values.filter { (k, v) -> isSynced(k, v) }.forEach { (name, v) ->
+                val key = shared[name] ?: stringPreferencesKey(name)
+                @Suppress("UNCHECKED_CAST")
+                if (v == null) p.remove(key) else p[key as Preferences.Key<Any>] = v
+            }
+        }
     }
 
     /** Советы на главной, которые прочитали и скрыли (ключ — [com.trenapp.ui.components.tipKey]). */
@@ -254,7 +300,7 @@ class ProfileStore(private val context: Context) {
         context.dataStore.edit { it[Keys.capsule] = on }
     }
 
-    /** Значок FORMA в строке состояния, пока идёт тренировка. Без него уведомление остаётся только в шторке. */
+    /** Значок приложения в строке состояния, пока идёт тренировка. Без него уведомление остаётся только в шторке. */
     val liveIconOn: Flow<Boolean> = context.dataStore.data.map { it[Keys.liveIcon] ?: true }
 
     suspend fun setLiveIcon(on: Boolean) {
@@ -348,9 +394,11 @@ class ProfileStore(private val context: Context) {
         context.dataStore.edit { it[Keys.keptProgram] = fingerprint }
     }
 
-    val profile: Flow<UserProfile> = context.dataStore.data.map { p ->
+    val profile: Flow<UserProfile> = context.dataStore.data.map(::read)
+
+    private fun read(p: Preferences): UserProfile {
         val d = UserProfile()
-        UserProfile(
+        return UserProfile(
             name = p[Keys.name] ?: d.name,
             sex = enumOr(p[Keys.sex], d.sex),
             birthYear = p[Keys.birthYear] ?: d.birthYear,
@@ -366,21 +414,36 @@ class ProfileStore(private val context: Context) {
         )
     }
 
-    suspend fun save(profile: UserProfile) {
+    private fun write(p: MutablePreferences, profile: UserProfile) {
+        p[Keys.name] = profile.name.trim()
+        p[Keys.sex] = profile.sex.name
+        p[Keys.birthYear] = profile.birthYear
+        p[Keys.height] = profile.heightCm
+        p[Keys.weight] = profile.weightKg
+        p[Keys.goal] = profile.goal.name
+        p[Keys.experience] = profile.experience.name
+        p[Keys.trainingBreak] = profile.trainingBreak.name
+        p[Keys.days] = profile.daysPerWeek
+        p[Keys.activity] = profile.activity.name
+        p[Keys.restTimer] = profile.restTimerSec
+        p[Keys.onboarded] = profile.onboarded
+    }
+
+    /** Только вес: остальное в профиле могли в это время поменять, а до анкеты его и вовсе нет. */
+    suspend fun setWeight(kg: Double) {
+        context.dataStore.edit { if (it[Keys.onboarded] == true && it[Keys.weight] != kg) it[Keys.weight] = kg }
+    }
+
+    /** Меняет профиль, какой он есть в эту секунду. @return каким он был и каким стал */
+    suspend fun update(change: (UserProfile) -> UserProfile): Pair<UserProfile, UserProfile> {
+        var result: Pair<UserProfile, UserProfile>? = null
         context.dataStore.edit { p ->
-            p[Keys.name] = profile.name.trim()
-            p[Keys.sex] = profile.sex.name
-            p[Keys.birthYear] = profile.birthYear
-            p[Keys.height] = profile.heightCm
-            p[Keys.weight] = profile.weightKg
-            p[Keys.goal] = profile.goal.name
-            p[Keys.experience] = profile.experience.name
-            p[Keys.trainingBreak] = profile.trainingBreak.name
-            p[Keys.days] = profile.daysPerWeek
-            p[Keys.activity] = profile.activity.name
-            p[Keys.restTimer] = profile.restTimerSec
-            p[Keys.onboarded] = profile.onboarded
+            val now = read(p)
+            val next = change(now)
+            write(p, next)
+            result = now to next
         }
+        return result!!
     }
 
     suspend fun setRestTimer(seconds: Int) {
@@ -396,10 +459,10 @@ class ProfileStore(private val context: Context) {
 
     /** Последняя выбранная порция добавки, чтобы в следующий раз не набирать заново. */
     suspend fun lastDose(key: String): String? =
-        context.dataStore.data.first()[stringPreferencesKey("dose_$key")]
+        context.dataStore.data.first()[stringPreferencesKey(DOSE + key)]
 
     suspend fun setLastDose(key: String, value: String) {
-        context.dataStore.edit { it[stringPreferencesKey("dose_$key")] = value }
+        context.dataStore.edit { it[stringPreferencesKey(DOSE + key)] = value }
     }
 
     suspend fun foodSeedVersion(): Int =
@@ -407,6 +470,10 @@ class ProfileStore(private val context: Context) {
 
     suspend fun setFoodSeedVersion(version: Int) {
         context.dataStore.edit { it[Keys.foodSeedVersion] = version }
+    }
+
+    private companion object {
+        const val DOSE = "dose_"
     }
 }
 

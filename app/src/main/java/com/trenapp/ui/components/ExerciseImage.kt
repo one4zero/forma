@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -52,6 +54,7 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Size
 import coil3.transform.Transformation
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 
 private val FrameModes = listOf("Движение", "Начало", "Конец")
@@ -121,6 +124,7 @@ private fun FrameImage(model: String, modifier: Modifier = Modifier) {
         model = model,
         contentDescription = null,
         contentScale = ContentScale.Fit,
+        colorFilter = inkFilter(),
         modifier = modifier.fillMaxSize(),
     )
 }
@@ -169,6 +173,21 @@ private class TrimTransparent(private val width: Int = 0, private val height: In
         return Bitmap.createBitmap(out, sw, sh, Bitmap.Config.ARGB_8888)
     }
 }
+
+/** Рисунки сделаны белыми линиями по тёмному. На светлом листе линии становятся тёмными, а красные мышцы остаются красными. */
+private fun inkFilter(): ColorFilter? = if (Look.dark) null else dayInk
+
+private val dayInk = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            1.1135f, -0.4884f, -0.4884f, 0f, 0f,
+            0.1865f, -0.0091f, -0.0091f, 0f, 0f,
+            0.1378f, 0.0311f, 0.0311f, 0f, 0f,
+            // Плотность линий подобрана под тёмный фон: на светлом они вышли бы вдвое бледнее.
+            0f, 0f, 0f, 1.4f, 0f,
+        ),
+    ),
+)
 
 /** Плотность линии, к которой подтягиваются мелкие рисунки: около 5:1 к фону. */
 private const val STROKE_ALPHA = 130f
@@ -229,7 +248,7 @@ fun ExerciseDrawing(
             .transformations(if (fit == null) TrimTransparent() else TrimTransparent((fit.width.value * density).roundToInt(), (fit.height.value * density).roundToInt()))
             .build()
     }
-    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Fit, alignment = alignment, modifier = modifier)
+    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Fit, alignment = alignment, colorFilter = inkFilter(), modifier = modifier)
 }
 
 /** Рисунок в строке списка. */

@@ -1,5 +1,20 @@
 package com.trenapp.ui
 
+import com.trenapp.ui.theme.Look
+import com.trenapp.ui.components.lift
+import com.trenapp.ui.components.BarTab
+import com.trenapp.ui.components.Hairline
+import com.trenapp.ui.components.TabBar
+import androidx.compose.foundation.layout.Spacer
+import com.trenapp.ui.components.fade
+import com.trenapp.ui.components.PanelShape
+import com.trenapp.ui.components.LocalBarSpace
+import com.trenapp.ui.components.CardGap
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,11 +28,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +46,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import com.trenapp.ui.components.Motion
-import com.trenapp.ui.components.capped
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -83,6 +92,7 @@ object Routes {
     const val TRAINING_SETTINGS = "training_settings"
     const val PULSE = "pulse"
     const val DATA = "data"
+    const val ACCOUNT = "account"
     const val ABOUT = "about"
     const val LICENSES = "licenses"
     const val ACHIEVEMENTS = "achievements"
@@ -116,6 +126,7 @@ private val tabs = listOf(
     Tab(Routes.PROGRESS, "Прогресс", Icons.Rounded.BarChart),
     Tab(Routes.PROFILE, "Профиль", Icons.Rounded.Person),
 )
+private val barTabs = tabs.map { BarTab(it.label, it.icon) }
 
 @Composable
 fun appContainer(): AppContainer = (LocalContext.current.applicationContext as TrenApp).container
@@ -164,6 +175,7 @@ private fun MainScaffold() {
     // Раздел «Питания»: 0 — дневник, 1 — что съесть; «Прогресса»: 0 — обзор, 1 — календарь, 2 — советы.
     var nutritionSection by rememberSaveable { mutableIntStateOf(0) }
     var progressSection by rememberSaveable { mutableIntStateOf(0) }
+    var profileSection by rememberSaveable { mutableIntStateOf(0) }
 
     // Место под нижней панелью вкладки держат всегда. Панель появляется чуть позже самой вкладки, и без этого
     // при возврате с внутреннего экрана список на миг становился выше и терял место прокрутки.
@@ -277,7 +289,7 @@ private fun MainScaffold() {
                 val meal = MealType.entries.firstOrNull { it.name == entry.arguments?.getString("meal") } ?: MealType.SNACK
                 FoodSearchScreen(
                     meal = meal,
-                    day = entry.arguments?.getLong("day") ?: 0L,
+                    openedDay = entry.arguments?.getLong("day") ?: 0L,
                     onBack = { nav.back() },
                     onAdded = { nav.popBackStack(Routes.FOOD, inclusive = true) },
                 )
@@ -369,17 +381,23 @@ private fun MainScaffold() {
                         if (picked) return@ExercisePickerScreen
                         picked = true
                         scope.launch {
+                            var gone = false
                             when (mode) {
-                                PickMode.REPLACE -> container.programs.replaceExercise(target, exerciseId, p)
+                                PickMode.REPLACE -> gone = !container.programs.replaceExercise(target, exerciseId, p)
                                 PickMode.REPLACE_WORKOUT ->
                                     container.workouts.replaceExercise(target, entry.arguments?.getInt("order") ?: 0, exerciseId, p)
-                                PickMode.ADD_DAY -> container.programs.addExercise(target, exerciseId, p)
+                                PickMode.ADD_DAY -> gone = !container.programs.addExercise(target, exerciseId, p)
                                 PickMode.ADD_WORKOUT -> container.workouts.addExercise(target, exerciseId, p)
                             }
                             nav.popBackStack(Routes.PICK, inclusive = true)
                             // Экран, куда возвращаемся, может и не показывать программу: говорим, что замена прошла.
-                            if (mode == PickMode.REPLACE) {
-                                android.widget.Toast.makeText(context, "Программа изменена", android.widget.Toast.LENGTH_SHORT).show()
+                            if (mode == PickMode.REPLACE || gone) {
+                                val text = when {
+                                    !gone -> "Программа изменена"
+                                    mode == PickMode.REPLACE -> "Этого упражнения в программе уже нет"
+                                    else -> "Этого дня уже нет: программа сменилась"
+                                }
+                                android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
                             }
                             // Заменяли со страницы упражнения: показываем тренировку, где оно теперь стоит.
                             if (mode == PickMode.REPLACE_WORKOUT) nav.openWorkout(target)
@@ -427,8 +445,11 @@ private fun MainScaffold() {
             composable(Routes.PROFILE) {
                 TabPage(barHeight) {
                     ProfileScreen(
-                        com.trenapp.ui.screens.profile.ProfileLinks(
+                        section = profileSection,
+                        onSection = { profileSection = it },
+                        links = com.trenapp.ui.screens.profile.ProfileLinks(
                             edit = { nav.open(Routes.EDIT_PROFILE) },
+                            account = { nav.open(Routes.ACCOUNT) },
                             overview = { nav.open(Routes.OVERVIEW) },
                             training = { nav.open(Routes.TRAINING_SETTINGS) },
                             pulse = { nav.open(Routes.PULSE) },
@@ -444,6 +465,9 @@ private fun MainScaffold() {
             }
             composable(Routes.PULSE) {
                 com.trenapp.ui.screens.profile.PulseScreen(onBack = { nav.back() })
+            }
+            composable(Routes.ACCOUNT) {
+                com.trenapp.ui.screens.profile.AccountScreen(onBack = { nav.back() })
             }
             composable(Routes.DATA) {
                 com.trenapp.ui.screens.profile.DataScreen(onBack = { nav.back() })
@@ -518,45 +542,35 @@ private fun Gone(nav: NavHostController, route: String) {
     androidx.compose.runtime.LaunchedEffect(Unit) { nav.popBackStack(route, inclusive = true) }
 }
 
-/** Экран вкладки: снизу всегда оставлено место под панель высотой [bar] dp. */
+/**
+ * Экран вкладки: снизу всегда оставлено место под панель высотой [bar] dp. Над карточками панель плавает, и место под
+ * неё список оставляет сам, в конце. Содержимое вызывается в одном месте: при смене вида экран не создаётся заново.
+ */
 @Composable
 private fun TabPage(bar: Float, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(bottom = bar.dp)) { content() }
+    val flat = Look.flat
+    CompositionLocalProvider(LocalBarSpace provides if (flat) 0.dp else bar.dp) {
+        Box(Modifier.fillMaxSize().padding(bottom = if (flat) bar.dp else 0.dp)) { content() }
+    }
 }
 
+/** Панель вкладок: в ровном виде стоит полосой у края, на карточках парит над листом, и строки уходят под неё. */
 @Composable
 private fun BottomBar(nav: NavHostController, current: String?) {
-    NavigationBar(containerColor = Palette.NavBar, tonalElevation = 0.dp) {
-        tabs.forEach { tab ->
-            val selected = current == tab.route
-            NavigationBarItem(
-                selected = selected,
-                onClick = { if (!selected) nav.navigateTab(tab.route) },
-                icon = { Icon(tab.icon, contentDescription = null) },
-                label = {
-                    // Панель узкая: крупный шрифт растёт здесь меньше, чтобы все пять подписей были одного размера.
-                    val style = MaterialTheme.typography.labelSmall.capped(1.08f)
-                    val color = androidx.compose.material3.LocalContentColor.current
-                    androidx.compose.foundation.text.BasicText(
-                        tab.label,
-                        style = style,
-                        color = { color },
-                        maxLines = 1,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = androidx.compose.ui.unit.TextUnit(8f, androidx.compose.ui.unit.TextUnitType.Sp),
-                            maxFontSize = style.fontSize,
-                        ),
-                    )
-                },
-                // Без капсулы под иконкой: активный раздел — лимонные иконка и подпись.
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Palette.Lime,
-                    selectedTextColor = Palette.Lime,
-                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unselectedIconColor = Palette.TextHint,
-                    unselectedTextColor = Palette.TextHint,
-                ),
-            )
+    val bar: @Composable (Modifier) -> Unit = { m ->
+        TabBar(barTabs, tabs.indexOfFirst { it.route == current }, { nav.navigateTab(tabs[it].route) }, m)
+    }
+    if (Look.flat) {
+        Column(Modifier.fillMaxWidth().background(Palette.NavBar)) {
+            if (!Look.dark) Hairline()
+            bar(Modifier.fillMaxWidth().height(64.dp))
+            Spacer(Modifier.navigationBarsPadding())
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().background(fade()).padding(start = CardGap, end = CardGap, top = 14.dp, bottom = 10.dp).navigationBarsPadding()) {
+            Box(Modifier.lift(height = 10.dp).background(Palette.NavBar, PanelShape).padding(horizontal = 5.dp)) {
+                bar(Modifier.fillMaxWidth().height(64.dp))
+            }
         }
     }
 }

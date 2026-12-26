@@ -2,7 +2,6 @@ package com.trenapp.ui.screens.workout
 
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.theme.ControlShape
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -61,7 +60,7 @@ fun CooldownCard(
     var expanded by rememberSaveable { mutableStateOf(expandWhen) }
     LaunchedEffect(expandWhen) { if (expandWhen) expanded = true }
     if (done) return
-    SoftCard(modifier.animateContentSize(), padding = PaddingValues(0.dp)) {
+    SoftCard(modifier, padding = PaddingValues(0.dp), animated = true) {
         StepHeader("Заминка", "5–10 минут после последнего подхода", expanded, { expanded = !expanded }, onDone)
         if (expanded) {
             Spacer(Modifier.height(6.dp))

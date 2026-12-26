@@ -158,7 +158,7 @@ private fun oemHelp(): OemHelp? {
     return when {
         m.contains("vivo") || m.contains("iqoo") -> OemHelp(
             "vivo",
-            "Разрешите FORMA автозапуск и работу в фоне, а в настройках батареи для FORMA выберите режим без ограничений.",
+            "Разрешите KuwatUp автозапуск и работу в фоне, а в настройках батареи для KuwatUp выберите режим без ограничений.",
             listOf(
                 c("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
                 c("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
@@ -168,12 +168,12 @@ private fun oemHelp(): OemHelp? {
         )
         m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> OemHelp(
             "Xiaomi",
-            "Включите для FORMA автозапуск, а в контроле активности выберите «Нет ограничений».",
+            "Включите для KuwatUp автозапуск, а в контроле активности выберите «Нет ограничений».",
             listOf(c("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
         )
         m.contains("huawei") -> OemHelp(
             "Huawei",
-            "В запуске приложений отключите для FORMA автоматическое управление и разрешите работу в фоне.",
+            "В запуске приложений отключите для KuwatUp автоматическое управление и разрешите работу в фоне.",
             listOf(
                 c("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
                 c("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
@@ -181,19 +181,19 @@ private fun oemHelp(): OemHelp? {
         )
         m.contains("honor") -> OemHelp(
             "Honor",
-            "В запуске приложений отключите для FORMA автоматическое управление и разрешите работу в фоне.",
+            "В запуске приложений отключите для KuwatUp автоматическое управление и разрешите работу в фоне.",
             listOf(c("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
         )
         m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> OemHelp(
             Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
-            "Разрешите FORMA автозапуск и работу в фоне.",
+            "Разрешите KuwatUp автозапуск и работу в фоне.",
             listOf(
                 c("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
                 c("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
                 c("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
             ),
         )
-        m.contains("samsung") -> OemHelp("Samsung", "В настройках батареи для FORMA выберите «Без ограничений».", emptyList())
+        m.contains("samsung") -> OemHelp("Samsung", "В настройках батареи для KuwatUp выберите «Без ограничений».", emptyList())
         else -> null
     }
 }
@@ -273,7 +273,7 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
             CheckRow(
                 ok = false,
                 title = "Сигнал конца отдыха",
-                text = "Выключен в настройках уведомлений FORMA",
+                text = "Выключен в настройках уведомлений KuwatUp",
                 action = "Включить" to {
                     context.openNotificationSettings(Signals.channelFor(prefs.first, prefs.second))
                 },
@@ -316,9 +316,9 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
             optional = true,
             title = "Таймер у камеры",
             text = if (status.overlay) {
-                "Пока FORMA свёрнута, отдых виден в капсуле у камеры"
+                "Пока приложение свёрнуто, отдых виден в капсуле у камеры"
             } else {
-                "Разрешите показ поверх других приложений: отдых будет виден у камеры, пока FORMA свёрнута"
+                "Разрешите показ поверх других приложений: отдых будет виден у камеры, пока приложение свёрнуто"
             },
             action = if (status.overlay) null else ("Разрешить" to { context.openOverlaySettings() }),
         )
@@ -330,7 +330,7 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
             text = when {
                 status.battery -> "Без ограничений"
                 batteryMarked -> "Отмечено вами"
-                else -> "Система может усыплять FORMA, и сигнал опоздает"
+                else -> "Система может усыплять KuwatUp, и сигнал опоздает"
             },
             action = if (status.battery) null else ((if (batteryMarked) "Открыть" else "Разрешить") to {
                 @android.annotation.SuppressLint("BatteryLife")
@@ -361,7 +361,7 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
             ManualRow(
                 done = SignalStatus.MARK_LOCKSCREEN in status.marked,
                 title = "Экран блокировки",
-                text = "Если тренировки не видно на заблокированном экране, включите для FORMA показ уведомлений на экране блокировки.",
+                text = "Если тренировки не видно на заблокированном экране, включите для KuwatUp показ уведомлений на экране блокировки.",
                 onOpen = { context.openNotificationSettings() },
                 onMark = { mark(SignalStatus.MARK_LOCKSCREEN, it) },
             )

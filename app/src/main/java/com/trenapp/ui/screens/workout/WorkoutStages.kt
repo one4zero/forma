@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.CardGap
+import com.trenapp.ui.components.PanelShape
+import com.trenapp.ui.components.OnCard
+import com.trenapp.ui.components.lift
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -57,6 +62,11 @@ import com.trenapp.ui.components.capped
 import com.trenapp.ui.components.formatTimer
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.theme.Figure
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.CardPad
+import com.trenapp.ui.components.onSheet
+import com.trenapp.ui.components.strip
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import com.trenapp.ui.theme.tabular
 import java.time.Instant
@@ -69,15 +79,15 @@ import java.time.format.DateTimeFormatter
  */
 @Composable
 internal fun WarmupStage(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        FitTitle("Разминка", Figure.small, Modifier.fillMaxWidth().padding(top = 8.dp))
+    Block(modifier, cardBottom = 6.dp) {
+        FitTitle("Разминка", Figure.small, Modifier.fillMaxWidth().padding(top = onSheet(8.dp)))
         Text(
             "10–12 минут, без усталости",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
         )
-        Slab(top = 18.dp, bottom = 12.dp) {
+        Slab(top = onSheet(18.dp), bottom = 12.dp) {
             Warmup.general.forEachIndexed { i, step ->
                 Row(Modifier.padding(bottom = 12.dp)) {
                     Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = Palette.TextHint, modifier = Modifier.width(22.dp))
@@ -86,6 +96,29 @@ internal fun WarmupStage(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modif
             }
             PillButton("Приступить к упражнениям", onDone, Modifier.fillMaxWidth().padding(top = 6.dp))
             QuietLink("Начать без разминки", onSkip, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
+        }
+    }
+}
+
+/**
+ * Верх тренировки: номер упражнения и время, пауза и меню, под ними подробности. У карточек это панель с чертой
+ * сделанных подходов, в ровном виде строка лежит прямо на листе.
+ */
+@Composable
+internal fun WorkoutTop(w: ActiveWorkout?, content: @Composable ColumnScope.() -> Unit) {
+    if (Look.flat) {
+        Column(Modifier.fillMaxWidth(), content = content)
+        return
+    }
+    Column(
+        Modifier.padding(start = CardGap, end = CardGap, top = 6.dp).fillMaxWidth().lift().background(Palette.Card, PanelShape).clip(PanelShape),
+    ) {
+        OnCard { content() }
+        if (w != null && w.totalSets > 0) {
+            Meter(
+                w.doneSets / w.totalSets.toFloat(), Palette.Fill,
+                Modifier.padding(start = CardPad, end = CardPad, bottom = 12.dp), height = 4.dp, animated = true, track = Palette.Track,
+            )
         }
     }
 }
@@ -129,11 +162,12 @@ private fun minutesLeft(w: ActiveWorkout, wall: Long): Int {
     val stopwatch by appContainer().restTimer.stopwatch.collectAsStateWithLifecycle()
     val active = w.activeMs(wall)
     val lastDone = w.exercises.flatMap { it.sets }.mapNotNull { if (it.isDone) it.completedAt else null }.maxOrNull()
-    val since = if (lastDone != null) wall - lastDone else active
+    val pausedSince by appContainer().workouts.pausedSinceMark.collectAsStateWithLifecycle()
+    val since = if (lastDone != null) ((w.session.pausedAt ?: wall) - lastDone - pausedSince).coerceAtLeast(0) else active
     return ((WorkoutEstimate.remainingMs(w.exercises, active, since, stopwatch?.setId) + 59_999) / 60_000).toInt()
 }
 
-/** «12:40, осталось около 48 мин»: сколько идёт тренировка и сколько примерно ещё. */
+/** «12:40, ещё ≈ 48 мин»: сколько идёт тренировка и сколько примерно ещё. */
 @Composable
 private fun StatusLine(w: ActiveWorkout, now: () -> Long) {
     val wall = now()
@@ -143,7 +177,7 @@ private fun StatusLine(w: ActiveWorkout, now: () -> Long) {
             w.isPaused -> ", пауза"
             w.exercises.isEmpty() -> ""
             w.totalSets > 0 && w.doneSets == w.totalSets -> ", всё сделано"
-            else -> ", осталось ≈ $left мин"
+            else -> ", ещё ≈ $left мин"
         },
         MaterialTheme.typography.bodySmall.tabular(),
         Palette.TextSecondary,
@@ -176,10 +210,11 @@ internal fun WorkoutDetails(open: Boolean, w: ActiveWorkout, onHide: () -> Unit,
                 .fillMaxWidth()
                 .background(Palette.Slab)
                 .clickable(onClickLabel = "Скрыть подробности", onClick = onHide)
-                .padding(start = PagePad, end = PagePad, top = 14.dp, bottom = 16.dp),
+                .padding(start = StripPad, end = StripPad, top = if (Look.flat) 14.dp else 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (w.totalSets > 0) Meter(w.doneSets / w.totalSets.toFloat(), Palette.Ivory, height = 4.dp)
+            // На панели черта сделанного видна и без подробностей.
+            if (Look.flat && w.totalSets > 0) Meter(w.doneSets / w.totalSets.toFloat(), Palette.Ivory, height = 4.dp)
             facts.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     pair.forEach { (value, label) ->
@@ -201,6 +236,8 @@ internal sealed interface Strip {
     data object Paused : Strip
     data class Rest(val state: RestState) : Strip
 }
+
+private val StripPad get() = if (Look.flat) PagePad else CardPad
 
 /** Полоса отдыха или паузы под списком: выезжает снизу и уезжает туда же, список плавно подстраивается. */
 @Composable
@@ -237,9 +274,16 @@ internal fun BottomStrip(
 private fun RestStrip(state: RestState, now: () -> Long, onMinus: () -> Unit, onPlus: () -> Unit, onStart: () -> Unit) {
     val remaining = state.frozenLeftMs ?: (state.endsAt - now())
     val over = remaining <= 0
-    Column(Modifier.fillMaxWidth().background(Palette.NavBar).navigationBarsPadding()) {
-        Meter(if (over) 0f else remaining / state.totalMs.toFloat(), Palette.TextSecondary, height = 3.dp, track = Palette.Slab)
-        Row(Modifier.padding(start = PagePad, end = PagePad, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.strip()) {
+        // На карточке черта отступает от скруглённых углов.
+        Meter(
+            if (over) 0f else remaining / state.totalMs.toFloat(),
+            Palette.TextSecondary,
+            if (Look.flat) Modifier else Modifier.padding(start = CardPad, end = CardPad, top = 12.dp),
+            height = 3.dp,
+            track = if (Look.flat) Palette.Slab else Palette.Track,
+        )
+        Row(Modifier.padding(start = StripPad, end = StripPad, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 OneLine(if (over) "отдых закончился" else "отдых", MaterialTheme.typography.bodySmall, Palette.TextSecondary)
                 // Крупный шрифт на узком экране: кнопки времени уходят под число, а не сжимаются.
@@ -266,8 +310,8 @@ private fun RestStrip(state: RestState, now: () -> Long, onMinus: () -> Unit, on
 /** Пауза стоит на месте отдыха; время паузы в длительность тренировки не входит. */
 @Composable
 private fun PauseBar(pausedMs: () -> Long, onResume: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Palette.NavBar).navigationBarsPadding()) {
-        Row(Modifier.padding(start = PagePad, end = PagePad, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.strip()) {
+        Row(Modifier.padding(start = StripPad, end = StripPad, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("пауза", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 Text(clock(pausedMs()), style = Figure.timer.capped().tabular(), color = Palette.Big, maxLines = 1)

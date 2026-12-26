@@ -46,7 +46,7 @@ A gym diary that thinks: double progression and re-entry after a break are built
   - per-exercise charts and body measurements;
   - history-based recommendations (plateau, missed days, low protein);
   - backup to file.
-- Undecided: final app name (working name FORMA), barcode scanning via Open Food Facts.
+- Name: KuwatUp (package `com.kuwatup.app`), formerly FORMA. Undecided: barcode scanning via Open Food Facts.
 
 ## Brand Commitments
 

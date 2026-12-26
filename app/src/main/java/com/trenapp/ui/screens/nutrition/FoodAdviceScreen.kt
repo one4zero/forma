@@ -57,6 +57,10 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.onSheet
+import com.trenapp.ui.theme.Look
+import com.trenapp.ui.components.rail
 import com.trenapp.ui.theme.Palette
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +114,7 @@ private fun rememberFoodAdvice(meal: MealType?, clock: java.time.LocalDateTime):
     val plan = rememberMealPlan(today)
     val t = profile?.let(NutritionCalculator::targets)
     // Раздел стоит рядом с дневником и считается вместе с ним: перебор всех продуктов не должен задерживать экран.
-    val advice by produceState<FoodAdvice?>(null, t, totals, meals, foods, uses, meal, plan, clock.hour) {
+    val advice by produceState<FoodAdvice?>(null, t, totals, meals, foods, uses, meal, plan, plan.current(clock.toLocalTime())) {
         if (t == null || foods.isEmpty()) return@produceState
         value = withContext(Dispatchers.Default) { FoodAdvisor.advise(
             targets = t,
@@ -190,17 +194,20 @@ internal fun FoodAdvicePage() {
         }
     }
 
+    val gap = 12.dp - onSheet(12.dp)
     if (advice != null) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 14.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = onSheet(14.dp), bottom = listEnd()),
+            // У карточек просвет свой, подписям между ними он нужен отдельно.
+            verticalArrangement = Arrangement.spacedBy(onSheet(12.dp)),
         ) {
             item {
                 Text(
                     "По тому, что уже записано сегодня. Сначала то, что вы обычно едите.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
+                    modifier = Modifier.padding(bottom = gap),
                 )
             }
             item { RemainingCard(advice) }
@@ -209,12 +216,13 @@ internal fun FoodAdvicePage() {
                     options = todayPlan.meals.map { todayPlan.title(it) },
                     selected = todayPlan.meals.indexOf(advice.meal).coerceAtLeast(0),
                     onSelect = { chosen = todayPlan.meals[it] },
-                    container = Palette.Card,
+                    modifier = Modifier.rail().padding(bottom = gap),
+                    container = Palette.Rail,
                 )
             }
             added?.let { msg ->
                 item(key = "added") {
-                    Text(msg, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+                    Text(msg, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.padding(bottom = gap))
                 }
             }
             if (advice.ideas.isNotEmpty()) {
@@ -223,7 +231,7 @@ internal fun FoodAdvicePage() {
                         "Тарелка ${advice.meal.forWhat(todayPlan)}: до ${advice.mealKcal} ккал",
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 8.dp, bottom = gap),
                     )
                 }
                 items(advice.ideas.size) { i ->
@@ -250,7 +258,7 @@ internal fun FoodAdvicePage() {
                         role.title,
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 8.dp, bottom = gap),
                     )
                 }
                 item(key = "l$role") {
@@ -299,9 +307,9 @@ private fun RemainingCard(a: FoodAdvice) {
         Spacer(Modifier.height(12.dp))
         Row {
             LeftValue(r.kcal, "ккал", Palette.Ivory, Modifier.weight(1.2f))
-            LeftValue(r.protein, "белок, г", Palette.Protein, Modifier.weight(1f))
-            LeftValue(r.fat, "жиры, г", Palette.Fat, Modifier.weight(1f))
-            LeftValue(r.carbs, "углев., г", Palette.Carbs, Modifier.weight(1f))
+            LeftValue(r.protein, "белок, г", Palette.ProteinBar, Modifier.weight(1f))
+            LeftValue(r.fat, "жиры, г", Palette.FatBar, Modifier.weight(1f))
+            LeftValue(r.carbs, "углев., г", Palette.CarbsBar, Modifier.weight(1f))
         }
         if (a.notes.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))

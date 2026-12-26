@@ -129,7 +129,7 @@ class GlStage(private val scene: GlScene, private val onFail: () -> Unit) : Text
 
     private fun fail(e: Throwable) {
         if (dead) return
-        Log.w("FORMA", "3D не показать", e)
+        Log.w("KuwatUp", "3D не показать", e)
         dead = true
         closeSurface()
         closeContext()

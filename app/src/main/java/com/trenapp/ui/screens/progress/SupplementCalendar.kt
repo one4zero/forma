@@ -40,7 +40,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** Цвет дней с приёмом добавок в календаре. */
-internal val SupplementColor = Palette.Carbs
+internal val SupplementColor: Color get() = Palette.Carbs
 
 /** Цвета времени приёма на графике «Как принимали». */
 private fun timingColor(t: IntakeTiming): Color = when (t) {

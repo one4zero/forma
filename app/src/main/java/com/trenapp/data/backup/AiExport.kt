@@ -84,7 +84,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         File(dir, fileName()).apply { writeText(text) }
     }
 
-    fun fileName(): String = "FORMA-data-${LocalDate.now()}.txt"
+    fun fileName(): String = "KuwatUp-data-${LocalDate.now()}.txt"
 
     private suspend fun programExerciseIds(): List<String> {
         val program = db.programDao().getActive() ?: return emptyList()
@@ -92,7 +92,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
     }
 
     private fun header(out: StringBuilder, today: LocalDate, from: LocalDate, days: Int?) {
-        out.appendLine("# FORMA: мои данные о тренировках, питании и весе")
+        out.appendLine("# KuwatUp: мои данные о тренировках, питании и весе")
         out.appendLine()
         out.appendLine(
             "Выгружено ${today.format(date)} в ${java.time.LocalTime.now().format(time)}. " +

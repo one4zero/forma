@@ -71,7 +71,7 @@ object CapsuleText {
 }
 
 /**
- * Капсула с таймером у камеры поверх других приложений, пока FORMA свёрнута. Замена Live Updates
+ * Капсула с таймером у камеры поверх других приложений, пока приложение свёрнуто. Замена Live Updates
  * там, где их нет: на vivo Origin Island закрыт для сторонних приложений, на Android до 16 значка
  * с таймером в строке состояния нет. Нужно разрешение «Поверх других окон».
  * На экране блокировки и AOD система такие окна не показывает: там остаётся уведомление.
@@ -134,7 +134,7 @@ class WorkoutCapsule(private val context: Context) {
             } else if (Build.VERSION.SDK_INT >= 28) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
-            title = "FORMA"
+            title = "KuwatUp"
         }
         return try {
             manager.addView(v, lp)
@@ -205,7 +205,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
     }
 
     init {
-        contentDescription = "Таймер тренировки FORMA. Нажмите, чтобы открыть"
+        contentDescription = "Таймер тренировки KuwatUp. Нажмите, чтобы открыть"
     }
 
     private fun face(): CapsuleFace? = state?.let { CapsuleText.face(it, SystemClock.elapsedRealtime(), System.currentTimeMillis()) }

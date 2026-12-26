@@ -2,6 +2,8 @@ package com.trenapp.ui.screens.workout
 
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
+import com.trenapp.ui.components.CardGap
+import com.trenapp.ui.components.melt
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
@@ -47,6 +49,9 @@ import com.trenapp.domain.WorkoutDigest
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.TonalButton
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.onSheet
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -105,16 +110,16 @@ fun WorkoutResultScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
         val width = minOf(maxWidth - PagePad * 2, 440.dp)
-        val figureHeight = figureHeight(maxHeight, width, DigestFacts.rows(r).size, note = DigestFacts.note(r) != null)
+        val figureHeight = figureHeight(maxHeight, width, DigestFacts.rows(r).size, note = DigestFacts.note(r) != null, wraps = digestTitleWraps(r, maxWidth - PagePad * 2))
         // Отступ под клавиатуру внутри, а не снаружи: иначе от неё сжималась бы фигура.
         Column(Modifier.fillMaxSize().imePadding()) {
             // Не ленивый список: фигура и её поворот не должны пересоздаваться, когда их прокрутили за край.
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.weight(1f).melt().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(onSheet(12.dp)),
             ) {
                 WorkoutDigestBlock(r, digest, width, figureHeight)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(onSheet(4.dp)))
                 if (achievements.isNotEmpty()) com.trenapp.ui.screens.motivation.FreshAchievementsCard(achievements)
                 if (justFinished) {
                     CooldownCard(
@@ -137,9 +142,10 @@ fun WorkoutResultScreen(
                         "Отметьте, как прошли упражнения: от этого зависит, сколько прибавить в следующий раз.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
+                        modifier = Modifier.padding(top = 12.dp - onSheet(12.dp), bottom = 12.dp - onSheet(12.dp)),
                     )
                 }
-                r.exercises.forEach { ex ->
+                Block(cardTop = 8.dp, cardBottom = 8.dp, verticalArrangement = Arrangement.spacedBy(if (Look.flat) 12.dp else 4.dp)) { r.exercises.forEach { ex ->
                     ResultRow(
                         ex,
                         onOpen = { onOpenProgress(ex.exercise.id) },
@@ -153,10 +159,10 @@ fun WorkoutResultScreen(
                             scope.launch { container.workouts.setEffort(sessionId, order, eff) }
                         },
                     )
-                }
+                } }
             }
             Row(
-                Modifier.padding(horizontal = PagePad, vertical = 12.dp).height(IntrinsicSize.Min),
+                Modifier.padding(horizontal = if (Look.flat) PagePad else CardGap, vertical = 12.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!digest.isEmpty) TonalButton("Поделиться", { sharing = true }, Modifier.weight(1f).fillMaxHeight())
@@ -169,13 +175,15 @@ fun WorkoutResultScreen(
 
 /** Фигуре достаётся всё, что не заняли заголовок, числа, строки и кнопки: дайджест виден целиком без прокрутки. */
 @Composable
-private fun figureHeight(screen: Dp, width: Dp, rows: Int, note: Boolean): Dp {
+private fun figureHeight(screen: Dp, width: Dp, rows: Int, note: Boolean, wraps: Boolean): Dp {
     val density = LocalDensity.current
     fun text(sp: Int) = with(density) { sp.sp.toDp() }
-    val head = 16.dp + text(32) + 14.dp
+    val head = 16.dp + text(32) + 14.dp + if (wraps) text(18) else 0.dp
     val under = text(21) + 18.dp + text(26) + 10.dp + (text(20) + 17.dp) * minOf(rows, 2) + if (note && rows < 2) text(17) + 10.dp else 0.dp
     val buttons = 72.dp
-    return (screen - head - under - buttons - 10.dp).coerceIn(400.dp, maxOf(400.dp, width * 1.62f))
+    // Если числа стоят на карточке, у неё свои поля, а край списка тает: карточка должна закончиться выше.
+    val card = if (Look.flat) 0.dp else 58.dp
+    return (screen - head - under - buttons - 10.dp - card).coerceIn(400.dp, maxOf(400.dp, width * 1.62f))
 }
 
 @Composable

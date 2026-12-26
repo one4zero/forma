@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,10 @@ import com.trenapp.ui.components.ShareCard
 import com.trenapp.ui.plural
 import com.trenapp.ui.screens.training.restLabel
 import com.trenapp.ui.theme.DigestType
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.CardGap
+import com.trenapp.ui.components.CardPad
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import java.time.Instant
 import java.time.ZoneId
@@ -91,21 +96,38 @@ fun WorkoutDigestBlock(r: WorkoutResult, digest: WorkoutDigest, width: Dp, figur
             DigestFigure(digest, width, figureHeight)
         }
         Spacer(Modifier.height(18.dp))
-        Stats(DigestFacts.stats(r), width)
-        Spacer(Modifier.height(10.dp))
-        Column(Modifier.width(width)) {
-            DigestFacts.rows(r).forEach { (name, value) ->
+        // Числа могут стоять на карточке, а она внутри чуть уже страницы.
+        Block(horizontalAlignment = Alignment.CenterHorizontally) {
+        val inner = if (Look.flat) width else width - (CardGap + CardPad - PagePad) * 2
+        val rows = DigestFacts.rows(r)
+        val note = DigestFacts.note(r)
+        Stats(DigestFacts.stats(r), inner)
+        if (rows.isNotEmpty() || note != null) Spacer(Modifier.height(10.dp))
+        Column(Modifier.width(inner)) {
+            rows.forEach { (name, value) ->
                 HorizontalDivider(color = Palette.CardHigh)
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, style = DigestType.row, color = Palette.TextSecondary, modifier = Modifier.weight(1f))
                     Text(value, style = DigestType.value, color = Palette.Ivory, modifier = Modifier.padding(start = 12.dp))
                 }
             }
-            DigestFacts.note(r)?.let {
+            note?.let {
                 HorizontalDivider(color = Palette.CardHigh)
                 Text(it, style = DigestType.note, color = Palette.TextHint, modifier = Modifier.padding(top = 9.dp))
             }
         }
+        }
+    }
+}
+
+/** Название и дата не помещаются в одну строку. */
+@Composable
+internal fun digestTitleWraps(r: WorkoutResult, width: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(r.session.title, r.session.startedAt, width, density) {
+        val need = measurer.measure(r.session.title, DigestType.title).size.width + measurer.measure(formatDate(r.session.startedAt), DigestType.date).size.width
+        with(density) { need.toDp() } + 12.dp > width
     }
 }
 
@@ -149,23 +171,25 @@ private fun Stats(values: List<Pair<String, String>>, width: Dp) {
 @Composable
 fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-            Text("Поделиться тренировкой", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-            Spacer(Modifier.height(14.dp))
-            val day = Instant.ofEpochMilli(r.session.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-            ShareCard(
-                name = "FORMA-тренировка-$day",
-                title = "Поделиться тренировкой",
-                description = "Картинка с итогами тренировки «${r.session.title}»",
-                content = r.session.id,
-                draw = { DigestCardImage.draw(context, r, digest, it) },
-            )
+    OnCard {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
+                Text("Поделиться тренировкой", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Spacer(Modifier.height(14.dp))
+                val day = Instant.ofEpochMilli(r.session.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                ShareCard(
+                    name = "KuwatUp-тренировка-$day",
+                    title = "Поделиться тренировкой",
+                    description = "Картинка с итогами тренировки «${r.session.title}»",
+                    content = r.session.id,
+                    draw = { format, shades -> DigestCardImage.draw(context, r, digest, format, shades) },
+                )
+            }
         }
     }
 }

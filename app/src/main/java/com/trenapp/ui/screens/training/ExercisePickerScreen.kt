@@ -3,7 +3,6 @@ package com.trenapp.ui.screens.training
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,7 +37,7 @@ internal fun ExercisePickerScreen(
     val container = appContainer()
     val now = rememberTrainingNow()
     val all by container.exercises.exercises.collectAsStateWithLifecycle(initialValue = null)
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         BackBar(onBack)
         val list = all ?: return@Column
         val taken = now?.let(present) ?: return@Column

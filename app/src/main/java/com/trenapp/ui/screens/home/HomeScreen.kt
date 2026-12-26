@@ -55,6 +55,9 @@ import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.nutrition.fmt1
 import com.trenapp.ui.screens.progress.weightChange
 import com.trenapp.ui.theme.Figure
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import java.time.DayOfWeek
 import java.time.Instant
@@ -89,7 +92,10 @@ fun HomeScreen(
     // null — ещё читается; пустой список — программы нет.
     val loaded by remember { container.programs.active.map { listOfNotNull(it) } }.collectAsStateWithLifecycle(initialValue = null)
     val program = loaded?.firstOrNull()
-    val unfinished by container.workouts.unfinished.collectAsStateWithLifecycle(initialValue = null)
+    // Идущая тренировка вместе с упражнениями: на карточке стоит то, на котором остановились.
+    val loadedRunning by remember { container.workouts.running.map { listOfNotNull(it) } }.collectAsStateWithLifecycle(initialValue = null)
+    val running = loadedRunning?.firstOrNull()
+    val unfinished = running?.session
     val scope = rememberCoroutineScope()
     val targets = NutritionCalculator.targets(profile)
     val clock = com.trenapp.ui.screens.fasting.rememberNow()
@@ -117,7 +123,7 @@ fun HomeScreen(
     val sessions = loadedWeek ?: return
     val recent = loadedRecent ?: return
     val monthGoal = (loadedGoal ?: return).firstOrNull()
-    if (loaded == null) return
+    if (loaded == null || loadedRunning == null) return
     val nextDate = program?.let { p ->
         Schedule.nextDate(recent.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }, p.program.daysPerWeek, today)
     }
@@ -127,7 +133,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 24.dp),
+        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd(24.dp)),
     ) {
         item {
             Text(
@@ -149,16 +155,16 @@ fun HomeScreen(
             }
         }
         item(key = "training") {
-            val running = unfinished
             val next = program?.nextDay
             when {
                 running != null -> TrainingBlock(
-                    label = if (running.pausedAt != null) "Тренировка на паузе" else "Тренировка идёт",
-                    title = running.title,
-                    detail = null,
-                    frames = null,
-                    onClick = { onOpenWorkout(running.id) },
-                ) { PillButton("Продолжить", { onOpenWorkout(running.id) }, compact = true) }
+                    label = if (running.isPaused) "Тренировка на паузе" else "Тренировка идёт",
+                    title = running.session.title,
+                    detail = running.current?.let { "${it.exercise.name}\n${running.doneSets} из ${running.totalSets} подходов" }
+                        ?: "Все упражнения сделаны".takeIf { running.allFinished },
+                    frames = (running.current ?: running.exercises.lastOrNull())?.let { container.exerciseImages.frames(it.exercise.id) },
+                    onClick = { onOpenWorkout(running.session.id) },
+                ) { PillButton("Продолжить", { onOpenWorkout(running.session.id) }, compact = true) }
                 program != null && next != null && nextDate != null -> {
                     TrainingBlock(
                         label = if (nextDate == today) "Сегодня тренировка" else "Следующая тренировка ${Schedule.label(nextDate, today)}",
@@ -220,12 +226,12 @@ fun HomeScreen(
                     FactLine(
                         "Белок", "${totals.protein.roundToInt()}", "из ${targets.protein} г",
                         Modifier.padding(top = 14.dp),
-                        ratio(totals.protein, targets.protein), Palette.Protein,
+                        ratio(totals.protein, targets.protein), Palette.ProteinBar,
                     )
                     FactLine(
                         "Вода", fmt1(water / 1000.0), "из ${fmt1(targets.waterMl / 1000.0)} л",
                         Modifier.padding(top = 12.dp),
-                        ratio(water.toDouble(), targets.waterMl), Palette.Water,
+                        ratio(water.toDouble(), targets.waterMl), Palette.WaterBar,
                     )
                 }
                 FactLine(
@@ -238,7 +244,7 @@ fun HomeScreen(
         }
 
         item(key = "week") {
-            Column(Modifier.wideClick(label = "Открыть календарь", onClick = onOpenCalendar).padding(top = 30.dp)) {
+            Block(cardBottom = 14.dp) { Column(Modifier.wideClick(label = "Открыть календарь", onClick = onOpenCalendar).padding(top = if (Look.flat) 30.dp else 0.dp)) {
                 val plan = program?.program?.daysPerWeek ?: profile.daysPerWeek
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HeadLine(
@@ -266,13 +272,14 @@ fun HomeScreen(
                     Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 12.dp))
                 }
                 monthGoal?.let { com.trenapp.ui.screens.motivation.GoalLine(it, Modifier.padding(top = 20.dp)) }
-                Spacer(Modifier.height(18.dp))
-            }
+                Spacer(Modifier.height(if (Look.flat) 18.dp else 2.dp))
+            } }
         }
         val weekStep = deloadWeek
         if (weekStep != null || stalls.isNotEmpty()) {
             item(key = "plateau") {
-                Hairline()
+                Block(cardTop = 4.dp, cardBottom = 4.dp) {
+                if (Look.flat) Hairline()
                 ListRow(
                     title = if (weekStep != null) {
                         "Лёгкая неделя до ${com.trenapp.ui.screens.training.dayMonth((weekStep.untilAt ?: 0) - 1)}"
@@ -282,6 +289,7 @@ fun HomeScreen(
                     subtitle = if (weekStep != null) "Веса на 10 % ниже и подходов меньше" else "Что попробовать, на вкладке «Тренировки»",
                     onClick = onOpenTraining,
                 )
+                }
             }
         }
     }
@@ -297,14 +305,15 @@ private fun TrainingBlock(
     onClick: () -> Unit,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().wideClick(onClick = onClick).padding(top = 16.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-        BoxWithConstraints {
-            // Названию оставляем место под длинное слово, рисунок занимает остальное.
-            val art = (maxWidth - 182.dp).coerceIn(120.dp, 156.dp)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f).padding(top = 4.dp, bottom = 30.dp)) {
-                    FitTitle(title, Figure.large, Modifier.fillMaxWidth(), maxLines = 2, color = Palette.Big)
+    val flat = Look.flat
+    Block(cardBottom = 12.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth().wideClick(onClick = onClick).padding(top = if (flat) 16.dp else 0.dp, bottom = if (flat) 26.dp else 6.dp)) {
+            // Названию оставляем место под длинное слово, рисунок занимает остальное и стоит по середине блока.
+            val art = (maxWidth - 182.dp).coerceIn(120.dp, 160.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                    FitTitle(title, Figure.large, Modifier.fillMaxWidth().padding(top = 4.dp), maxLines = 2, color = Palette.Big)
                     if (detail != null) {
                         Text(detail, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 8.dp))
                     }
@@ -315,7 +324,7 @@ private fun TrainingBlock(
                 }
                 if (frames != null) {
                     Spacer(Modifier.width(12.dp))
-                    ExerciseDrawing(frames, Modifier.size(width = art, height = 118.dp), alignment = Alignment.BottomEnd)
+                    ExerciseDrawing(frames, Modifier.size(width = art, height = 128.dp), alignment = Alignment.CenterEnd)
                 }
             }
         }

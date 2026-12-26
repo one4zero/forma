@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Упражнение с его состоянием и тем, что предложить при застое. */
 data class ExerciseInsight(
@@ -185,8 +187,11 @@ class PlateauRepository(
 
     private fun ProgramExerciseEntity.range() = "$repsMin-$repsMax"
 
+    /** Двойное нажатие не должно завести второй такой же шаг: он остался бы открытым и облегчил бы ещё одну тренировку. */
+    private val applying = Mutex()
+
     /** Применить шаг лестницы к упражнению. */
-    suspend fun apply(insight: ExerciseInsight, kind: StepKind = insight.advice?.kind ?: StepKind.DELOAD) {
+    suspend fun apply(insight: ExerciseInsight, kind: StepKind = insight.advice?.kind ?: StepKind.DELOAD): Unit = applying.withLock {
         val now = System.currentTimeMillis()
         val e = insight.exercise
         val item = insight.programItem
@@ -196,6 +201,7 @@ class PlateauRepository(
                 val range = insight.advice?.range ?: return
                 // Те же повторы в другой день тоже меняем. Свой диапазон, выбранный там нарочно, не трогаем.
                 val changed = rows(e.id).filter { it.range() == pe.range() }
+                if (changed.isEmpty()) return
                 changed.forEach { programs.setReps(it.id, range.first, range.second) }
                 dao.insert(
                     PlateauStepEntity(
@@ -234,12 +240,16 @@ class PlateauRepository(
                 )
             }
             StepKind.HOLD -> dao.insert(PlateauStepEntity(exerciseId = e.id, kind = kind.name, appliedAt = now, closedAt = now))
-            else -> dao.insert(PlateauStepEntity(exerciseId = e.id, kind = StepKind.DELOAD.name, appliedAt = now))
+            else -> {
+                if (Plateau.pendingDeload(e.id, dao.getAll()) != null) return
+                dao.insert(PlateauStepEntity(exerciseId = e.id, kind = StepKind.DELOAD.name, appliedAt = now))
+            }
         }
     }
 
     /** Лёгкая неделя для всей программы: 7 дней веса −10 % и меньше подходов. */
-    suspend fun startWeek() {
+    suspend fun startWeek(): Unit = applying.withLock {
+        if (Plateau.activeWeek(dao.getAll()) != null) return
         val now = System.currentTimeMillis()
         dao.insert(PlateauStepEntity(kind = StepKind.WEEK.name, appliedAt = now, untilAt = now + 7 * Plateau.DAY))
     }

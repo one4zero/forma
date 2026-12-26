@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.onboarding
 
+import androidx.compose.runtime.remember
 import com.trenapp.ui.theme.ControlShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -12,7 +13,20 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trenapp.ui.components.QuietLink
+import com.trenapp.data.backup.BackupManager
+import com.trenapp.ui.screens.profile.BACKUP_TYPES
+import com.trenapp.ui.screens.profile.NO_FILES
+import com.trenapp.ui.screens.profile.RestoringDialog
+import com.trenapp.ui.screens.profile.OtherAccountDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.trenapp.ui.screens.profile.SignInFlow
+import com.trenapp.ui.screens.profile.rememberSignIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -100,7 +114,7 @@ import kotlin.math.roundToInt
 class OnboardingViewModel(
     private val store: ProfileStore,
     private val body: com.trenapp.data.repo.BodyRepository,
-    initial: UserProfile,
+    private val initial: UserProfile,
 ) : ViewModel() {
     /** Анкету уже открывали: после выгрузки приложения модель новая, а номер шага система восстановила. */
     var opened = false
@@ -135,14 +149,22 @@ class OnboardingViewModel(
         )
     }
 
+    /** Только то, что поменяли в анкете: пока она была открыта, остальное могло прийти с другого телефона. */
+    private fun edited(now: UserProfile): UserProfile {
+        fun <T> pick(field: (UserProfile) -> T): T = field(if (field(draft) != field(initial)) draft else now)
+        return now.copy(
+            name = pick { it.name }, sex = pick { it.sex }, birthYear = pick { it.birthYear }, heightCm = pick { it.heightCm },
+            weightKg = pick { it.weightKg }, goal = pick { it.goal }, experience = pick { it.experience }, trainingBreak = pick { it.trainingBreak },
+            daysPerWeek = pick { it.daysPerWeek }, activity = pick { it.activity },
+        )
+    }
+
     fun finish(onDone: () -> Unit) {
         applyAbout()
         viewModelScope.launch {
-            val saved = draft.copy(onboarded = true)
             // Анкету закрывают сразу: запись не должна оборваться вместе с экраном.
             withContext(NonCancellable) {
-                val before = store.profile.first()
-                store.save(saved)
+                val (before, saved) = store.update { if (initial.onboarded) edited(it) else draft.copy(onboarded = true) }
                 body.onProfileSaved(before, saved)
             }
             onDone()
@@ -163,6 +185,7 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
     val vm: OnboardingViewModel = viewModel { OnboardingViewModel(container.profileStore, container.body, initial) }
     var step by rememberSaveable { mutableIntStateOf(startStep) }
     val editing = initial.onboarded
+    val signIn = rememberSignIn()
     // Система освободила память, и ответы пропали, а шаг остался: возвращаемся к первому, иначе норма
     // посчиталась бы на чужие рост и вес, а при правке анкеты изменения молча бы потерялись.
     LaunchedEffect(Unit) {
@@ -192,7 +215,7 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
             label = "onboarding",
         ) { s ->
             if (s == 0) {
-                IntroStep(onStart = { step = 1 })
+                IntroStep(onStart = { signIn.say(null); step = 1 }, signIn = signIn.takeIf { container.account.available && !editing })
             } else {
                 StepFrame(
                     step = s,
@@ -223,7 +246,7 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
 }
 
 @Composable
-private fun IntroStep(onStart: () -> Unit) {
+private fun IntroStep(onStart: () -> Unit, signIn: SignInFlow?) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
         // Прокручивается: на маленьком экране с крупным шрифтом кнопка иначе ушла бы за край.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
@@ -236,7 +259,7 @@ private fun IntroStep(onStart: () -> Unit) {
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                "Ответьте на пять вопросов, и FORMA посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
+                "Ответьте на пять вопросов, и KuwatUp посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Palette.TextSecondary,
             )
@@ -248,8 +271,67 @@ private fun IntroStep(onStart: () -> Unit) {
             Feature("Питание", "Калории, белки, жиры, углеводы и вода с нормой под цель.")
             Spacer(Modifier.height(16.dp))
         }
-        PillButton("Начать", onStart, Modifier.fillMaxWidth())
+        PillButton("Начать", onStart, Modifier.fillMaxWidth(), enabled = signIn?.busy != true)
+        if (signIn != null) HaveAccount(signIn)
+        BringData()
     }
+}
+
+/** Записи из прежнего приложения или с другого телефона: анкета тогда не нужна, профиль лежит в копии. */
+@Composable
+private fun ColumnScope.BringData() {
+    val container = appContainer()
+    val restore by container.backup.restore.collectAsStateWithLifecycle()
+    var problem by remember { mutableStateOf<String?>(null) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) container.backup.startRestore(uri)
+    }
+    (problem ?: (restore as? BackupManager.Restore.Failed)?.message)?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 12.dp))
+    }
+    QuietLink("Перенести из копии", {
+        problem = null
+        container.backup.clearError()
+        runCatching { open.launch(BACKUP_TYPES) }.onFailure { problem = NO_FILES }
+    }, Modifier.align(Alignment.CenterHorizontally))
+    if (restore == BackupManager.Restore.Running) RestoringDialog()
+}
+
+/**
+ * На новом телефоне анкета не нужна: профиль приедет из аккаунта, и экран сменится сам. Поэтому вход стоит до
+ * анкеты — она записала бы сегодняшний вес поверх настоящего.
+ */
+@Composable
+private fun ColumnScope.HaveAccount(flow: SignInFlow) {
+    val container = appContainer()
+    val activity = LocalActivity.current
+    val state by container.account.state.collectAsStateWithLifecycle()
+    val after: suspend () -> Unit = {
+        if (!container.profileStore.profile.first().onboarded) {
+            flow.say(
+                container.account.state.value.problem ?: if (container.account.empty) {
+                    "В аккаунте ${container.account.state.value.email.orEmpty()} ещё нет записей. Если они в другом аккаунте, войдите в него. " +
+                        "Если на другом телефоне, сначала войдите в аккаунт там. Если записывать только начинаете, нажмите «Начать»"
+                } else {
+                    "Другой телефон ещё загружает записи. Подождите минуту и попробуйте ещё раз"
+                },
+            )
+        }
+    }
+    flow.message?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 12.dp))
+    }
+    when {
+        flow.busy -> Text(
+            "Загружаю записи…", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
+        )
+        state.email == null -> QuietLink("Уже есть аккаунт? Войти", { flow.start(activity, after) }, Modifier.align(Alignment.CenterHorizontally))
+        else -> {
+            QuietLink("Попробовать ещё раз", { flow.retry(after) }, Modifier.align(Alignment.CenterHorizontally))
+            QuietLink("Войти в другой аккаунт", { flow.change(activity, after) }, Modifier.align(Alignment.CenterHorizontally))
+        }
+    }
+    OtherAccountDialog(flow, after)
 }
 
 @Composable
@@ -331,7 +413,7 @@ private fun GroupLabel(text: String) {
 
 @Composable
 private fun AboutStep(vm: OnboardingViewModel) {
-    StepTitle("Расскажите о себе", "Это нужно для расчёта нормы калорий. Данные хранятся на телефоне, а если включено резервное копирование, Android сохраняет их и в ваш аккаунт Google.")
+    StepTitle("Расскажите о себе", "Это нужно для расчёта нормы калорий. Без входа в аккаунт данные хранятся на телефоне, а если включено резервное копирование, Android сохраняет копию в ваш аккаунт Google.")
     GroupLabel("Пол")
     val sexCard: @Composable (Sex, Modifier) -> Unit = { sex, modifier ->
         ChoiceCard(

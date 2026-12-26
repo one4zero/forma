@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -182,45 +183,47 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
     var type by remember { mutableStateOf(current?.type ?: GoalType.WORKOUTS) }
     var target by remember { mutableIntStateOf(current?.target ?: GoalType.WORKOUTS.start) }
     var removing by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-    ) {
-        Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-            Text("Цель на месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-            Text(
-                "Одна, чтобы не распыляться. В новом месяце счёт начнётся заново с той же целью.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextSecondary,
-            )
-            Spacer(Modifier.height(14.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GoalType.entries.forEach { t ->
-                    FilterPill(t.title, t == type, {
-                        type = t
-                        target = if (t == current?.type) current.target else t.start
-                    }, container = Palette.CardHighest)
+    OnCard {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
+        ) {
+            Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
+                Text("Цель на месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(
+                    "Одна, чтобы не распыляться. В новом месяце счёт начнётся заново с той же целью.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                )
+                Spacer(Modifier.height(14.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GoalType.entries.forEach { t ->
+                        FilterPill(t.title, t == type, {
+                            type = t
+                            target = if (t == current?.type) current.target else t.start
+                        }, container = Palette.CardHighest)
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
+                StepperRow(
+                    if (type == GoalType.WORKOUTS) "Тренировок за месяц" else "Дней за месяц",
+                    "$target",
+                    onMinus = { target -= 1 },
+                    onPlus = { target += 1 },
+                    canMinus = target > 1,
+                    canPlus = target < type.max,
+                )
+                Spacer(Modifier.height(14.dp))
+                PillButton("Сохранить", {
+                    scope.launch {
+                        store.setMonthGoal(MonthGoal(type, target))
+                        onDismiss()
+                    }
+                }, Modifier.fillMaxWidth())
+                if (current != null) QuietLink("Убрать цель", { removing = true })
             }
-            Spacer(Modifier.height(12.dp))
-            StepperRow(
-                if (type == GoalType.WORKOUTS) "Тренировок за месяц" else "Дней за месяц",
-                "$target",
-                onMinus = { target -= 1 },
-                onPlus = { target += 1 },
-                canMinus = target > 1,
-                canPlus = target < type.max,
-            )
-            Spacer(Modifier.height(14.dp))
-            PillButton("Сохранить", {
-                scope.launch {
-                    store.setMonthGoal(MonthGoal(type, target))
-                    onDismiss()
-                }
-            }, Modifier.fillMaxWidth())
-            if (current != null) QuietLink("Убрать цель", { removing = true })
         }
     }
     if (removing) {
@@ -244,9 +247,11 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
 /** Экран «Мышцы за неделю». */
 @Composable
 fun MusclesScreen(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         com.trenapp.ui.components.BackBar(onBack)
-        Column(Modifier.padding(start = com.trenapp.ui.components.PagePad, end = com.trenapp.ui.components.PagePad, bottom = 32.dp)) { MuscleCard() }
+        Column(Modifier.padding(start = com.trenapp.ui.components.PagePad, end = com.trenapp.ui.components.PagePad, bottom = 32.dp)) {
+            com.trenapp.ui.components.Block { MuscleCard() }
+        }
     }
 }
 

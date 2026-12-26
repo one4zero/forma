@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.ui.components.listEnd
 import com.trenapp.ui.components.FitTitle
 import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.layout.offset
@@ -52,6 +53,9 @@ import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.onboarding.daysWord
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.PinnedBottom
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -91,20 +95,21 @@ internal fun ProgramPage(
     if (loaded == null) return
     val p = program
     if (p == null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 32.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = listEnd())) {
             BuildProgramCard(profile, onBuild = { days ->
                 scope.launch {
                     container.programs.generate(profile, days)
                     onOpenOverview()
                 }
             })
-            Spacer(Modifier.height(24.dp))
-            Hairline()
-            ListRow(
-                "Свободная тренировка",
-                subtitle = "Добавляйте упражнения по ходу, подходы сохранятся в истории",
-                onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
-            )
+            Block(top = 24.dp, cardTop = 4.dp, cardBottom = 4.dp) {
+                if (Look.flat) Hairline()
+                ListRow(
+                    "Свободная тренировка",
+                    subtitle = "Добавляйте упражнения по ходу, подходы сохранятся в истории",
+                    onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
+                )
+            }
         }
         return
     }
@@ -119,15 +124,31 @@ internal fun ProgramPage(
         val days = list.map { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
         com.trenapp.domain.Schedule.label(com.trenapp.domain.Schedule.nextDate(days, p.program.daysPerWeek, today), today)
     }.orEmpty()
-    Column(Modifier.fillMaxSize()) {
+    val pinned = running != null || next != null
+    PinnedBottom(
+        bottom = if (!pinned) null else ({
+            // Кнопка не уезжает вместе со списком: упражнений в дне может быть и десять.
+            if (running != null) {
+                PillButton("Продолжить тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
+            } else if (next != null) {
+                PillButton(
+                    "Начать тренировку",
+                    { scope.launch { onOpenWorkout(container.workouts.startFromDay(next)) } },
+                    Modifier.fillMaxWidth(),
+                    enabled = next.exercises.isNotEmpty(),
+                )
+            }
+        }),
+    ) { end ->
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth(),
-        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = end + 32.dp),
+        // У карточек просвет свой.
+        verticalArrangement = Arrangement.spacedBy(if (Look.flat) 12.dp else 0.dp),
     ) {
         item(key = "day") {
-            Column {
-                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Block(cardBottom = 8.dp) {
+                Row(Modifier.padding(top = if (Look.flat) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     FitTitle(
                         when {
                             running != null -> "Тренировка идёт"
@@ -204,24 +225,11 @@ internal fun ProgramPage(
             )
         }
         item(key = "free") {
-            ListRow(
-                "Свободная тренировка",
-                subtitle = "Без программы, упражнения добавляете по ходу",
-                onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
-            )
-        }
-    }
-    if (running != null || next != null) {
-        // Кнопка не уезжает вместе со списком: упражнений в дне может быть и десять.
-        Column(Modifier.fillMaxWidth().background(Palette.NavBar).padding(start = PagePad, end = PagePad, top = 12.dp, bottom = 10.dp)) {
-            if (running != null) {
-                PillButton("Продолжить тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
-            } else if (next != null) {
-                PillButton(
-                    "Начать тренировку",
-                    { scope.launch { onOpenWorkout(container.workouts.startFromDay(next)) } },
-                    Modifier.fillMaxWidth(),
-                    enabled = next.exercises.isNotEmpty(),
+            Block(cardTop = 4.dp, cardBottom = 4.dp) {
+                ListRow(
+                    "Свободная тренировка",
+                    subtitle = "Без программы, упражнения добавляете по ходу",
+                    onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
                 )
             }
         }
@@ -310,7 +318,7 @@ internal fun shortPlan(e: com.trenapp.data.repo.PlannedExercise): String = planL
 /** Дни программы на своей полосе, отдельно от ближайшей тренировки: название, мышцы, длительность. */
 @Composable
 private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview: () -> Unit, onRebuild: () -> Unit) {
-    Slab(Modifier.padding(top = 14.dp), top = 16.dp, bottom = 10.dp) {
+    Slab(if (Look.flat) Modifier.padding(top = 14.dp) else Modifier, top = 16.dp, bottom = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Дни программы", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             HeaderButton("Вся программа", onOpenOverview)

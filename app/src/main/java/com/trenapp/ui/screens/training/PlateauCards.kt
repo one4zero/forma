@@ -1,6 +1,5 @@
 package com.trenapp.ui.screens.training
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,7 +51,7 @@ fun StallsCard(
 ) {
     var all by remember { mutableStateOf(false) }
     val shown = if (all) stalls else stalls.take(2)
-    SoftCard(modifier.animateContentSize(), padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
+    SoftCard(modifier, padding = PaddingValues(top = 12.dp, bottom = 6.dp), animated = true) {
         Text("Прогресс встал", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         shown.forEachIndexed { i, s ->
             if (i > 0) HorizontalDivider(color = Palette.Divider)

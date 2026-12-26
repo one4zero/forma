@@ -156,7 +156,7 @@ class Signals(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, channelFor(soundOn, vibrationOn))
-            .setSmallIcon(R.drawable.ic_stat_forma)
+            .setSmallIcon(R.drawable.ic_stat_app)
             .setContentTitle(title)
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

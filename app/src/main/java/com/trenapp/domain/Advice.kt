@@ -43,7 +43,8 @@ object ProfileAdvice {
                 Advice(
                     AdviceKind.TRAINING,
                     if (reentryDaysLeft != null) {
-                        "Облегчённый режим ещё ${reentryDaysLeft} ${daysWord(reentryDaysLeft)}"
+                        // Число стоит в конце: ключ скрытого совета — заголовок без цифр, и от числа он меняться не должен.
+                        "Облегчённый режим, осталось дней: $reentryDaysLeft"
                     } else {
                         "Первые ${p.trainingBreak.reentryWeeks} недели — облегчённый режим"
                     },
@@ -130,8 +131,3 @@ object ProfileAdvice {
     }
 }
 
-private fun daysWord(n: Int) = when {
-    n % 10 == 1 && n % 100 != 11 -> "день"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "дня"
-    else -> "дней"
-}

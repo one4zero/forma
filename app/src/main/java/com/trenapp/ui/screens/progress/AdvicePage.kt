@@ -23,6 +23,9 @@ import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.TipRow
 import com.trenapp.ui.components.tipKey
 import com.trenapp.ui.components.toTip
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -42,7 +45,7 @@ internal fun AdvicePage() {
     val gone = hidden ?: return
     val advice = ProfileAdvice.forProfile(p, NutritionCalculator.targets(p), reentryDaysLeft = program.firstOrNull()?.reentryDaysLeft)
     val shown = advice.filter { tipKey(it.title) !in gone }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = 8.dp, bottom = 28.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = onSheet(8.dp), bottom = listEnd(28.dp))) { Block(cardTop = 2.dp, cardBottom = 4.dp) {
         if (shown.isEmpty()) {
             Text(
                 "Все советы прочитаны и убраны.",
@@ -59,5 +62,5 @@ internal fun AdvicePage() {
         }
         val count = advice.size - shown.size
         if (count > 0) QuietLink("Вернуть убранные: $count", { scope.launch { store.showHiddenTips() } }, color = Palette.TextHint)
-    }
+    } }
 }

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -15,17 +17,46 @@ providers.gradleProperty("buildDirOverride").orNull?.let { layout.buildDirectory
 // поздравит разом после первой же тренировки (MotivationRepository.freshAchievements).
 val achievements = false
 
+// Свой ключ лежит в keystore/ и в репозиторий не попадает. Без него (например, у того, кто скачал исходники) релиз
+// подписывается debug-ключом: собрать и посмотреть можно, но поверх настоящего приложения такой APK не встанет.
+val signingKey = Properties().apply {
+    rootProject.file("keystore/key.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+}
+
+// Сервер для входа и синхронизации: ключ, проект и номер для входа через Google. Репозиторий открытый, поэтому они
+// лежат рядом с ключом подписи. Без файла приложение собирается и работает без аккаунта.
+val cloud = Properties().apply {
+    rootProject.file("keystore/firebase.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+}
+
+// Проба синхронизации на эмуляторе Firebase: -PcloudTest=10.0.2.2. Такую сборку никому не отдавать.
+val cloudTest = providers.gradleProperty("cloudTest").orNull.orEmpty()
+
 android {
     namespace = "com.trenapp"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.trenapp.gym"
+        applicationId = "com.kuwatup.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.3.7"
+        versionCode = 34
+        versionName = "1.4.0"
         buildConfigField("boolean", "ACHIEVEMENTS", "$achievements")
+        buildConfigField("String", "CLOUD_KEY", "\"${cloud.getProperty("apiKey", "")}\"")
+        buildConfigField("String", "CLOUD_PROJECT", "\"${cloud.getProperty("project", "")}\"")
+        buildConfigField("String", "CLOUD_CLIENT", "\"${cloud.getProperty("webClientId", "")}\"")
+        buildConfigField("String", "CLOUD_TEST", "\"$cloudTest\"")
+        manifestPlaceholders["cleartext"] = cloudTest.isNotEmpty()
+    }
+
+    signingConfigs {
+        if (signingKey.isNotEmpty()) create("own") {
+            storeFile = rootProject.file(signingKey.getProperty("storeFile"))
+            storePassword = signingKey.getProperty("storePassword")
+            keyAlias = signingKey.getProperty("keyAlias")
+            keyPassword = signingKey.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
@@ -38,8 +69,7 @@ android {
             isMinifyEnabled = !fast
             isShrinkResources = !fast
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Пока нет своего ключа, релиз подписывается debug-ключом, чтобы APK можно было поставить.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -71,6 +101,8 @@ room {
 dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.json)
+    // Настоящий SQLite для проверки триггеров и переноса базы; в приложение не попадает.
+    testImplementation(libs.sqlite.jdbc)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -94,4 +126,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.coil.compose)
     implementation(libs.health.connect)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play)
+    implementation(libs.googleid)
 }

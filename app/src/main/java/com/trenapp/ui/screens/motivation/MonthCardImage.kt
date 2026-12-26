@@ -14,7 +14,7 @@ import com.trenapp.ui.components.ShareFormat
 import com.trenapp.ui.components.ShareSheet
 import com.trenapp.ui.components.painted
 import com.trenapp.ui.plural
-import com.trenapp.ui.theme.Palette
+import com.trenapp.ui.theme.Shades
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -23,13 +23,13 @@ object MonthCardImage {
     private const val PAD = 72f
     private val ru = Locale.forLanguageTag("ru")
 
-    suspend fun draw(context: Context, r: MonthReport, showWeight: Boolean, format: ShareFormat): Bitmap {
-        val s = ShareSheet(context, format)
+    suspend fun draw(context: Context, r: MonthReport, showWeight: Boolean, format: ShareFormat, shades: Shades): Bitmap {
+        val s = ShareSheet(context, format, shades)
         val month = r.month.month.getDisplayName(TextStyle.FULL_STANDALONE, ru).replaceFirstChar { it.uppercase() }
         val square = format == ShareFormat.SQUARE
         val top = s.top + if (square) 84f else 100f
         s.text(month, PAD, top, if (square) 80f else 100f, 300)
-        s.text("${r.month.year}", PAD, top + if (square) 52f else 66f, if (square) 34f else 38f, 400, Palette.TextHint)
+        s.text("${r.month.year}", PAD, top + if (square) 52f else 66f, if (square) 34f else 38f, 400, shades.TextHint)
         s.brand(s.w - PAD, top - if (square) 26f else 34f)
 
         val rows = rows(r, showWeight).take(if (format == ShareFormat.POST) 3 else 2)
@@ -41,7 +41,7 @@ object MonthCardImage {
             val y = rowsTop + (i + 1) * rowStep - 20f
             s.line(PAD, s.w - PAD, y - rowStep + 20f)
             val v = if (row.before == null) s.text(row.value, s.w - PAD, y, size, 500, align = Paint.Align.RIGHT) else s.change(row.before, row.value, s.w - PAD, y, size)
-            s.fitted(row.name, PAD, y, size, 400, s.w - PAD * 2 - v - 32f, Palette.TextSecondary)
+            s.fitted(row.name, PAD, y, size, 400, s.w - PAD * 2 - v - 32f, shades.TextSecondary)
         }
 
         val from = top + if (square) 84f else 110f
@@ -54,14 +54,14 @@ object MonthCardImage {
             stats.forEachIndexed { i, (value, label) ->
                 val x = PAD + (s.w - PAD * 2) * (i * 2 + 1) / (stats.size * 2)
                 s.text(value, x, line + 28f, 66f, 300, align = Paint.Align.CENTER)
-                s.text(label, x, line + 70f, 28f, 400, Palette.TextSecondary, Paint.Align.CENTER)
+                s.text(label, x, line + 70f, 28f, 400, shades.TextSecondary, Paint.Align.CENTER)
             }
         } else {
             val step = (to - from) / stats.size
             stats.forEachIndexed { i, (value, label) ->
                 val y = from + step * i + step * 0.5f
                 s.text(value, PAD, y, if (square) 72f else 88f, 300)
-                s.text(label, PAD, y + if (square) 36f else 42f, if (square) 27f else 31f, 400, Palette.TextSecondary)
+                s.text(label, PAD, y + if (square) 36f else 42f, if (square) 27f else 31f, 400, shades.TextSecondary)
             }
             figures(context, s.canvas, r, 390f, s.w - PAD + 20f, from - 40f, to - from + 40f)
         }

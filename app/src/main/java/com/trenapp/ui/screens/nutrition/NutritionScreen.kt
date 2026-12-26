@@ -53,7 +53,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -92,6 +92,11 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.GOAL_BURST_MS
 import com.trenapp.ui.components.goalBurst
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.cardRow
+import com.trenapp.ui.theme.Look
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -203,10 +208,10 @@ private fun Diary(
     if (loadedMeals != null) LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
-        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
+        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd()),
     ) {
         item(key = "day") {
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = if (Look.flat) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).bleedStart(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { day -= 1 }) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
@@ -224,17 +229,18 @@ private fun Diary(
         }
         if (fastDay) {
             item(key = "fast") {
-                com.trenapp.ui.screens.fasting.FastLine(
-                    com.trenapp.ui.screens.fasting.fastState(fast, LocalDate.ofEpochDay(day), clock),
-                    onOpenFasting,
-                    Modifier.padding(top = 4.dp),
-                )
+                Block(top = 4.dp, cardTop = 6.dp, cardBottom = 6.dp) {
+                    com.trenapp.ui.screens.fasting.FastLine(
+                        com.trenapp.ui.screens.fasting.fastState(fast, LocalDate.ofEpochDay(day), clock),
+                        onOpenFasting,
+                    )
+                }
             }
         }
         item(key = "sum") {
             val fresh = if (day == today) burst else emptySet()
             val showMacros = macros || DayGoal.FIBER in burst
-            Slab(Modifier.padding(top = 8.dp, bottom = 14.dp), bottom = 10.dp) {
+            Slab(if (Look.flat) Modifier.padding(top = 8.dp, bottom = 14.dp) else Modifier, bottom = 10.dp) {
                 val left = t.kcal - totals.kcal.roundToInt()
                 LeftAndWater(left, { waterSheet = true }, Modifier.goalBurst(DayGoal.KCAL in fresh, Palette.Ivory, 1.4f))
                 Column(Modifier.wideClick(label = "Откуда пришло") { sources = "KCAL" }.padding(top = 4.dp, bottom = 6.dp)) {
@@ -299,8 +305,10 @@ private fun Diary(
                 }
             }
         }
-        items(diaryMeals(plan, meals), key = { it.name }) { meal ->
+        val rows = diaryMeals(plan, meals)
+        itemsIndexed(rows, key = { _, it -> it.name }) { i, meal ->
             MealRow(
+                place = if (Look.flat) null else (i == 0) to (i == rows.lastIndex),
                 meal = meal,
                 entries = meals.filter { plan.slot(it.mealType) == meal },
                 day = day,
@@ -313,11 +321,11 @@ private fun Diary(
             )
         }
         item(key = "more") {
-            Column(Modifier.padding(top = 6.dp)) {
+            Block(top = 6.dp, cardTop = 2.dp, cardBottom = 2.dp) {
                 com.trenapp.ui.screens.profile.SwitchRow("Пост в этот день", null, fastDay) { on ->
                     if (on) scope.launch { container.profileStore.setFastDay(day, true) } else unfast = true
                 }
-                Hairline()
+                if (Look.flat) Hairline()
             }
         }
     }
@@ -454,8 +462,8 @@ private fun LeftAndWater(left: Int, onWater: () -> Unit, modifier: Modifier = Mo
         Surface(
             onClick = onWater,
             shape = ControlShape,
-            color = Palette.CardHighest,
-            contentColor = Palette.TextSecondary,
+            color = if (Look.dark) Palette.CardHighest else Palette.Fill,
+            contentColor = if (Look.dark) Palette.TextSecondary else Palette.OnFill,
             modifier = Modifier.heightIn(min = 38.dp),
         ) {
             Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -487,37 +495,39 @@ private fun WaterSheet(
 ) {
     var custom by remember { mutableStateOf(false) }
     var undo by remember { mutableStateOf(false) }
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-    ) {
-        Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-            Text("Вода", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-            Text(
-                "${fmt1(water / 1000.0)} из ${fmt1(target / 1000.0)} л" +
-                    if (drinkWater > 0) ", из них $drinkWater мл из напитков" else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextSecondary,
-            )
-            Spacer(Modifier.height(14.dp))
-            FlowRow(
-                Modifier.padding(end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                WaterVolumes.forEach { ml ->
-                    VolumeChip(if (ml >= 1000) "+${ml / 1000} л" else "+$ml мл") {
-                        onAdd(ml)
-                        onDismiss()
+    OnCard {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
+        ) {
+            Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
+                Text("Вода", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(
+                    "${fmt1(water / 1000.0)} из ${fmt1(target / 1000.0)} л" +
+                        if (drinkWater > 0) ", из них $drinkWater мл из напитков" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextSecondary,
+                )
+                Spacer(Modifier.height(14.dp))
+                FlowRow(
+                    Modifier.padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    WaterVolumes.forEach { ml ->
+                        VolumeChip(if (ml >= 1000) "+${ml / 1000} л" else "+$ml мл") {
+                            onAdd(ml)
+                            onDismiss()
+                        }
                     }
+                    VolumeChip("Другой объём") { custom = true }
                 }
-                VolumeChip("Другой объём") { custom = true }
-            }
-            if (last != null) {
-                Spacer(Modifier.height(6.dp))
-                QuietLink("Убрать последнюю запись", { undo = true }, Modifier.offset(x = (-6).dp))
+                if (last != null) {
+                    Spacer(Modifier.height(6.dp))
+                    QuietLink("Убрать последнюю запись", { undo = true }, Modifier.offset(x = (-6).dp))
+                }
             }
         }
     }
@@ -637,6 +647,8 @@ private val MealInset = 12.dp
  */
 @Composable
 private fun MealRow(
+    /** Первая ли и последняя ли строка на общей карточке; null — у приёма своя плашка. */
+    place: Pair<Boolean, Boolean>?,
     meal: MealType,
     entries: List<MealEntryEntity>,
     day: Long,
@@ -665,14 +677,20 @@ private fun MealRow(
     }
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
     Column(
-        Modifier
-            .padding(bottom = 8.dp)
-            .fullBleed(MealInset)
-            .fillMaxWidth()
-            .clip(ControlShape)
-            .background(Palette.Slab)
-            .animateContentSize(),
+        if (place != null) {
+            // Просвет до краёв карточки берёт на себя сама строка: подсветка нажатия доходит до них.
+            Modifier.cardRow(place.first, place.second).fullBleed(MealInset).fillMaxWidth().clip(ControlShape).animateContentSize()
+        } else {
+            Modifier
+                .padding(bottom = 8.dp)
+                .fullBleed(MealInset)
+                .fillMaxWidth()
+                .clip(ControlShape)
+                .background(Palette.Slab)
+                .animateContentSize()
+        },
     ) {
+        if (place != null && !place.first) Hairline(Modifier.padding(horizontal = MealInset))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -715,7 +733,7 @@ private fun MealRow(
                 modifier = Modifier.padding(start = 8.dp).size(24.dp).rotate(turn),
             )
         }
-        if (expanded) {
+        if (expanded) OnCard(!Look.flat) {
             Column(Modifier.padding(start = MealInset, end = MealInset, bottom = 12.dp)) {
                 if (meal != MealType.SUPPLEMENTS) {
                     Text(mealSummary(entries), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 6.dp))

@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -30,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -54,27 +52,21 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(close: (()
             }
         }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = state,
-        containerColor = Palette.Card,
-        scrimColor = Palette.Scrim,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        // Интерфейс всегда тёмный: системные полосы окна шторки не должны брать светлую тему телефона.
-        properties = ModalBottomSheetProperties(
-            isAppearanceLightStatusBars = false,
-            isAppearanceLightNavigationBars = false,
-            securePolicy = SecureFlagPolicy.Inherit,
-            shouldDismissOnBackPress = true,
-            shouldDismissOnClickOutside = true,
-        ),
-    ) {
-        Column(
-            Modifier
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = PagePad, end = PagePad, bottom = 24.dp),
-        ) { content(close) }
+    OnCard {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = state,
+            containerColor = Palette.Card,
+            scrimColor = Palette.Scrim,
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        ) {
+            Column(
+                Modifier
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = PagePad, end = PagePad, bottom = 24.dp),
+            ) { content(close) }
+        }
     }
 }
 

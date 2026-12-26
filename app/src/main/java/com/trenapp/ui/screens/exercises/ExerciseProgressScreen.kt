@@ -70,6 +70,7 @@ import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.screens.training.actionLabel
 import com.trenapp.ui.screens.training.adviceText
 import com.trenapp.ui.screens.training.stallLine
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -112,12 +113,12 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
         Column(
             Modifier
                 .fillMaxSize()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = PagePad),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(onSheet(12.dp)),
         ) {
-            Text(e.name, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
+            Text(e.name, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory, modifier = Modifier.padding(bottom = 12.dp - onSheet(12.dp)))
             if (list.isEmpty()) {
                 SoftCard {
                     Text("Тренировок с этим упражнением пока нет", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)

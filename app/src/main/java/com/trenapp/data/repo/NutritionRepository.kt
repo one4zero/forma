@@ -1,12 +1,14 @@
 package com.trenapp.data.repo
 
 import android.content.Context
+import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.DayTotals
 import com.trenapp.data.db.DiaryDao
 import com.trenapp.data.db.FoodDao
 import com.trenapp.data.db.FoodEntity
 import com.trenapp.data.db.MealEntryEntity
 import com.trenapp.data.db.WaterEntryEntity
+import com.trenapp.data.db.quietly
 import com.trenapp.data.model.MealType
 import com.trenapp.data.prefs.ProfileStore
 import com.trenapp.domain.IntakeTiming
@@ -59,6 +61,7 @@ fun searchKey(s: String): String = s.lowercase().replace('ё', 'е')
 
 class NutritionRepository(
     private val context: Context,
+    private val db: AppDatabase,
     private val foods: FoodDao,
     private val diary: DiaryDao,
     private val store: ProfileStore,
@@ -85,34 +88,36 @@ class NutritionRepository(
         // Клетчатка появилась в версии 0.5. Дописываем её один раз: позже ноль — это то, что человек указал сам.
         val addFiber = seeded < FIBER_SEED_VERSION
         val items = root.getJSONArray("foods")
-        for (i in 0 until items.length()) {
-            val o = items.getJSONObject(i)
-            val key = o.getString("key")
-            val entity = FoodEntity(
-                seedKey = key,
-                name = o.getString("name"),
-                category = o.optString("cat"),
-                kcal = o.getDouble("kcal"),
-                protein = o.getDouble("p"),
-                fat = o.getDouble("f"),
-                carbs = o.getDouble("c"),
-                fiber = o.optDouble("fi", 0.0),
-                servingName = o.optString("sn"),
-                servingGrams = o.optDouble("sg", 0.0),
-                waterPer100 = o.optDouble("w", 0.0),
-            )
-            val existing = foods.bySeedKey(key)
-            if (existing == null) {
-                foods.insert(entity)
-            } else if (existing.isEdited) {
-                // КБЖУ поправлены вручную по этикетке: оставляем как есть, только дописываем клетчатку, если её не было.
-                if (addFiber && existing.fiber == 0.0 && entity.fiber > 0) foods.update(existing.copy(fiber = entity.fiber))
-            } else {
-                foods.update(entity.copy(id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived))
+        db.quietly {
+            for (i in 0 until items.length()) {
+                val o = items.getJSONObject(i)
+                val key = o.getString("key")
+                val entity = FoodEntity(
+                    seedKey = key,
+                    name = o.getString("name"),
+                    category = o.optString("cat"),
+                    kcal = o.getDouble("kcal"),
+                    protein = o.getDouble("p"),
+                    fat = o.getDouble("f"),
+                    carbs = o.getDouble("c"),
+                    fiber = o.optDouble("fi", 0.0),
+                    servingName = o.optString("sn"),
+                    servingGrams = o.optDouble("sg", 0.0),
+                    waterPer100 = o.optDouble("w", 0.0),
+                )
+                val existing = foods.bySeedKey(key)
+                if (existing == null) {
+                    foods.insert(entity)
+                } else if (existing.isEdited) {
+                    // КБЖУ поправлены вручную по этикетке: оставляем как есть, только дописываем клетчатку, если её не было.
+                    if (addFiber && existing.fiber == 0.0 && entity.fiber > 0) foods.update(existing.copy(fiber = entity.fiber))
+                } else {
+                    foods.update(entity.copy(id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived))
+                }
             }
+            // Записи, сделанные до клетчатки, получают её из продукта.
+            if (addFiber) diary.backfillFiber()
         }
-        // Записи, сделанные до клетчатки, получают её из продукта.
-        if (addFiber) diary.backfillFiber()
         store.setFoodSeedVersion(version)
     }
 

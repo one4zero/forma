@@ -24,7 +24,7 @@ import com.trenapp.domain.DigestPlan
 import com.trenapp.domain.DigestText
 import com.trenapp.domain.WorkoutDigest
 import com.trenapp.ui.plural
-import com.trenapp.ui.theme.Palette
+import com.trenapp.ui.theme.Shades
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -40,7 +40,7 @@ fun thinFace(context: Context): Typeface = ResourcesCompat.getFont(context, R.fo
 /** Без языка этот шрифт рисует кириллицу по-болгарски: «д» и «г» выглядят чужими. */
 private val russian = LocaleList.forLanguageTags("ru")
 
-fun thinPaint(face: Typeface, size: Float, weight: Int, color: Color = Palette.Ivory, align: Paint.Align = Paint.Align.LEFT) =
+fun thinPaint(face: Typeface, size: Float, weight: Int, color: Color = Color.White, align: Paint.Align = Paint.Align.LEFT) =
     Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = face
         fontVariationSettings = "'wght' $weight"
@@ -66,20 +66,22 @@ class DigestPicture(
  * Рисует фигуру «спереди | сзади» и линии с процентами к главным мышцам. Один рисунок и для экрана, и для картинки.
  *
  * @param px точек изображения в одном dp
+ * @param shades цвета подписей и линий
+ * @param ground на чём стоит фигура: этим цветом обведены линии
  * @param sp размер шрифта в dp: на экране зависит от настроек телефона, на картинке — нет
  */
-class DigestArt(face: Typeface, private val px: Float, sp: (Float) -> Float) {
+class DigestArt(face: Typeface, private val px: Float, private val shades: Shades, ground: Color, sp: (Float) -> Float) {
     private val text: DigestText
-    private val number = thinPaint(face, sp(19f) * px, 300)
-    private val sign = thinPaint(face, sp(13f) * px, 350, Palette.TextSecondary)
-    private val name = thinPaint(face, sp(12.5f) * px, 400, Palette.TextSecondary)
-    private val caption = thinPaint(face, sp(12f) * px, 400, Palette.TextHint)
+    private val number = thinPaint(face, sp(19f) * px, 300, shades.Ivory)
+    private val sign = thinPaint(face, sp(13f) * px, 350, shades.TextSecondary)
+    private val name = thinPaint(face, sp(12.5f) * px, 400, shades.TextSecondary)
+    private val caption = thinPaint(face, sp(12f) * px, 400, shades.TextHint)
     private val digits = Rect().also { number.getTextBounds("0", 0, 1, it) }.height()
 
-    private val under = stroke(2.6f, Palette.Ground, 0.42f)
-    private val line = stroke(0.7f, Palette.Ivory, 0.75f)
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.Ivory.toArgb() }
-    private val rim = stroke(1f, Palette.Ground, 1f)
+    private val under = stroke(2.6f, ground, 0.42f)
+    private val line = stroke(0.7f, shades.Ivory, 0.75f)
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shades.Ivory.toArgb() }
+    private val rim = stroke(1f, ground, 1f)
     private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     init {
@@ -131,7 +133,7 @@ class DigestArt(face: Typeface, private val px: Float, sp: (Float) -> Float) {
     }
 
     private fun rest(c: Canvas, plan: DigestPlan, width: Float, alpha: Float) {
-        if (plan.rest.isNotEmpty()) words(c, true, width, plan.restTop, "${plan.restPercent}", listOf(restName(plan)), alpha, alpha, Palette.TextHint)
+        if (plan.rest.isNotEmpty()) words(c, true, width, plan.restTop, "${plan.restPercent}", listOf(restName(plan)), alpha, alpha, shades.TextHint)
     }
 
     private fun body(c: Canvas, p: DigestPicture, t: Float) {
@@ -161,8 +163,8 @@ class DigestArt(face: Typeface, private val px: Float, sp: (Float) -> Float) {
             val a = g.reach(0, row - 2, row + 2) * k
             val b = g.reach(1, row - 2, row + 2) * k
             if (a > 0 && b > 0) c.drawRect(axis - a, y - 0.5f * px, axis + b, y + 0.5f * px, Paint().apply {
-                val on = Palette.Ivory.copy(alpha = 0.75f * glow).toArgb()
-                val off = Palette.Ivory.copy(alpha = 0f).toArgb()
+                val on = Color.White.copy(alpha = 0.75f * glow).toArgb()
+                val off = Color.White.copy(alpha = 0f).toArgb()
                 shader = LinearGradient(axis - a, 0f, axis + b, 0f, intArrayOf(off, on, on, off), floatArrayOf(0f, 0.2f, 0.8f, 1f), Shader.TileMode.CLAMP)
             })
         }
@@ -207,12 +209,12 @@ class DigestArt(face: Typeface, private val px: Float, sp: (Float) -> Float) {
         val signWide = sign.measureText("%")
         val wide = number.measureText(count)
         val from = if (left) 0f else width * px - signWide - SIGN_GAP * px - wide
-        number.show(count, from, y, Palette.Ivory, first)
-        sign.show("%", from + wide + SIGN_GAP * px, y, Palette.TextSecondary, first)
+        number.show(count, from, y, shades.Ivory, first)
+        sign.show("%", from + wide + SIGN_GAP * px, y, shades.TextSecondary, first)
         val m = name.fontMetrics
         lines.forEachIndexed { i, s ->
             val mid = (top + text.number + 2 + text.lineHeight * (i + 0.5f)) * px
-            name.show(s, if (left) 0f else width * px - name.measureText(s), mid - (m.ascent + m.descent) / 2, Palette.TextSecondary, second)
+            name.show(s, if (left) 0f else width * px - name.measureText(s), mid - (m.ascent + m.descent) / 2, shades.TextSecondary, second)
         }
     }
 

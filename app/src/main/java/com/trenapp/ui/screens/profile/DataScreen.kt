@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.ui.components.OnCard
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -55,7 +56,7 @@ fun DataScreen(onBack: () -> Unit) {
     }
 }
 
-private const val NO_FILES = "На телефоне нет приложения для выбора файлов"
+internal const val NO_FILES = "На телефоне нет приложения для выбора файлов"
 
 /**
  * Одно действие с файлом. Живёт вместе с приложением, а не с экраном: система создаёт пустой файл ещё до записи,
@@ -133,6 +134,7 @@ private fun BackupBlock() {
     val task = rememberFileTask()
     var pending by rememberSaveable { mutableStateOf<Uri?>(null) }
     val restore by container.backup.restore.collectAsStateWithLifecycle()
+    val signedIn = container.account.state.collectAsStateWithLifecycle().value.email != null
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) task.run("Не удалось сохранить копию") { container.backup.export(uri) ?: "Копия сохранена" }
@@ -152,7 +154,7 @@ private fun BackupBlock() {
                     {
                         task.status = null
                         container.backup.clearError()
-                        runCatching { save.launch("FORMA-копия-${LocalDate.now()}.zip") }.onFailure { task.status = NO_FILES }
+                        runCatching { save.launch("KuwatUp-копия-${LocalDate.now()}.zip") }.onFailure { task.status = NO_FILES }
                     },
                     enabled = !task.busy,
                     compact = true,
@@ -164,9 +166,7 @@ private fun BackupBlock() {
                     if (!task.busy) {
                         task.status = null
                         container.backup.clearError()
-                        // Копия, загруженная на Диск с компьютера под Windows, числится там вторым типом.
-                        val types = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
-                        runCatching { open.launch(types) }.onFailure { task.status = NO_FILES }
+                        runCatching { open.launch(BACKUP_TYPES) }.onFailure { task.status = NO_FILES }
                     }
                 })
             },
@@ -177,7 +177,8 @@ private fun BackupBlock() {
     pending?.let { uri ->
         ConfirmDialog(
             title = "Восстановить из копии?",
-            text = "Тренировки, программа, питание и профиль заменятся данными из файла. Приложение перезапустится.",
+            text = "Тренировки, программа, питание и профиль заменятся данными из файла. Приложение перезапустится." +
+                if (signedIn) " Потом записи сверятся с аккаунтом: останется то, что новее." else "",
             confirm = "Восстановить",
             destructive = true,
             onConfirm = {
@@ -188,8 +189,16 @@ private fun BackupBlock() {
             onDismiss = { pending = null },
         )
     }
-    if (restore == BackupManager.Restore.Running) {
-        // Закрыть нельзя: пока данные заменяются, записывать в приложение нечего.
+    if (restore == BackupManager.Restore.Running) RestoringDialog()
+}
+
+/** Копия на Диске числится то одним типом, то другим: загруженная с компьютера под Windows — вторым. */
+internal val BACKUP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+
+@Composable
+internal fun RestoringDialog() {
+    // Закрыть нельзя: пока данные заменяются, записывать в приложение нечего.
+    OnCard {
         AlertDialog(
             onDismissRequest = {},
             confirmButton = {},
@@ -259,7 +268,7 @@ private fun AiExportBlock() {
                             val send = Intent(Intent.ACTION_SEND)
                                 .setType("text/plain")
                                 .putExtra(Intent.EXTRA_STREAM, uri)
-                                .putExtra(Intent.EXTRA_SUBJECT, "FORMA: мои данные")
+                                .putExtra(Intent.EXTRA_SUBJECT, "KuwatUp: мои данные")
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             send.clipData = ClipData.newRawUri(file.name, uri)
                             if (task.onScreen) {
@@ -288,7 +297,7 @@ private fun AiExportBlock() {
                         if (text.length > 400_000) {
                             "Данных слишком много для буфера обмена (${kb(text)}). Отправьте файлом или выберите период короче."
                         } else {
-                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("FORMA", text))
+                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("KuwatUp", text))
                             "Скопировано ${kb(text)}: вставьте в чат с ИИ"
                         }
                     }
@@ -329,7 +338,7 @@ private fun TableBlock() {
                     "Сохранить таблицу",
                     {
                         task.status = null
-                        runCatching { export.launch("FORMA-тренировки-${LocalDate.now()}.csv") }.onFailure { task.status = NO_FILES }
+                        runCatching { export.launch("KuwatUp-тренировки-${LocalDate.now()}.csv") }.onFailure { task.status = NO_FILES }
                     },
                     enabled = !task.busy,
                     compact = true,

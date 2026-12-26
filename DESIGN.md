@@ -1,5 +1,5 @@
 ---
-name: FORMA
+name: KuwatUp
 description: Gym diary drawn like a technical sheet; one big number per screen on one calm band, one bright colour that means "press here".
 colors:
   ground: "#0F1113"
@@ -43,20 +43,20 @@ components:
   nav-bar: { backgroundColor: "{colors.nav-bar}", textColor: "{colors.text-hint}" }
 ---
 
-# Design System: FORMA
+# Design System: KuwatUp
 
 Values live in `ui/theme/Theme.kt`; shared parts in `ui/components`. If this file and the code differ, the code is right.
 
 ## Overview
 
-FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes from a technical drawing: white line figures with the working muscle in red, one large number, graphite full-width bands on a nearly black ground that split a screen into blocks, no decorative cards. White text on graphite carries the contrast; colour belongs to data and to the one button. Each screen answers one question first and keeps the rest a tap away.
+KuwatUp is read at a glance between sets, one hand, sweaty thumb. The look comes from a technical drawing: white line figures with the working muscle in red, one large number, graphite blocks on a nearly black ground, as cards or as full-width bands. White text on graphite carries the contrast; colour belongs to data and to the one button. Each screen answers one question first and keeps the rest a tap away.
 
-- **Главная** is a dashboard: next training day, what is left to eat, protein and water with a line in their own colour, weight, the week as bars, the goal of the month. It has no "start" button; while a workout runs it shows «Продолжить».
+- **Главная** is a dashboard: next training day, what is left to eat, protein and water with a line in their own colour, weight, the week as bars, the goal of the month. It has no "start" button; while a workout runs it shows «Продолжить», the drawing of the current exercise and «12 из 24 подходов». The drawing stands on the right, centred to the height of the card.
 - **Тренировки** has two sections as fixed tabs, switched by a tap or a swipe: «Программа» (the next day as one list, the start button pinned under it, then the block «Дни программы») and «Упражнения» (the library). The library is never a row of the programme.
 - **Питание** starts with kcal left and one quiet button, «Записать воду». Food is logged with the plus on a meal panel, so there is no second button for it; the plus of the meal of the hour is lime, the only lime on the screen. Below it one `NormRow` per nutrient: outline icon, name, a 2 dp line with «118 из 187 г» under it, and what is left on the right («ещё 69 г», «набрано», «сверх 12 г» for fat and carbs only). The line is quieter than the icon, its empty part barely visible: numbers are read, the line only hints. When a large font leaves no room, the line moves under the row. No dots or ticks on the line: they look like a control. What is left is in regular weight, never bold; the kcal number is `Figure.calm` (40 sp, 500). Every row, kcal too, ends with a small pale arrow (16 dp) and opens `SourcesSheet`: the foods behind the number, largest first, with meal, amount and share. Under it every meal is its own panel that opens.
 - **Прогресс** has three tabs, «Обзор», «Календарь» and «Советы». The overview is four blocks: body weight, last workouts, strength, goals. Charts and muscles are second-level screens.
 - **Календарь** starts with the month grid: the header with arrows stays on top, a day opens in a sheet, sums and charts follow. It lives in one place only, a tab of «Прогресс»; «Эта неделя» on «Главная» leads to it. No calendar buttons on other screens. A day leads on to its diary.
-- **Профиль** says who you are, then one band with the daily norm (kcal is the one large number), the plan as label and value, and the band «Настройки»: one row per subject («Тренировка», «Пульс», «Пост», «Данные», «О приложении»), each with its present state under the name. When a rest signal may not arrive, the row says so in `fat` orange. Each subject is its own short screen made of `SettingsBlock`: heading, note, controls; neighbours alternate band and ground. There is no common «Настройки» screen: five unrelated subjects in one feed could not be scanned.
+- **Профиль** has two swipe tabs. «Профиль» says who you are, then the daily norm (kcal is the one large number) and the plan as label and value. «Настройки» has the account, the theme and one row per subject («Тренировка», «Пульс», «Пост», «Данные», «О приложении»), each with its present state under the name. When a rest signal may not arrive, the row says so in `fat` orange. Each subject is its own short screen made of `SettingsBlock`: heading, note, controls; neighbours alternate band and ground. The tab is only a list of subjects: five unrelated subjects unfolded in one feed could not be scanned.
 
 ## Colors
 
@@ -69,6 +69,32 @@ FORMA is read at a glance between sets, one hand, sweaty thumb. The look comes f
 - The name of a value («Белок», «Вес») is white, its unit is grey. When both are grey there is nothing to scan.
 - **`slab`** is a calm band, edge to edge. A screen with several subjects alternates ground and slab, one subject per block, each with its own heading (`titleLarge`): the edge of the band is what separates them. Two bands never touch. On «Главная» and «Питание» there is one, with the main answer; the meal panels below it use the same colour. Fields on it are `field`, bars are `fill` on `track`.
 - Other surfaces lighter than the ground exist only for controls, sheets, dialogs and menus. Dialogs and sheets are `card`; fields inside them are `card-high`, so the field stays visible. Every sheet passes `scrimColor = Palette.Scrim`: with the standard one a slab under it gets the colour of the sheet and the edge disappears.
+
+### Theme and layout
+
+Two independent choices in «Профиль», «Настройки»:
+
+- **«Тема»**: «Системная», «Светлая», «Тёмная». Colours only (`Look.dark`).
+- **«Вид»**: «Карточки» (default) or «Ровный» (`Look.flat`). How the blocks stand apart.
+
+They make four palettes in `Theme.kt`: `NightCards`, `NightShades` (flat dark), `DayShades` (light cards), `DaySheet` (flat light, a white sheet). Code asks `Look.flat` for shapes, gaps and bands and `Look.dark` only for colours; mixing them up breaks two of the four looks. Check a new screen in all four.
+
+**«Карточки»**
+
+- Light: ground `#E8EBEE`, white cards. Dark: cards one step lighter than the ground. Radius 24 dp, soft shadow, 12 dp from the screen edge and from each other, 18 dp inside. The text keeps the common left edge.
+- The tab bar floats: a rounded panel over the list, the list runs under it and melts at the edge (`melt`, `fade`). No text stands bare on the ground next to cards: the header of a workout is a panel too (`WorkoutTop`), warnings and notes are blocks.
+- Inside a card, sheet or dialog `LocalOnCard` is true: controls take `softFill()`, so a white button never lands on a white card.
+
+**«Ровный»**
+
+- The drawing described above: bands edge to edge, corners of 6 dp, thin rules, no shadows.
+
+**Both**
+
+- `Block` is padding or a card, `Slab` is a band or a card, `cardRow` joins the rows of a long list into one card, `PinnedBottom` is a strip or a floating panel. All in `ui/components/Panels.kt`. A new screen uses them and never draws its own card.
+- In light colours bars and the selected bar of the week are black; data colours are brighter in bars than in text, where white needs a darker shade. The main button stays lime, the brighter `LimeFill`; lime as text or line is dark olive.
+- Exercise drawings are recoloured to dark lines (`dayInk`), the muscle figure stays the same. A shared picture is drawn in the colours of the app: on white or on graphite.
+- Never three layers of plate in one place (ground, card, rail, button): the selected part of a switch fills its whole segment, without an inset.
 
 ## Typography
 
@@ -88,7 +114,7 @@ One family: Sofia Sans Semi Condensed, with Russian letter forms (`localeList ru
 
 ## Shapes
 
-Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, ends rounded by 2 dp. Circles only for calendar days and weekday choice; a done set or day is a plain tick.
+Buttons, chips, fields: radius 6 dp, with cards 14 dp (`ControlShape`). Bars: 3–6 dp high, ends rounded by 2 dp. Circles only for calendar days and weekday choice; a done set or day is a plain tick.
 
 ## Components
 
@@ -101,8 +127,9 @@ Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, ends rounded by 2 dp. 
 - **Drawings.** `ExerciseThumb` in lists, `ExerciseDrawing` when large. In lists the lines are evened out to about 5:1 (`evenStrokes`): thinner than a pixel they fade next to text. Red is not boosted. Every exercise has two frames. Food drawings (`FoodArt`, `food_*.xml`) are small; numbers and names lead. They are flat, with muted natural colours on the food, dusty blue crockery and light outlines; no shading or volume, no bright colours, no lime.
 - **Amounts (`AmountRow`).** Minus, a field to type in, plus. Quick sizes stand under it as chips; any other number can be typed.
 - **Month grid (`MonthGrid`).** One grid for all calendars: a filled circle for a workout or a supplement, a ring for water, a tinted cell with the difference for food. Today is marked without a mark too.
-- **Section tabs (`SectionTabs`).** Sections of one screen («Программа», «Упражнения», «История»; «Дневник», «Что съесть»; «Обзор», «Календарь», «Советы»): fixed under the status bar, edge to edge, a white line under the selected one. The line follows the finger while the pages are swiped.
-- **Choice (`SegmentedPills`).** A choice inside a page: what the calendar shows, a period. Two or three share the width equally, four and more by the length of the label, so the letters are one size.
+- **Section tabs (`SectionTabs`).** Sections of one screen («Программа», «Упражнения», «История»; «Дневник», «Что съесть»; «Обзор», «Календарь», «Советы»): fixed under the status bar. Flat: edge to edge, a line under the selected one. Cards: a rail with a raised thumb that fills the whole segment. Both follow the finger while the pages are swiped.
+- **Choice (`SegmentedPills`).** A choice inside a page: what the calendar shows, a period. Two or three share the width equally, four and more by the length of the label, so the letters are one size. The filled part takes the whole segment, no inset, and slides to the pressed one.
+- **Tab bar (`TabBar`).** Five tabs, icon and label of one size. The selected one has its colour and a short line, no plate under it. The line flows: its front edge runs ahead, the back one catches up.
 - **Weight.** The line of weigh-ins is the top edge of the slab, under it what changed and whether the pace fits the goal. No rulers, ticks or pointers anywhere: they look like a control to turn.
 - **Week bars (`WeekBars`).** «Эта неделя» shows the total time as the figure and seven bars: height and the number above are minutes, a dashed outline is the next planned workout with its expected length, a low grey stub is a day without one. Today's name is bold. Bars grow from a common scale of at least 45 minutes, so one short workout does not look like a full one. The block always has the same height, with or without data. The streak is a quiet line under them.
 - **Charts.** White line, grey axis, no fill colour of their own.
@@ -114,7 +141,7 @@ Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, ends rounded by 2 dp. 
 
 ### Motion
 
-- 180 ms, in `Motion`. Tabs cross-fade, inner screens slide a little to the side, panels unfold from the top, strips at the bottom edge rise and sink. Sheets close with their own movement, then the action runs.
+- 180 ms, in `Motion`; switches slide with `Motion.glide()`, fast at first and slowing into place. Tabs cross-fade, inner screens slide a little to the side, panels unfold from the top, strips at the bottom edge rise and sink. Sheets close with their own movement, then the action runs.
 - Motion only answers a press. Nothing moves by itself.
 - A screen that reads the database is drawn when the data has come («Главная», «Программа»): a first frame with zeros is shorter, makes the blocks jump and loses the scroll position.
 
@@ -143,4 +170,4 @@ Buttons, chips, fields: radius 6 dp. Bars: 3–6 dp high, ends rounded by 2 dp. 
 - No advice cards on the dashboard or in the diary: a row or a link opens them.
 - No read-only element that looks like a picker, dial or slider.
 - No «+250 мл» button: water amounts are in a sheet.
-- No gradients, shadows, or all-caps labels.
+- No gradients or all-caps labels. Shadows only under cards. The one exception to gradients is the melting edge of a list.

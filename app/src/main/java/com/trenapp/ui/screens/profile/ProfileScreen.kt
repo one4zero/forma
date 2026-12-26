@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -33,6 +35,8 @@ import com.trenapp.domain.ProgramAdvisor
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.Hairline
+import com.trenapp.ui.components.SectionPages
+import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.LabelColumn
 import com.trenapp.ui.components.ListRow
@@ -44,6 +48,12 @@ import com.trenapp.ui.screens.onboarding.OnboardingViewModel
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.screens.training.ProgramOutdatedCard
 import com.trenapp.ui.theme.Figure
+import com.trenapp.ui.theme.Look
+import com.trenapp.ui.theme.LookMode
+import com.trenapp.ui.theme.LookStyle
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -53,6 +63,7 @@ import java.util.Locale
 /** Куда ведут пункты «Профиля». */
 class ProfileLinks(
     val edit: () -> Unit,
+    val account: () -> Unit,
     val overview: () -> Unit,
     val training: () -> Unit,
     val pulse: () -> Unit,
@@ -62,36 +73,48 @@ class ProfileLinks(
 )
 
 /**
- * Кто вы, сколько вам нужно в день и на что рассчитан план, а ниже настройки: по пункту на тему,
+ * Два раздела: кто вы, сколько вам нужно в день и на что рассчитан план; рядом настройки, по пункту на тему,
  * и под каждым видно, как он настроен сейчас.
+ *
+ * @param section 0 — профиль, 1 — настройки
  */
 @Composable
-fun ProfileScreen(links: ProfileLinks) {
+fun ProfileScreen(section: Int, onSection: (Int) -> Unit, links: ProfileLinks) {
     val container = appContainer()
     val loaded by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     // Пока анкета читается, чужие значения по умолчанию не показываем.
     val profile = loaded ?: return
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 28.dp),
-    ) {
-        item(key = "who") { Who(profile, links.edit) }
-        item(key = "outdated") { ProgramOutdatedCard(onRebuilt = links.overview, modifier = Modifier.padding(bottom = 20.dp)) }
-        item(key = "norm") { Norm(NutritionCalculator.targets(profile)) }
-        item(key = "plan") { Plan(profile) }
-        item(key = "settings") { Settings(profile, links) }
+    SectionPages(listOf("Профиль", "Настройки"), section, onSection) { page ->
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd(28.dp)),
+        ) {
+            if (page == 0) {
+                item(key = "who") { Who(profile, links.edit) }
+                item(key = "outdated") { ProgramOutdatedCard(onRebuilt = links.overview, modifier = Modifier.padding(bottom = onSheet(20.dp))) }
+                item(key = "norm") { Norm(NutritionCalculator.targets(profile)) }
+                item(key = "plan") { Plan(profile) }
+            } else {
+                if (container.account.available) item(key = "account") { AccountRow(links.account) }
+                item(key = "theme") { ThemeChoice() }
+                item(key = "topics") { Topics(profile, links) }
+                item(key = "app") { AppRows(links) }
+            }
+        }
     }
 }
 
 @Composable
 private fun Who(profile: UserProfile, onEdit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = if (Look.flat) 16.dp else 4.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(profile.name.ifBlank { "Профиль" }, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
+            val who = "${if (profile.sex == Sex.MALE) "Мужчина" else "Женщина"}, ${profile.age}\u00A0${yearsWord(profile.age)}"
+            val size = "${profile.heightCm}\u00A0см, ${OnboardingViewModel.formatWeight(profile.weightKg)}\u00A0кг"
+            // «Профиль» уже написано на вкладке: без имени вторая такая же строка ни к чему.
+            Text(profile.name.ifBlank { who }, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
             Text(
-                "${if (profile.sex == Sex.MALE) "Мужчина" else "Женщина"}, ${profile.age} ${yearsWord(profile.age)}, " +
-                    "${profile.heightCm}\u00A0см, ${OnboardingViewModel.formatWeight(profile.weightKg)}\u00A0кг",
+                if (profile.name.isBlank()) size else "$who, $size",
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(top = 2.dp),
@@ -130,7 +153,7 @@ private fun Norm(t: NutritionTargets) {
 /** На что рассчитаны норма и программа. */
 @Composable
 private fun Plan(profile: UserProfile) {
-    Column(Modifier.padding(top = 22.dp, bottom = 24.dp)) {
+    Block(top = 22.dp, bottom = 24.dp) {
         Text("План", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
         PlanLine("Цель", profile.goal.title)
         PlanLine("График", "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю, ${ProgramAdvisor.splitName(profile.daysPerWeek).lowercase().replace(" / ", "\u00A0/\u00A0")}")
@@ -154,20 +177,43 @@ private fun PlanLine(label: String, value: String) {
 }
 
 @Composable
-private fun Settings(profile: UserProfile, links: ProfileLinks) {
+private fun AccountRow(onOpen: () -> Unit) {
+    val account by appContainer().account.state.collectAsStateWithLifecycle()
+    val email = account.email
+    Slab(top = 8.dp, bottom = 8.dp) {
+        ListRow(
+            title = "Аккаунт",
+            subtitle = when {
+                email == null -> account.problem ?: "Вход через Google: одни записи на всех телефонах"
+                account.problem != null && !account.running -> syncText(account)
+                else -> "$email\n${syncText(account)}"
+            },
+            subtitleColor = if (account.problem != null && !account.running) Palette.Fat else Palette.TextSecondary,
+            onClick = onOpen,
+        )
+    }
+}
+
+/** Тренировка, пульс, пост: у каждой темы свой экран. */
+@Composable
+private fun Topics(profile: UserProfile, links: ProfileLinks) {
     val container = appContainer()
     val signals by container.profileStore.signals.collectAsStateWithLifecycle(initialValue = true to true)
     val problem = rememberSignalStatus()?.let(::signalProblem)
     val device by container.profileStore.hrDevice.collectAsStateWithLifecycle(initialValue = "" to "")
     var watch by rememberSaveable { mutableStateOf(false) }
+    // После переноса копии на новое приложение датчик выбран, а доступа к Bluetooth ещё нет.
+    var sensorAllowed by remember { mutableStateOf(true) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { watch = container.healthPulse.granted() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            sensorAllowed = container.heartRate.hasPermission()
+            watch = container.healthPulse.granted()
+        }
     }
     val fast = rememberFastSettings()
 
-    Slab(top = 20.dp, bottom = 8.dp) {
-        Text("Настройки", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+    Slab(top = 8.dp, bottom = 8.dp) {
         ListRow(
             title = "Тренировка",
             subtitle = problem ?: "Отдых ${restLabel(profile.restTimerSec)}, ${signalsText(signals.first, signals.second)}",
@@ -175,13 +221,46 @@ private fun Settings(profile: UserProfile, links: ProfileLinks) {
             onClick = links.training,
         )
         Hairline()
-        ListRow(title = "Пульс", subtitle = pulseText(device.second, watch), onClick = links.pulse)
+        val blocked = device.first.isNotEmpty() && !sensorAllowed
+        ListRow(
+            title = "Пульс",
+            subtitle = if (blocked) "Нет доступа к Bluetooth: датчик не подключится" else pulseText(device.second, watch),
+            subtitleColor = if (blocked) Palette.Fat else Palette.TextSecondary,
+            onClick = links.pulse,
+        )
         Hairline()
         ListRow(title = "Пост", subtitle = fastingText(fast), onClick = links.fasting)
-        Hairline()
+    }
+}
+
+@Composable
+private fun AppRows(links: ProfileLinks) {
+    Block(top = 8.dp, bottom = 8.dp, cardTop = 8.dp, cardBottom = 8.dp) {
         ListRow(title = "Данные", subtitle = "Резервная копия, выгрузка для ИИ и Excel", onClick = links.data)
         Hairline()
-        ListRow(title = "О приложении", subtitle = "FORMA ${rememberVersionName()}", onClick = links.about)
+        ListRow(title = "О приложении", subtitle = "KuwatUp ${rememberVersionName()}", onClick = links.about)
+    }
+}
+
+/** Тема и вид меняются сразу, на этом же экране: видно, что выбрал. */
+@Composable
+private fun ThemeChoice() {
+    val context = LocalContext.current
+    Block(top = 18.dp, bottom = 20.dp, cardTop = 14.dp, cardBottom = 18.dp) {
+        Text("Тема", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        SegmentedPills(
+            options = LookMode.entries.map { it.title },
+            selected = Look.mode.ordinal,
+            onSelect = { Look.pick(context, LookMode.entries[it]) },
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Text("Вид", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 18.dp))
+        SegmentedPills(
+            options = LookStyle.entries.map { it.title },
+            selected = Look.style.ordinal,
+            onSelect = { Look.pick(context, LookStyle.entries[it]) },
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
 

@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.theme.ControlShape
 import android.content.Intent
 import android.net.Uri
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Favorite
@@ -115,7 +115,7 @@ private fun PulseSources() {
             text = when {
                 sdk == HealthConnectClient.SDK_UNAVAILABLE -> "Health Connect на этом телефоне недоступен"
                 sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Нужен Health Connect: установите или обновите его"
-                refused && !granted -> "Доступа нет. Его можно включить в Health Connect: «Разрешения приложений», FORMA"
+                refused && !granted -> "Доступа нет. Его можно включить в Health Connect: «Разрешения приложений», KuwatUp"
                 granted -> "Пульс берётся из Health Connect. Часы выгружают его с задержкой, поэтому он может появиться в истории позже"
                 else -> "Через Health Connect: туда пишут пульс Samsung Health, Mi Fitness, Zepp, Huawei Health и другие"
             },
@@ -263,91 +263,93 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
         searching = false
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.Card,
-        shape = RoundedCornerShape(10.dp),
-        title = { Text("Датчик пульса", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                when {
-                    !allowed -> {
-                        Text(
-                            if (asked) "Без доступа к устройствам рядом датчик не найти. Разрешите его в настройках FORMA." else "Разрешите доступ к устройствам рядом.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.TextSecondary,
-                        )
-                        if (asked) {
+    OnCard {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = Palette.Card,
+            shape = MaterialTheme.shapes.large,
+            title = { Text("Датчик пульса", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    when {
+                        !allowed -> {
+                            Text(
+                                if (asked) "Без доступа к устройствам рядом датчик не найти. Разрешите его в настройках KuwatUp." else "Разрешите доступ к устройствам рядом.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.TextSecondary,
+                            )
+                            if (asked) {
+                                Spacer(Modifier.height(8.dp))
+                                TonalButton("Открыть настройки", {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                                })
+                            }
+                        }
+                        btOn && !placeOn -> {
+                            Text("Включите геолокацию: без неё Android не показывает датчики рядом.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
                             Spacer(Modifier.height(8.dp))
-                            TonalButton("Открыть настройки", {
-                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                            TonalButton("Настройки геолокации", {
+                                try {
+                                    context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                } catch (_: Exception) {
+                                }
                             })
                         }
-                    }
-                    btOn && !placeOn -> {
-                        Text("Включите геолокацию: без неё Android не показывает датчики рядом.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                        Spacer(Modifier.height(8.dp))
-                        TonalButton("Настройки геолокации", {
-                            try {
-                                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                            } catch (_: Exception) {
-                            }
-                        })
-                    }
-                    !btOn -> {
-                        Text("Включите Bluetooth.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                        Spacer(Modifier.height(8.dp))
-                        TonalButton("Настройки Bluetooth", {
-                            try {
-                                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                            } catch (_: Exception) {
-                            }
-                        })
-                    }
-                    else -> {
-                        Text(
-                            "Наденьте датчик и смочите электроды. Часы переведите в режим трансляции пульса.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.TextSecondary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        found.forEach { s ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(ControlShape)
-                                    .clickable { onPick(s) }
-                                    .padding(horizontal = 8.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Palette.Danger, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Text(s.name, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
-                            }
+                        !btOn -> {
+                            Text("Включите Bluetooth.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                            Spacer(Modifier.height(8.dp))
+                            TonalButton("Настройки Bluetooth", {
+                                try {
+                                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                } catch (_: Exception) {
+                                }
+                            })
                         }
-                        if (searching) {
-                            Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(Modifier.size(16.dp), color = Palette.TextHint, strokeWidth = 2.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Text("Ищем рядом", style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint)
+                        else -> {
+                            Text(
+                                "Наденьте датчик и смочите электроды. Часы переведите в режим трансляции пульса.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Palette.TextSecondary,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            found.forEach { s ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(ControlShape)
+                                        .clickable { onPick(s) }
+                                        .padding(horizontal = 8.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Palette.Danger, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(s.name, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
+                                }
                             }
-                        } else {
-                            if (found.isEmpty()) {
-                                Text(
-                                    "Ничего не нашлось. Проверьте, что датчик надет и не подключён к другому телефону.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Palette.TextHint,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
+                            if (searching) {
+                                Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(Modifier.size(16.dp), color = Palette.TextHint, strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text("Ищем рядом", style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint)
+                                }
+                            } else {
+                                if (found.isEmpty()) {
+                                    Text(
+                                        "Ничего не нашлось. Проверьте, что датчик надет и не подключён к другому телефону.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Palette.TextHint,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                                TonalButton("Искать снова", { round++ })
                             }
-                            TonalButton("Искать снова", { round++ })
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть", color = Palette.TextSecondary) }
-        },
-    )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) { Text("Закрыть", color = Palette.TextSecondary) }
+            },
+        )
+    }
 }

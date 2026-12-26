@@ -30,6 +30,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -40,15 +45,25 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun SectionTabs(titles: List<String>, pager: PagerState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val flat = Look.flat
+    val place = { pager.currentPage + pager.currentPageOffsetFraction }
     Column(modifier.fillMaxWidth().background(Palette.Ground)) {
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
+        Row(
+            // На карточках это переключатель: выбранный раздел занимает свою часть целиком и едет вслед за страницей.
+            if (flat) {
+                Modifier.fillMaxWidth().selectableGroup()
+            } else {
+                Modifier.padding(start = CardGap, end = CardGap, top = 8.dp, bottom = 12.dp).fillMaxWidth().clip(RailShape).background(Palette.Rail)
+                    .drawBehind { drawThumb(place(), titles.size) }.selectableGroup()
+            },
+        ) {
             titles.forEachIndexed { i, title ->
                 val selected = pager.currentPage == i
                 Box(
                     Modifier
                         .weight(1f)
                         .selectable(selected = selected, role = Role.Tab) { onSelect(i) }
-                        .heightIn(min = 50.dp)
+                        .heightIn(min = if (flat) 50.dp else 46.dp)
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -56,15 +71,22 @@ fun SectionTabs(titles: List<String>, pager: PagerState, onSelect: (Int) -> Unit
                 }
             }
         }
-        Box(
+        if (flat) Box(
             Modifier.fillMaxWidth().height(3.dp).drawBehind {
                 val line = 1.dp.toPx()
                 drawRect(Palette.Divider, Offset(0f, size.height - line), Size(size.width, line))
                 val tab = size.width / titles.size
-                drawRect(Palette.Ivory, Offset((pager.currentPage + pager.currentPageOffsetFraction) * tab, 0f), Size(tab, size.height))
+                drawRect(Palette.Ivory, Offset(place() * tab, 0f), Size(tab, size.height))
             },
         )
     }
+}
+
+private val RailShape = RoundedCornerShape(16.dp)
+
+private fun DrawScope.drawThumb(place: Float, count: Int) {
+    val tab = Size(size.width / count, size.height)
+    drawRoundRect(Palette.Thumb, Offset(place * tab.width, 0f), tab, CornerRadius(16.dp.toPx()))
 }
 
 /**
@@ -80,7 +102,7 @@ fun SectionPages(titles: List<String>, section: Int, onSection: (Int) -> Unit, p
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val settled by rememberUpdatedState(onSection)
-    val open: (Int) -> Unit = { p -> scope.launch { pager.animateScrollToPage(p) } }
+    val open: (Int) -> Unit = { p -> scope.launch { pager.animateScrollToPage(p, animationSpec = Motion.glide()) } }
     BackHandler(pager.currentPage != 0) { open(0) }
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { settled(it) } }
     // Клавиатура поиска не должна остаться над соседним разделом.

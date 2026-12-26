@@ -200,7 +200,7 @@ object WorkoutLive {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val b = NotificationCompat.Builder(context, if (quiet) CHANNEL_QUIET else CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_forma)
+            .setSmallIcon(R.drawable.ic_stat_app)
             .setColor(0xFFC5F82A.toInt())
             .setContentTitle(c?.title ?: "Идёт тренировка")
             .setContentText(c?.text ?: "")

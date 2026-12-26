@@ -29,10 +29,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,12 +73,20 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.FilterPill
 import com.trenapp.ui.components.TonalButton
+import com.trenapp.ui.components.CardGap
+import com.trenapp.ui.components.cardRow
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
-fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () -> Unit) {
+fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdded: () -> Unit) {
+    // Поиск открыли вечером, а выбирают уже утром: запись нужна в новом дне, а не во вчерашнем.
+    val today = com.trenapp.ui.screens.fasting.rememberNow().toLocalDate().toEpochDay()
+    val forToday = rememberSaveable { openedDay == today }
+    val day = if (forToday) today else openedDay
     val container = appContainer()
     val repo = container.nutrition
     val foods by repo.allFoods.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -87,9 +96,15 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
     // null — окно закрыто; 0 — вручную, 1 — по JSON.
     var creating by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<FoodEntity?>(null) }
+    // Количество набирали, а полночь прошла: запись остаётся в том дне, в котором окно открыли.
+    val entryDay = remember(picked?.id, creating) { day }
     var notice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val mealTitle = rememberMealPlan(day).title(meal)
+    LaunchedEffect(day) {
+        // Ничего не начали набирать — закрываем: приём пищи тоже выбирали вчера, «Ужин» утром ни к чему.
+        if (day != openedDay && query.isBlank() && picked == null && creating == null && editing == null) onBack()
+    }
 
     val needle = searchKey(query.trim())
     val filtered = remember(needle, foods) {
@@ -99,7 +114,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
         .toList()
         .sortedBy { (cat, _) -> NutritionRepository.CATEGORY_ORDER.indexOf(cat).let { if (it < 0) 99 else it } }
 
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(Palette.Ground).imePadding()) {
         IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
         }
@@ -110,7 +125,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
         TextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PagePad),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = if (Look.flat) PagePad else CardGap),
             placeholder = { Text("Найти продукт", color = Palette.TextHint) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
             trailingIcon = {
@@ -133,7 +148,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                 unfocusedTextColor = Palette.Ivory,
             ),
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 12.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 12.dp, bottom = listEnd(24.dp))) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TonalButton("Свой продукт", { creating = 0 }, icon = Icons.Rounded.Add, compact = true)
@@ -156,15 +171,15 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                     }
                 }
                 if (filtered.isNotEmpty()) item { GroupTitle("Найдено") }
-                items(filtered, key = { "f${it.id}" }) { FoodRow(it, { editing = it }) { picked = it } }
+                foodRows("f", filtered, { editing = it }) { picked = it }
             } else {
                 if (recent.isNotEmpty()) {
                     item { GroupTitle("Недавние") }
-                    items(recent, key = { "r${it.id}" }) { FoodRow(it, { editing = it }) { picked = it } }
+                    foodRows("r", recent, { editing = it }) { picked = it }
                 }
                 categories.forEach { (cat, list) ->
                     item(key = "c$cat") { GroupTitle(cat) }
-                    items(list, key = { "a${it.id}" }) { FoodRow(it, { editing = it }) { picked = it } }
+                    foodRows("a", list, { editing = it }) { picked = it }
                 }
             }
         }
@@ -174,14 +189,14 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
     if (f != null) {
         AmountDialog(
             food = f,
-            day = day,
+            day = entryDay,
             onDismiss = { picked = null },
             onConfirm = { r ->
                 picked = null
                 scope.launch {
                     if (r.saveToFood && r.values != null) repo.saveFoodValues(f.id, r.values)
                     repo.addEntry(
-                        day, meal, f, r.grams,
+                        entryDay, meal, f, r.grams,
                         portion = portionLabel(r.grams, f.servingName, f.servingGrams),
                         values = r.values,
                         at = r.at,
@@ -223,7 +238,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                         val grams = d.grams
                         val food = repo.food(id)
                         if (grams != null && food != null) {
-                            repo.addEntry(day, meal, food, grams, portion = portionLabel(grams, food.servingName, food.servingGrams))
+                            repo.addEntry(entryDay, meal, food, grams, portion = portionLabel(grams, food.servingName, food.servingGrams))
                             logged++
                         }
                     }
@@ -257,16 +272,22 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
 
 @Composable
 private fun GroupTitle(text: String) {
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = if (Look.flat) 20.dp else 10.dp, bottom = if (Look.flat) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
         Text("на 100 г", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
 }
 
+private fun LazyListScope.foodRows(group: String, foods: List<FoodEntity>, onEdit: (FoodEntity) -> Unit, onPick: (FoodEntity) -> Unit) {
+    itemsIndexed(foods, key = { _, f -> "$group${f.id}" }) { i, f ->
+        FoodRow(f, { onEdit(f) }, Modifier.cardRow(i == 0, i == foods.lastIndex)) { onPick(f) }
+    }
+}
+
 /** Строка продукта: нажатие — записать порцию, карандаш справа — изменить сам продукт. */
 @Composable
-private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Palette.Ground, shape = ControlShape) {
+private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier, color = Color.Transparent, shape = ControlShape) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(f.name, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -395,7 +416,7 @@ private fun FoodFormDialog(
                     QuietLink("Шаблон", { putJson(FoodJson.TEMPLATE) })
                     QuietLink("Копировать", {
                         context.getSystemService(ClipboardManager::class.java)
-                            ?.setPrimaryClip(ClipData.newPlainText("FORMA", FoodJson.PROMPT))
+                            ?.setPrimaryClip(ClipData.newPlainText("KuwatUp", FoodJson.PROMPT))
                     })
                     QuietLink("Вставить", {
                         context.getSystemService(ClipboardManager::class.java)?.primaryClip

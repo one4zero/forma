@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -33,10 +32,13 @@ import com.trenapp.ui.components.BrandMark
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.Slab
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Palette
 
 /** Страница загрузки: APK и что изменилось в каждой версии. */
-private const val RELEASES_URL = "https://github.com/one4zero/forma/releases"
+private const val RELEASES_URL = "https://github.com/one4zero/kuwatup/releases"
 
 /** Откуда фигура с мышцами: страница модели и её автора. */
 private const val MODEL_URL = "https://github.com/Charleeh/ecorche"
@@ -52,8 +54,7 @@ internal fun rememberVersionName(): String {
 /** Экран второго уровня из «Профиля»: стрелка назад, заголовок и список карточек. */
 @Composable
 internal fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
-    // Фон доходит до низа экрана, а список заканчивается над системными кнопками.
-    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
@@ -62,7 +63,7 @@ internal fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 8.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = onSheet(8.dp), bottom = listEnd(28.dp)),
             content = content,
         )
     }
@@ -70,7 +71,7 @@ internal fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope
 
 /**
  * Раздел настроек: заголовок, пояснение и содержимое. Соседние разделы чередуют полосу и фон,
- * поэтому границу видно без черты.
+ * поэтому границу видно без черты; на карточках каждый стоит на своей карточке.
  */
 @Composable
 internal fun SettingsBlock(title: String, note: String?, band: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -84,7 +85,7 @@ internal fun SettingsBlock(title: String, note: String?, band: Boolean = false, 
     if (band) {
         Slab(top = 20.dp, bottom = 16.dp, content = body)
     } else {
-        Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 26.dp), content = body)
+        Block(top = 22.dp, bottom = 26.dp, content = body)
     }
 }
 
@@ -95,11 +96,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
 
     SubScreen("О приложении", onBack) {
         item {
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 26.dp)) {
+            Block(top = 12.dp, bottom = 26.dp, cardTop = 22.dp) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     BrandMark(size = 56.dp)
                     Spacer(Modifier.height(12.dp))
-                    Text("FORMA", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                    Text("KuwatUp", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                     Text("Версия $version", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 }
                 Text(
@@ -112,7 +113,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "Работает без интернета и без аккаунта: записи хранятся на этом телефоне. " +
-                        "Если в телефоне включено резервное копирование, Android сохраняет их в ваш аккаунт Google.",
+                        "Если войти через Google, они синхронизируются между вашими телефонами. " +
+                        "Если в телефоне включено резервное копирование, Android хранит копию в вашем аккаунте Google.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
@@ -132,7 +134,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                 "Фигура с мышцами",
                 "Сделана из открытой 3D-модели Écorché, автор Charleeh. Модель собрана из BodyParts3D, " +
                     "© The Database Center for Life Science, и Z-Anatomy, автор Gauthier Kervyn. " +
-                    "Для FORMA изменена.",
+                    "Для KuwatUp изменена.",
             ) {
                 Spacer(Modifier.height(8.dp))
                 ListRow(

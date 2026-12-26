@@ -4,7 +4,6 @@ import com.trenapp.data.db.BodyMetricDao
 import com.trenapp.data.db.BodyMetricEntity
 import com.trenapp.data.prefs.ProfileStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 data class WeightPoint(val epochDay: Long, val kg: Double)
@@ -49,10 +48,16 @@ class BodyRepository(
         syncProfileWeight()
     }
 
+    /** Взвешивания пришли с другого телефона. Единственное и старое профиль не трогает, как и в [logWeight]. */
+    suspend fun onSynced() {
+        val latest = dao.latestWeight() ?: return
+        if (dao.weighIns() == 1 && LocalDate.now().toEpochDay() - latest.epochDay > FRESH_DAYS) return
+        syncProfileWeight()
+    }
+
     private suspend fun syncProfileWeight() {
         val latest = dao.latestWeight()?.weight ?: return
-        val profile = profileStore.profile.first()
-        if (profile.weightKg != latest) profileStore.save(profile.copy(weightKg = latest))
+        profileStore.setWeight(latest)
     }
 
     private companion object {

@@ -101,11 +101,11 @@ fun MonthReportScreen(onBack: () -> Unit) {
                 return@Column
             }
             ShareCard(
-                name = "FORMA-итоги-$month",
+                name = "KuwatUp-итоги-$month",
                 title = "Поделиться итогами",
                 description = "Итоги месяца: тренировок ${r.workouts}, подходов ${r.sets}",
                 content = r to showWeight,
-                draw = { MonthCardImage.draw(context, r, showWeight, it) },
+                draw = { format, shades -> MonthCardImage.draw(context, r, showWeight, format, shades) },
                 options = {
                     if (r.weight != null) {
                         Row(

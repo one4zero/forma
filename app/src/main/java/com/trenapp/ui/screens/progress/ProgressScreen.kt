@@ -10,7 +10,6 @@ import com.trenapp.domain.WeightTrend
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.navigationBarsPadding
 import com.trenapp.ui.exercisesCount
 import com.trenapp.data.repo.ExerciseInsight
 import com.trenapp.data.model.TrackType
@@ -34,7 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +61,10 @@ import com.trenapp.ui.plural
 import com.trenapp.ui.screens.workout.formatDate
 import com.trenapp.ui.screens.workout.formatVolume
 import com.trenapp.ui.setsCount
+import com.trenapp.ui.components.Block
+import com.trenapp.ui.components.listEnd
+import com.trenapp.ui.components.cardRow
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -139,11 +142,11 @@ private fun Overview(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp),
+        contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd()),
     ) {
         item(key = "weight") {
-            Column {
-                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Block(cardBottom = 4.dp) {
+                Row(Modifier.padding(top = if (Look.flat) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Вес", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
                     HeaderButton("График", onOpenWeight)
                 }
@@ -162,7 +165,7 @@ private fun Overview(
                 } else {
                     Spacer(Modifier.height(18.dp))
                 }
-                Slab(top = if (line) 4.dp else 18.dp) {
+                Slab(top = if (line || !Look.flat) 4.dp else 18.dp, bottom = if (Look.flat) 24.dp else 12.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 14.dp)) {
                             Text(
@@ -212,7 +215,7 @@ private fun Overview(
             }
         }
         item(key = "goals") {
-            Column(Modifier.padding(top = 22.dp)) {
+            Block(top = 22.dp, cardBottom = 6.dp) {
                 Text(if (com.trenapp.BuildConfig.ACHIEVEMENTS) "Цели и награды" else "Цель и итоги", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                 com.trenapp.ui.screens.motivation.MotivationRows(onOpenAchievements, onOpenReport)
             }
@@ -233,7 +236,7 @@ private fun Overview(
 /** Последние тренировки сразу на экране, вся история — по кнопке. */
 @Composable
 private fun RecentWorkouts(recent: List<SessionSummary>, total: Int, onOpenHistory: () -> Unit, onOpenSession: (Long) -> Unit) {
-    Column(Modifier.padding(top = 16.dp, bottom = 14.dp)) {
+    Block(top = 16.dp, bottom = 14.dp, cardBottom = 6.dp) {
         Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Последние тренировки", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             if (total > recent.size) HeaderButton("Все $total", onOpenHistory, Modifier.padding(start = 10.dp))
@@ -292,7 +295,7 @@ internal fun strengthGain(x: ExerciseInsight): Gain? {
 
 /** Упражнение: рисунок, что изменилось и крупно рабочий вес последней тренировки. */
 @Composable
-private fun LiftRow(x: ExerciseInsight, level: String?, line: Boolean = true, onClick: () -> Unit) {
+private fun LiftRow(x: ExerciseInsight, level: String?, line: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val now = x.sessions.filter { it.regular }.maxByOrNull { it.startedAt }?.let { top(x, it) } ?: 0.0
     val unit = when (x.exercise.trackType) {
         TrackType.WEIGHT_REPS -> "кг"
@@ -310,6 +313,7 @@ private fun LiftRow(x: ExerciseInsight, level: String?, line: Boolean = true, on
         frames = appContainer().exerciseImages.frames(x.exercise.id),
         title = x.exercise.name,
         note = if (level == null) note else "$note\n$level",
+        modifier = modifier,
         line = line,
         onClick = onClick,
     ) {
@@ -323,11 +327,11 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     val container = appContainer()
     val insights by container.plateau.insights.collectAsStateWithLifecycle(initialValue = null)
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         BackBar(onBack)
         val p = profile ?: return@Column
         val items = insights?.filter { it.status.trend != Trend.NEW } ?: return@Column
-        LazyColumn(contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp)) {
+        LazyColumn(contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd())) {
             item {
                 Text("Сила", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
                 Text(
@@ -337,9 +341,9 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
                 )
             }
-            items(items, key = { it.exercise.id }) { x ->
+            itemsIndexed(items, key = { _, it -> it.exercise.id }) { i, x ->
                 val level = StrengthLevels.standing(x.exercise, x.sessions.flatMap { s -> s.sets.map { it.weight to it.reps } }, p.weightKg, p.sex)?.level?.title
-                LiftRow(x, level?.let { "Уровень: ${it.lowercase()}" }) { onOpen(x.exercise.id) }
+                LiftRow(x, level?.let { "Уровень: ${it.lowercase()}" }, line = i > 0 || Look.flat, Modifier.cardRow(i == 0, i == items.lastIndex)) { onOpen(x.exercise.id) }
             }
         }
     }
@@ -348,7 +352,7 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 /** История отдельным экраном: сюда ведёт «Прогресс». */
 @Composable
 fun HistoryScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         BackBar(onBack)
         HistoryList(onOpenSession, title = "История тренировок")
     }
@@ -367,7 +371,7 @@ internal fun HistoryList(onOpenSession: (Long) -> Unit, title: String? = null) {
     LaunchedEffect(history) { history?.let { shown = it } }
     val list = shown ?: return
     val total = count ?: return
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd())) {
         item {
             if (title != null) Text(title, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
             Text(
@@ -378,17 +382,19 @@ internal fun HistoryList(onOpenSession: (Long) -> Unit, title: String? = null) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
-                modifier = Modifier.padding(top = if (title != null) 4.dp else 16.dp, bottom = 14.dp),
+                modifier = Modifier.padding(top = if (title != null || !Look.flat) 4.dp else 16.dp, bottom = 14.dp),
             )
         }
-        items(list, key = { it.id }) { s ->
-            Hairline()
-            SessionRow(s) { onOpenSession(s.id) }
+        itemsIndexed(list, key = { _, it -> it.id }) { i, s ->
+            Column(Modifier.cardRow(i == 0, i == list.lastIndex)) {
+                if (i > 0 || Look.flat) Hairline()
+                SessionRow(s) { onOpenSession(s.id) }
+            }
         }
         if (total > 0) {
             item(key = "more") {
                 val remaining = (total - list.size).coerceAtLeast(0)
-                Hairline()
+                if (Look.flat) Hairline()
                 if (remaining > 0 || list.size > FIRST_PAGE) {
                     FlowRow(
                         Modifier.padding(top = 16.dp),
