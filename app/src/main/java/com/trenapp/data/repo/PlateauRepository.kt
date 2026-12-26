@@ -4,16 +4,24 @@ import com.trenapp.data.db.ExerciseDao
 import com.trenapp.data.db.PlateauDao
 import com.trenapp.data.db.PlateauStepEntity
 import com.trenapp.data.db.ProgramDao
+import com.trenapp.data.db.ProgramEntity
 import com.trenapp.data.db.ProgramExerciseEntity
 import com.trenapp.data.db.WorkoutDao
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
 import com.trenapp.domain.ExerciseSession
 import com.trenapp.domain.ExerciseStatus
+import com.trenapp.domain.HomeKit
 import com.trenapp.domain.NutritionCalculator
+import com.trenapp.domain.Past
 import com.trenapp.domain.Plateau
 import com.trenapp.domain.PlateauAdvice
+import com.trenapp.domain.ProgramFit
+import com.trenapp.domain.Progression
+import com.trenapp.domain.Reach
+import com.trenapp.domain.Setup
 import com.trenapp.domain.StepKind
 import com.trenapp.domain.SwapBack
 import com.trenapp.domain.Trend
@@ -41,6 +49,8 @@ data class ExerciseInsight(
     /** Цель с дефицитом калорий: удержание силы — уже хороший результат. */
     val deficit: Boolean,
     val advice: PlateauAdvice?,
+    /** Тренировки, по которым судили: только те, что прошли там же, где идёт программа. */
+    val counted: List<ExerciseSession> = sessions,
 ) {
     val stalled: Boolean get() = status.trend == Trend.STALLED || status.trend == Trend.DECLINING
 }
@@ -78,14 +88,27 @@ class PlateauRepository(
         if (p == null) flowOf(emptyList()) else programDao.observeProgramExercises(p.id)
     }
 
+    /** Действующая программа с пунктами. */
+    private class Plan(val program: ProgramEntity?, val items: List<ProgramExerciseEntity>) {
+        fun setup(profile: UserProfile): Setup =
+            program?.let { ProgramFit.setupOf(it, profile, items.map { i -> i.exerciseId }) } ?: Setup.of(profile)
+    }
+
+    private val plan: Flow<Plan> = combine(programDao.observeActive(), programItems) { p, items -> Plan(p, items) }
+
     /** Все упражнения с тренировками за 16 недель: от застоя к росту. */
     val insights: Flow<List<ExerciseInsight>> = combine(
         workoutDao.observeSetsSince(System.currentTimeMillis() - 16 * Plateau.WEEK),
         steps,
         exercisesById,
-        programItems,
+        plan,
         store.profile,
-    ) { rows, steps, byId, items, profile ->
+    ) { rows, steps, byId, plan, profile ->
+        val items = plan.items
+        val setup = plan.setup(profile)
+        val lifted = rows.filter { it.set.weight > 0 && it.set.reps >= 5 }.map { it.set.exerciseId }.toSet()
+        val pullUps = rows.filter { it.set.exerciseId == "pull_up" }.maxOfOrNull { it.set.reps }
+        val able = byId.values.filter { !Reach.tooMuch(it, profile, pullUps, lifted) }
         val now = System.currentTimeMillis()
         val goal = NutritionCalculator.safeGoal(profile)
         val deficit = Plateau.inDeficit(goal)
@@ -95,16 +118,19 @@ class PlateauRepository(
             if (e.trackType == TrackType.CARDIO || e.isInterval) return@mapNotNull null
             val sessions = ExerciseSession.group(list)
             val item = items.firstOrNull { it.exerciseId == id }
+            // Судим по тренировкам там же, где идёт программа: дома и в зале веса разные.
+            val mine = Past.of(e, sessions, setup).sessions
             val status = Plateau.status(
-                e.trackType, sessions, Plateau.since(id, steps), Plateau.threshold(goal), now,
+                e.trackType, mine, Plateau.since(id, steps), Plateau.threshold(goal), now,
                 ceiling = item?.repsMax ?: e.repsMax,
+                home = setup.home,
             )
             val advice = if (status.trend == Trend.STALLED || status.trend == Trend.DECLINING) {
-                advise(e, sessions, status, item, steps, byId.values.toList(), inProgram, now)
+                advise(e, mine, status, item, steps, able, inProgram, now, setup)
             } else {
                 null
             }
-            ExerciseInsight(e, status, sessions, item, deficit, advice)
+            ExerciseInsight(e, status, sessions, item, deficit, advice, mine)
         }.sortedWith(
             compareBy<ExerciseInsight> {
                 when (it.status.trend) {
@@ -168,18 +194,23 @@ class PlateauRepository(
         all: List<Exercise>,
         inProgram: Set<String>,
         now: Long,
+        setup: Setup,
     ): PlateauAdvice {
-        val variant = Plateau.variantFor(e, all.filter { !it.isCustom || it.id == e.id }, inProgram)
-        val kind = Plateau.nextStep(e, steps.filter { it.exerciseId == e.id || it.kind == StepKind.WEEK.name }, item != null, variant, now)
+        val variant = Plateau.variantFor(e, HomeKit.swaps(e, all, setup).filter { !it.isCustom || it.id == e.id }, inProgram)
         val step = e.weightStep.takeIf { it > 0 } ?: 2.5
+        val mine = steps.filter { it.exerciseId == e.id || it.kind == StepKind.WEEK.name }
         val last = sessions.lastOrNull { it.regular }?.let { Plateau.performance(e.trackType, it.sets) }
+        val kind = Plateau.nextStep(
+            e, mine, item != null, variant, now,
+            anyWeight = !setup.home && (last == null || last.top > 0),
+        )
         return when (kind) {
             StepKind.RANGE -> {
                 val (min, max) = Plateau.altRange(item?.repsMin ?: e.repsMin, item?.repsMax ?: e.repsMax, e.mechanic)
                 PlateauAdvice(kind, min to max, Plateau.weightForRange(last?.e1rm ?: status.best?.e1rm ?: 0.0, min, step))
             }
-            StepKind.VARIANT -> PlateauAdvice(kind, variant = variant)
-            else -> PlateauAdvice(StepKind.DELOAD, weight = last?.let { Plateau.deloadWeight(it.top, step) })
+            StepKind.VARIANT -> PlateauAdvice(kind, variant = variant, rangeTried = Plateau.rangeTried(mine, now))
+            else -> PlateauAdvice(StepKind.DELOAD, weight = last?.let { l -> Plateau.deloadWeight(l.top, step).takeIf { it >= l.top * Progression.LIGHTER } })
         }
     }
 

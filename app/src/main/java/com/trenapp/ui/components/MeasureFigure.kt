@@ -1,6 +1,7 @@
 package com.trenapp.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -18,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -25,6 +28,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +42,7 @@ import com.trenapp.domain.BodySite
 import com.trenapp.domain.MeasureLayout
 import com.trenapp.domain.SiteMark
 import com.trenapp.domain.formatKg
+import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,15 +76,7 @@ fun rememberMeasurePicture(): ImageBitmap? {
  */
 @Composable
 fun MeasureFigure(picture: ImageBitmap?, values: Map<BodySite, Double>, shown: Boolean, modifier: Modifier = Modifier, height: Dp = 340.dp) {
-    val context = LocalContext.current
-    // Один раз за вход на вкладку, а не при каждой прокрутке к фигуре.
-    var played by rememberSaveable { mutableStateOf(!animationsOn(context)) }
-    val play = remember { Animatable(if (played) 1f else 0f) }
-    LaunchedEffect(shown, picture != null) {
-        if (!shown || picture == null || played) return@LaunchedEffect
-        play.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
-        played = true
-    }
+    val play = rememberTape(shown && picture != null)
     val measurer = rememberTextMeasurer()
     val number = MaterialTheme.typography.titleSmall.capped(1.3f)
     val name = MaterialTheme.typography.bodySmall.capped(1.3f)
@@ -111,6 +109,63 @@ fun MeasureFigure(picture: ImageBitmap?, values: Map<BodySite, Double>, shown: B
         }
     }
 }
+
+/** Сколько ленты уже легло. Один раз за вход на страницу, а не при каждой прокрутке к фигуре. */
+@Composable
+private fun rememberTape(start: Boolean): Animatable<Float, AnimationVector1D> {
+    val context = LocalContext.current
+    var played by rememberSaveable { mutableStateOf(!animationsOn(context)) }
+    val play = remember { Animatable(if (played) 1f else 0f) }
+    LaunchedEffect(start) {
+        if (!start || played) return@LaunchedEffect
+        play.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        played = true
+    }
+    return play
+}
+
+/**
+ * Фигура в правой части карточки, срезанная снизу её чертой, и лента на талии.
+ * @param measured талию мерили; нет — лента бледная; null — ленты нет
+ * @param from с какой доли ширины начинается фигура
+ */
+@Composable
+fun WaistPortrait(picture: ImageBitmap?, measured: Boolean?, shown: Boolean, from: Float, modifier: Modifier = Modifier) {
+    val play = rememberTape(shown && picture != null)
+    val waist = remember { MeasureLayout.marks.first { it.site == BodySite.WAIST } }
+    Canvas(modifier) {
+        // Руки заходят в поле карточки: так фигура крупнее.
+        val edge = size.width + 12.dp.toPx()
+        val room = edge - size.width * from
+        // На широком экране по ширине вошли бы одни плечи: до бёдер фигура видна всегда.
+        val k = minOf(room / MeasureLayout.WIDTH, size.height / LEAST_SHOWN)
+        val wide = k * MeasureLayout.WIDTH
+        val left = edge - (room + wide) / 2
+        // Высокому столбцу текста фигуры по пояс мало: тогда она стоит на черте целиком.
+        val top = (size.height - MeasureLayout.HEIGHT * k).coerceAtLeast(0f)
+        clipRect(right = edge) {
+            translate(top = top) {
+                picture?.let { body(it, left, 0f, wide, filter = if (Look.dark) null else Lighter) }
+                if (picture != null && measured != null) tape(waist, left, k, play.value, strong = measured)
+            }
+        }
+    }
+}
+
+/** До какой высоты кадра фигура видна, даже если карточка низкая и широкая. */
+private const val LEAST_SHOWN = 960f
+
+/** На белой карточке почти чёрная фигура перетягивала бы взгляд с чисел: там она светлее. */
+private val Lighter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            1.35f, 0f, 0f, 0f, 58f,
+            0f, 1.35f, 0f, 0f, 58f,
+            0f, 0f, 1.35f, 0f, 58f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
 
 /** Линия от подписи к краю ленты. Рисуется под фигурой. */
 private fun DrawScope.leader(l: SiteLabel, top: Float, left: Float, k: Float, t: Float) {

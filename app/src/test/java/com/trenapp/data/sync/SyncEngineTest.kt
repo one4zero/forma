@@ -63,7 +63,7 @@ class SyncEngineTest {
         }
     }
 
-    /** @param old приложение 1.4: о витаминах у продуктов оно ещё не знает */
+    /** @param old приложение 1.4: о витаминах у продуктов и о месте программы оно ещё не знает */
     private inner class Phone(
         private val api: PartsApi,
         private val session: Session = Session("u", "", "", "", "", Long.MAX_VALUE),
@@ -74,7 +74,11 @@ class SyncEngineTest {
             c.createStatement().use { s ->
                 s.executeUpdate("PRAGMA foreign_keys = ON")
                 create().forEach(s::executeUpdate)
-                if (old) s.executeUpdate("ALTER TABLE foods DROP COLUMN micros")
+                if (old) {
+                    s.executeUpdate("ALTER TABLE foods DROP COLUMN micros")
+                    listOf("place", "gear", "accent").forEach { s.executeUpdate("ALTER TABLE programs DROP COLUMN $it") }
+                    listOf("home", "dumbbells").forEach { s.executeUpdate("ALTER TABLE workout_sessions DROP COLUMN $it") }
+                }
             }
         }
         val prefs = HashMap<String, Any>()
@@ -93,9 +97,10 @@ class SyncEngineTest {
             SyncSchema.plan(now) { t -> query("PRAGMA table_info($t)").map { it["name"] as String } }.forEach { exec(it) }
         }
 
-        /** Приложение обновили до версии с витаминами. */
+        /** Приложение обновили до нынешней версии. */
         fun upgrade() {
             exec(AppDatabase.MICROS_COLUMN)
+            AppDatabase.SETUP_COLUMNS.forEach { exec(it) }
             install()
             store = SyncStore(this)
         }
@@ -534,6 +539,161 @@ class SyncEngineTest {
         a.sync()
         same(a, b)
         assertEquals("Из анкеты", a.one("SELECT name FROM programs WHERE isActive = 1"))
+    }
+
+    @Test
+    fun `тренировка на старой версии место у программы не стирает`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud)
+        val b = Phone(cloud, old = true)
+        a.program("Домашняя")
+        a.exec("UPDATE programs SET place = 'HOME', gear = 'BAND', accent = 'LOWER'")
+        a.workout("Дома", 2)
+        a.exec("UPDATE workout_sessions SET home = 1")
+        a.sync()
+        b.sync()
+        b.exec("UPDATE programs SET nextDayIndex = 1")
+        b.exec("UPDATE workout_sessions SET note = 'легко'")
+        b.sync()
+        a.sync()
+        assertEquals(1L, a.one("SELECT nextDayIndex FROM programs"))
+        assertEquals("HOME", a.one("SELECT place FROM programs"))
+        // На сервер место тоже вернулось: его видят новый телефон и тот, что обновился.
+        b.sync()
+        b.upgrade()
+        b.sync()
+        listOf(b, Phone(cloud).apply { sync() }).forEach { p ->
+            assertEquals(listOf("HOME", "BAND", "LOWER"), listOf("place", "gear", "accent").map { p.one("SELECT $it FROM programs") })
+            assertEquals(listOf<Any?>(1L, "легко"), listOf("home", "note").map { p.one("SELECT $it FROM workout_sessions") })
+        }
+        val commits = cloud.commits
+        a.sync()
+        b.sync()
+        assertEquals("телефоны не перекидываются одной записью", commits, cloud.commits)
+    }
+
+    @Test
+    fun `тренировка дома, записанная старой версией, залу не достаётся`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud)
+        val b = Phone(cloud, old = true)
+        a.program("Домашняя")
+        a.exec("UPDATE programs SET place = 'HOME', gear = 'DUMBBELLS'")
+        a.sync()
+        b.sync()
+        b.workout("По программе", 2)
+        b.exec("UPDATE workout_sessions SET programId = (SELECT id FROM programs)")
+        b.workout("Свободная", 1)
+        b.sync()
+        a.sync()
+        fun Phone.home(title: String) = one("SELECT home FROM workout_sessions WHERE title = '$title'")
+        assertEquals(listOf<Any?>(1L, 0L), listOf(a.home("По программе"), a.home("Свободная")))
+        assertEquals("гантели — из программы", 1L, a.one("SELECT dumbbells FROM workout_sessions WHERE home = 1"))
+        // Обновлённый телефон узнаёт место своих же тренировок.
+        b.upgrade()
+        b.sync()
+        assertEquals(listOf<Any?>(1L, 0L), listOf(b.home("По программе"), b.home("Свободная")))
+        val commits = cloud.commits
+        a.sync()
+        b.sync()
+        assertEquals("телефоны не перекидываются одной записью", commits, cloud.commits)
+    }
+
+    @Test
+    fun `домашняя программа, удалённая здесь и вернувшаяся со старой версии, места не теряет`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud)
+        val b = Phone(cloud, old = true)
+        a.program("Для зала", active = false, made = 1000)
+        val home = a.program("Для дома", made = 2000)
+        a.exec("UPDATE programs SET place = 'HOME', gear = 'DUMBBELLS,BAND' WHERE id = $home")
+        a.workout("Дома", 1, program = home)
+        a.exec("UPDATE workout_sessions SET home = 1, dumbbells = 1")
+        a.sync()
+        b.sync()
+        // Здесь программу пересобрали, а там по прежней без сети прошла ещё одна тренировка.
+        a.exec("DELETE FROM programs WHERE id = $home")
+        a.program("Для дома, новая", made = 3000)
+        a.exec("UPDATE programs SET place = 'HOME', gear = 'DUMBBELLS' WHERE name = 'Для дома, новая'")
+        Thread.sleep(5)
+        b.exec("UPDATE programs SET nextDayIndex = 1 WHERE name = 'Для дома'")
+        b.workout("Без сети", 1)
+        b.exec("UPDATE workout_sessions SET programId = (SELECT id FROM programs WHERE name = 'Для дома') WHERE title = 'Без сети'")
+        a.sync()
+        b.sync()
+        a.sync()
+        assertEquals(listOf<Any?>("HOME", "DUMBBELLS"), listOf("place", "gear").map { a.one("SELECT $it FROM programs WHERE name = 'Для дома'") })
+        assertEquals(listOf<Any?>(1L, 1L), listOf("home", "dumbbells").map { a.one("SELECT $it FROM workout_sessions WHERE title = 'Без сети'") })
+        assertEquals("", a.one("SELECT place FROM programs WHERE name = 'Для зала'"))
+        repeat(2) { b.sync(); a.sync() }
+        val commits = cloud.commits
+        a.sync()
+        b.sync()
+        assertEquals("телефоны не перекидываются одной записью", commits, cloud.commits)
+    }
+
+    @Test
+    fun `тренировка по уже удалённой домашней программе остаётся домашней`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud)
+        val b = Phone(cloud, old = true)
+        val home = a.program("Для дома", made = 2000)
+        a.exec("UPDATE programs SET place = 'HOME'")
+        a.workout("Дома", 1, program = home)
+        a.exec("UPDATE workout_sessions SET home = 1")
+        a.sync()
+        b.sync()
+        b.workout("Без сети", 1)
+        b.exec("UPDATE workout_sessions SET programId = (SELECT id FROM programs) WHERE title = 'Без сети'")
+        Thread.sleep(5)
+        a.exec("DELETE FROM programs WHERE id = $home")
+        a.program("Новая", made = 3000)
+        a.sync()
+        b.sync()
+        a.sync()
+        assertEquals(listOf<Any?>(1L, 0L), listOf("home", "dumbbells").map { a.one("SELECT $it FROM workout_sessions WHERE title = 'Без сети'") })
+    }
+
+    @Test
+    fun `возвращённая программа остаётся, даже если на другом телефоне доделали день отложенной`() {
+        val cloud = FakeCloud()
+        val (a, b) = Phone(cloud) to Phone(cloud)
+        a.program("Для зала", active = false, made = 1000)
+        a.program("Для дома", made = 2000)
+        a.sync()
+        b.sync()
+        // То же, что делает возврат: программа включается и считается собранной сейчас.
+        a.exec("UPDATE programs SET isActive = CASE WHEN name = 'Для зала' THEN 1 ELSE 0 END, createdAt = CASE WHEN name = 'Для зала' THEN 3000 ELSE createdAt END")
+        Thread.sleep(5)
+        b.exec("UPDATE programs SET nextDayIndex = 1 WHERE name = 'Для дома'")
+        a.sync()
+        b.sync()
+        a.sync()
+        same(a, b)
+        assertEquals("Для зала", active(a, b))
+    }
+
+    @Test
+    fun `новая анкета не навязывает аккаунту дом`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud).apply { prefs["onboarded"] = true; prefs["goal"] = "RECOMP"; sync() }
+        val b = Phone(cloud).apply {
+            prefs["onboarded"] = true
+            prefs["train_place"] = "HOME"
+            prefs["home_gear"] = setOf("BAND")
+            sync()
+        }
+        a.sync()
+        listOf(a, b).forEach { assertEquals(null, it.prefs["train_place"]); assertEquals(null, it.prefs["home_gear"]) }
+        // А потом место сменили по-настоящему.
+        b.prefs["train_place"] = "HOME"
+        b.sync()
+        a.sync()
+        assertEquals("HOME", a.prefs["train_place"])
+        // Аккаунт завели с дома: анкета отправляется целиком.
+        val other = FakeCloud()
+        Phone(other).apply { prefs["onboarded"] = true; prefs["train_place"] = "HOME"; sync() }
+        assertEquals("HOME", Phone(other).apply { sync() }.prefs["train_place"])
     }
 
     @Test

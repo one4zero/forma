@@ -78,17 +78,17 @@ import java.time.format.DateTimeFormatter
  * ведёт к первому упражнению.
  */
 @Composable
-internal fun WarmupStage(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+internal fun WarmupStage(home: Boolean, onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
     Block(modifier, cardBottom = 6.dp) {
         FitTitle("Разминка", Figure.small, Modifier.fillMaxWidth().padding(top = onSheet(8.dp)))
         Text(
-            "10–12 минут, без усталости",
+            Warmup.note(home),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
         )
         Slab(top = onSheet(18.dp), bottom = 12.dp) {
-            Warmup.general.forEachIndexed { i, step ->
+            Warmup.steps(home).forEachIndexed { i, step ->
                 Row(Modifier.padding(bottom = 12.dp)) {
                     Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = Palette.TextHint, modifier = Modifier.width(22.dp))
                     Text(step, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))

@@ -32,7 +32,10 @@ import com.trenapp.domain.FastSettings
 import com.trenapp.domain.NoDeficit
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.NutritionTargets
+import com.trenapp.data.model.Accent
 import com.trenapp.domain.ProgramAdvisor
+import com.trenapp.domain.Setup
+import com.trenapp.ui.screens.training.placeText
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.Hairline
@@ -47,7 +50,9 @@ import com.trenapp.ui.screens.fasting.rememberFastSettings
 import com.trenapp.ui.screens.nutrition.fmt1
 import com.trenapp.ui.screens.onboarding.OnboardingViewModel
 import com.trenapp.ui.screens.onboarding.daysWord
+import com.trenapp.ui.components.rememberMeasurePicture
 import com.trenapp.ui.screens.training.ProgramOutdatedCard
+import com.trenapp.ui.screens.training.rememberOutdated
 import com.trenapp.ui.theme.Figure
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.LookMode
@@ -74,10 +79,10 @@ class ProfileLinks(
 )
 
 /**
- * Три раздела: кто вы, сколько вам нужно в день и на что рассчитан план; тело с оценкой и замерами; настройки, по пункту
- * на тему, и под каждым видно, как он настроен сейчас.
+ * Два раздела: вы, то есть оценка тела, замеры, норма на день и план; настройки, по пункту на тему, и под каждым видно,
+ * как он настроен сейчас.
  *
- * @param section 0 — профиль, 1 — тело, 2 — настройки
+ * @param section 0 — профиль, 1 — настройки
  */
 @Composable
 fun ProfileScreen(section: Int, onSection: (Int) -> Unit, links: ProfileLinks) {
@@ -86,24 +91,38 @@ fun ProfileScreen(section: Int, onSection: (Int) -> Unit, links: ProfileLinks) {
     // Пока анкета читается, чужие значения по умолчанию не показываем.
     val profile = loaded ?: return
 
-    SectionPages(listOf("Профиль", "Тело", "Настройки"), section, onSection) { page ->
-        if (page == 1) BodyPage(profile, shown = section == 1) else LazyColumn(
+    // Разделов было три: место, сохранённое до обновления, может указывать на третий.
+    val open = section.coerceIn(0, 1)
+    SectionPages(listOf("Профиль", "Настройки"), open, onSection) { page ->
+        if (page == 0) You(profile, links, shown = open == 0) else LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd(28.dp)),
         ) {
-            if (page == 0) {
-                item(key = "who") { Who(profile, links.edit) }
-                item(key = "outdated") { ProgramOutdatedCard(onRebuilt = links.overview, modifier = Modifier.padding(bottom = onSheet(20.dp))) }
-                item(key = "norm") { Norm(NutritionCalculator.targets(profile), NutritionCalculator.noDeficit(profile)) }
-                item(key = "plan") { Plan(profile) }
-            } else {
-                if (container.account.available) item(key = "account") { AccountRow(links.account) }
-                item(key = "theme") { ThemeChoice() }
-                item(key = "topics") { Topics(profile, links) }
-                item(key = "app") { AppRows(links) }
-            }
+            if (container.account.available) item(key = "account") { AccountRow(links.account) }
+            item(key = "theme") { ThemeChoice() }
+            item(key = "topics") { Topics(profile, links) }
+            item(key = "app") { AppRows(links) }
         }
     }
+}
+
+@Composable
+private fun You(profile: UserProfile, links: ProfileLinks, shown: Boolean) {
+    val body = rememberBody(profile) ?: return
+    val sheets = remember { BodySheetsState() }
+    // Выше списка: иначе после прокрутки туда и обратно фигура собиралась бы заново.
+    val picture = rememberMeasurePicture()
+    val outdated = rememberOutdated() != null
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd(28.dp))) {
+        item(key = "who") { Who(profile, links.edit) }
+        item(key = "outdated") { ProgramOutdatedCard(onRebuilt = links.overview, modifier = Modifier.padding(bottom = onSheet(20.dp))) }
+        item(key = "body") { BodyCard(body, profile, picture, shown) { sheets.meaning = true } }
+        // Лаймовая кнопка на экране одна: пока предлагаем пересобрать программу, она там.
+        item(key = "measures") { MeasuresCard(body, lime = !outdated, onOpen = { sheets.site = it }, onWrite = { sheets.write(body.today) }) }
+        item(key = "norm") { Norm(NutritionCalculator.targets(profile), NutritionCalculator.noDeficit(profile)) }
+        item(key = "plan") { Plan(profile) }
+    }
+    BodySheets(sheets, body, profile)
 }
 
 @Composable
@@ -169,7 +188,9 @@ private fun Plan(profile: UserProfile) {
     Block(top = 22.dp, bottom = 24.dp) {
         Text("План", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
         PlanLine("Цель", profile.goal.title)
-        PlanLine("График", "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю, ${ProgramAdvisor.splitName(profile.daysPerWeek).lowercase().replace(" / ", "\u00A0/\u00A0")}")
+        PlanLine("График", "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю, ${ProgramAdvisor.splitName(profile.daysPerWeek, Setup.of(profile)).lowercase().replace(" / ", "\u00A0/\u00A0")}")
+        PlanLine("Место", placeText(profile.place, profile.gear))
+        if (profile.accent != Accent.EVEN) PlanLine("Акцент", profile.accent.title.replaceFirstChar { it.uppercase() })
         PlanLine("Опыт", profile.experience.title)
         PlanLine("Активность", profile.activity.title)
     }

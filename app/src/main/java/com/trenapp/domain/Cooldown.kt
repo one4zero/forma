@@ -9,13 +9,14 @@ import com.trenapp.data.model.Muscle
 object Cooldown {
 
     const val CALM = "3–5 минут спокойной ходьбы или лёгкого велосипеда, пока дыхание не успокоится."
+    const val CALM_HOME = "3–5 минут спокойной ходьбы по комнате, пока дыхание не успокоится."
     const val HOLD = "Каждую растяжку держите 20–30 секунд и дышите ровно. Тяните до лёгкого натяжения, не до боли."
 
     /** Сколько растяжек предлагать: больше пяти за заминку обычно не делают. */
     const val MAX_STRETCHES = 5
 
     private const val CHEST = "Грудные: встаньте в дверной проём, предплечья на косяки, мягко шагните вперёд."
-    private const val LATS = "Широчайшие: возьмитесь за стойку на уровне пояса и отведите таз назад, спина длинная."
+    private const val LATS = "Широчайшие: возьмитесь за опору на уровне пояса и отведите таз назад, спина длинная."
     private const val UPPER_BACK = "Верх спины: сцепите руки перед собой и потянитесь ими вперёд, округляя спину."
     private const val LOWER_BACK = "Поясница: лёжа на спине, подтяните колени к груди."
     private const val FRONT_DELTS = "Передняя дельта: сцепите руки за спиной и мягко поднимите их, плечи разверните."
@@ -82,5 +83,5 @@ object Cooldown {
     }
 
     /** Шаги заминки целиком: успокоиться, растяжки, как держать. */
-    fun steps(load: Map<Muscle, Double>): List<String> = listOf(CALM) + stretches(load) + HOLD
+    fun steps(load: Map<Muscle, Double>, home: Boolean = false): List<String> = listOf(if (home) CALM_HOME else CALM) + stretches(load) + HOLD
 }

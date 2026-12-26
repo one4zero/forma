@@ -70,11 +70,58 @@ interface ProgramDao {
     @Query("DELETE FROM program_exercises WHERE id = :id")
     suspend fun deleteProgramExerciseById(id: Long)
 
-    @Query("UPDATE programs SET isActive = 0")
+    @Query("UPDATE programs SET isActive = 0 WHERE isActive = 1")
     suspend fun deactivateAll()
 
-    @Query("DELETE FROM programs WHERE isActive = 0")
-    suspend fun deleteInactive()
+    /** Сначала те, по которым занимались: программа сразу после анкеты на новом телефоне новее настоящей, но ничего не стоит. */
+    @Query(
+        "SELECT * FROM programs p WHERE isActive = 0 ORDER BY " +
+            "EXISTS (SELECT 1 FROM workout_sessions s WHERE s.programId = p.id AND s.finishedAt IS NOT NULL) DESC, createdAt DESC",
+    )
+    fun observeInactive(): Flow<List<ProgramEntity>>
+
+    @Query(
+        "SELECT * FROM programs p WHERE isActive = 0 ORDER BY " +
+            "EXISTS (SELECT 1 FROM workout_sessions s WHERE s.programId = p.id AND s.finishedAt IS NOT NULL) DESC, createdAt DESC",
+    )
+    suspend fun getInactive(): List<ProgramEntity>
+
+    /** @param keep какую оставить; 0 — никакую */
+    @Query("DELETE FROM programs WHERE isActive = 0 AND id != :keep")
+    suspend fun deleteInactive(keep: Long)
+
+    /**
+     * Возвращает отложенную программу. Время сборки становится нынешним: при обмене между телефонами остаётся та, что
+     * позже, и возвращённая проигрывала бы только что отложенной.
+     *
+     * @param reentryWeeks облегчённый режим после перерыва, если он идёт или только что отмечен
+     * @return false — программы уже нет
+     */
+    @Transaction
+    suspend fun bringBack(id: Long, now: Long, reentryWeeks: Int, startedAt: Long?): Boolean {
+        val saved = getInactive().firstOrNull { it.id == id } ?: return false
+        deactivateAll()
+        updateProgram(saved.copy(isActive = true, createdAt = now, reentryWeeks = reentryWeeks, startedAt = startedAt ?: saved.startedAt))
+        return true
+    }
+
+    /** Место потерялось из-за старой версии на другом телефоне: ставим его и программе, и тренировкам по ней. */
+    @Transaction
+    suspend fun restorePlace(program: ProgramEntity, dumbbells: Boolean) {
+        updateProgram(program)
+        markHome(program.id, dumbbells)
+    }
+
+    @Query("UPDATE workout_sessions SET home = 1, dumbbells = :dumbbells WHERE programId = :programId AND home = 0")
+    suspend fun markHome(programId: Long, dumbbells: Boolean)
+
+    /** Лучший записанный подход, повторов; null — упражнение не делали. */
+    @Query("SELECT MAX(reps) FROM workout_sets WHERE exerciseId = :exerciseId AND isDone = 1")
+    suspend fun bestReps(exerciseId: String): Int?
+
+    /** Что уже поднимали с весом хотя бы на пять повторов. */
+    @Query("SELECT DISTINCT exerciseId FROM workout_sets WHERE isDone = 1 AND weight > 0 AND reps >= 5")
+    suspend fun lifted(): List<String>
 
     /** Ставит упражнение последним в день. @return false — такого дня уже нет */
     @Transaction
@@ -185,7 +232,7 @@ interface WorkoutDao {
             "FROM workout_sessions s JOIN workout_sets ws ON ws.sessionId = s.id AND ws.isDone = 1 " +
             "WHERE s.finishedAt IS NOT NULL AND s.startedAt < :before AND s.programDayId IS NOT NULL " +
             "AND (s.programDayId = :dayId OR s.title = :title) AND s.fasting = :fasting " +
-            "GROUP BY s.id HAVING MAX(ws.deload) = 0 ORDER BY s.startedAt DESC LIMIT 1",
+            "GROUP BY s.id HAVING MAX(ws.deload) = 0 ORDER BY (s.programDayId = :dayId) DESC, s.startedAt DESC LIMIT 1",
     )
     suspend fun previousSame(dayId: Long, title: String, fasting: Boolean, before: Long): SessionSummary?
 
@@ -277,7 +324,7 @@ interface WorkoutDao {
      * от старых к новым: для прогрессии и поиска застоя.
      */
     @Query(
-        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting, s.home AS home, s.dumbbells AS dumbbells FROM workout_sets ws " +
             "JOIN workout_sessions s ON s.id = ws.sessionId " +
             "WHERE ws.exerciseId = :exerciseId AND ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL " +
             "AND s.id IN (SELECT s2.id FROM workout_sessions s2 JOIN workout_sets w2 ON w2.sessionId = s2.id " +
@@ -289,7 +336,7 @@ interface WorkoutDao {
 
     /** Вся история упражнения: экран прогресса. */
     @Query(
-        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting, s.home AS home, s.dumbbells AS dumbbells FROM workout_sets ws " +
             "JOIN workout_sessions s ON s.id = ws.sessionId " +
             "WHERE ws.exerciseId = :exerciseId AND ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL " +
             "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
@@ -298,7 +345,7 @@ interface WorkoutDao {
 
     /** Рабочие подходы всех упражнений с [from]: застой и обзор силы. */
     @Query(
-        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting, s.home AS home, s.dumbbells AS dumbbells FROM workout_sets ws " +
             "JOIN workout_sessions s ON s.id = ws.sessionId " +
             "WHERE ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL AND s.startedAt >= :from " +
             "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
@@ -307,7 +354,7 @@ interface WorkoutDao {
 
     /** Рабочие подходы завершённых тренировок с [from] и до [to]. */
     @Query(
-        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting FROM workout_sets ws " +
+        "SELECT ws.*, s.startedAt AS startedAt, s.fasting AS sessionFasting, s.home AS home, s.dumbbells AS dumbbells FROM workout_sets ws " +
             "JOIN workout_sessions s ON s.id = ws.sessionId " +
             "WHERE ws.isDone = 1 AND ws.isWarmup = 0 AND s.finishedAt IS NOT NULL AND s.startedAt >= :from AND s.startedAt < :to " +
             "ORDER BY s.startedAt, ws.exerciseOrder, ws.setIndex",
@@ -347,6 +394,8 @@ data class ExerciseSetRow(
     @androidx.room.Embedded val set: WorkoutSetEntity,
     val startedAt: Long,
     val sessionFasting: Boolean,
+    val home: Boolean = false,
+    val dumbbells: Boolean = false,
 )
 
 @Dao
@@ -366,8 +415,14 @@ interface PlateauDao {
     @Delete
     suspend fun delete(step: PlateauStepEntity)
 
-    /** Программу пересобрали: блоки в другом диапазоне и замены остались в прежней, возвращать нечего. */
-    @Query("UPDATE plateau_steps SET closedAt = :at WHERE closedAt IS NULL AND kind IN ('RANGE', 'VARIANT')")
+    /**
+     * Программу пересобрали: блоки в другом диапазоне и замены остались в прежней, возвращать нечего. У отложенной
+     * программы пункты целы, и её блоки остаются открытыми до возвращения.
+     */
+    @Query(
+        "UPDATE plateau_steps SET closedAt = :at WHERE closedAt IS NULL AND kind IN ('RANGE', 'VARIANT') " +
+            "AND NOT EXISTS (SELECT 1 FROM program_exercises pe WHERE pe.id = plateau_steps.programExerciseId)",
+    )
     suspend fun closeBlocks(at: Long)
 
     /** Разгрузка засчитана, только если упражнение в этой тренировке сделали. */

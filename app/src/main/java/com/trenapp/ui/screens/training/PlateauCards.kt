@@ -80,7 +80,7 @@ fun StallsCard(
 /** «3 тренировки без роста: 60 кг × 10, 9, 8». */
 fun stallLine(s: ExerciseInsight): String {
     val n = s.status.without
-    val last = s.sessions.lastOrNull { it.regular }?.sets.orEmpty()
+    val last = s.counted.lastOrNull { it.regular }?.sets.orEmpty()
     val sets = if (last.isEmpty()) "" else ": " + Progression.describe(last, s.exercise.trackType == TrackType.BODYWEIGHT_REPS)
     return "$n ${ruPlural(n, "тренировка", "тренировки", "тренировок")} без роста$sets"
 }
@@ -102,8 +102,8 @@ fun adviceText(s: ExerciseInsight): String {
         }
         StepKind.VARIANT ->
             "замените его на 6 недель на «${a.variant?.name}»: те же мышцы, новая нагрузка. " +
-                // Без веса диапазон не меняем: там после разгрузки сразу замена.
-                if (s.exercise.trackType == TrackType.WEIGHT_REPS) "Разгрузка и другой диапазон уже были." else "Разгрузка уже была."
+                // Без веса и дома диапазон не меняем: там после разгрузки сразу замена.
+                if (a.rangeTried) "Разгрузка и другой диапазон уже были." else "Разгрузка уже была."
         else -> {
             val last = s.status.last?.top ?: 0.0
             val w = a.weight?.takeIf { it > 0 && last > 0 }

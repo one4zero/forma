@@ -30,6 +30,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.trenapp.data.model.Sex
+import com.trenapp.domain.BodyChange
 import com.trenapp.domain.BodyMeasure
 import com.trenapp.domain.BodySite
 import com.trenapp.domain.MeasureInput
@@ -208,6 +209,9 @@ internal fun SiteSheet(site: BodySite, measures: List<BodyMeasure>, today: Long,
     val points = remember(measures, site) { measures.mapNotNull { m -> m.cm[site]?.let { m.day to it } } }
     AppSheet(onDismiss) { close ->
         Text(site.title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        points.lastOrNull()?.let { (day, _) ->
+            Text(changeText(BodyChange.of(measures, site), day, today), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        }
         if (points.size >= 2) SiteChart(site, points, Modifier.padding(top = 14.dp, bottom = 10.dp))
         points.indices.reversed().forEach { i ->
             val (day, cm) = points[i]

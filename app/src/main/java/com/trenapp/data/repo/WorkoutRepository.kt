@@ -3,7 +3,10 @@ package com.trenapp.data.repo
 import com.trenapp.domain.DeloadKind
 import com.trenapp.domain.Effort
 import com.trenapp.domain.ExerciseSession
+import com.trenapp.domain.Past
 import com.trenapp.domain.Plateau
+import com.trenapp.domain.ProgramFit
+import com.trenapp.domain.rowIds
 import com.trenapp.domain.ProgressionContext
 import com.trenapp.domain.StepKind
 import kotlin.math.ceil
@@ -16,10 +19,13 @@ import com.trenapp.data.db.WorkoutDao
 import com.trenapp.data.db.WorkoutSessionEntity
 import com.trenapp.data.db.WorkoutSetEntity
 import com.trenapp.data.model.TrackType
+import com.trenapp.data.model.TrainPlace
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.ExerciseRepository.Companion.toModel
 import com.trenapp.domain.Progression
+import com.trenapp.domain.HomeKit
 import com.trenapp.domain.ProgramGenerator
+import com.trenapp.domain.Setup
 import com.trenapp.domain.StartingWeights
 import com.trenapp.domain.Suggestion
 import com.trenapp.domain.WorkoutEnd
@@ -62,6 +68,8 @@ data class WorkoutExercise(
 data class ActiveWorkout(
     val session: WorkoutSessionEntity,
     val exercises: List<WorkoutExercise>,
+    /** Где и с чем занимаются. */
+    val setup: Setup = Setup(),
 ) {
     val doneSets: Int get() = exercises.sumOf { e -> e.sets.count { it.isDone } }
     val totalSets: Int get() = exercises.sumOf { it.sets.size }
@@ -101,6 +109,8 @@ data class WorkoutResult(
     val exercises: List<ExerciseResult>,
     /** Поднято в прошлой такой же тренировке, кг; null — сравнить не с чем или нечестно. */
     val volumeBefore: Double? = null,
+    /** Занимались дома. */
+    val home: Boolean = false,
 ) {
     /** Длительность без пауз. */
     val durationMin: Int
@@ -162,14 +172,15 @@ class WorkoutRepository(
                         list.associate { it.exerciseId to Triple(it.repsMin, it.repsMax, it.restSec) }
                     }
                 } ?: flowOf(emptyMap())
-                combine(dao.observeSets(sessionId), exercisesById, planFlow, store.profile) { sets, byId, plan, profile ->
+                val condFlow = store.profile.map { it to conditions(session, it).setup }
+                combine(dao.observeSets(sessionId), exercisesById, planFlow, condFlow) { sets, byId, plan, (profile, setup) ->
                     val grouped = sets.groupBy { it.exerciseOrder }.toSortedMap()
                     ActiveWorkout(
                         session,
                         grouped.mapNotNull { (order, list) ->
                             val e = byId[list.first().exerciseId] ?: return@mapNotNull null
                             // Упражнение не из программы: тот же план, по которому ему подобрали вес.
-                            val p = plan[e.id] ?: ProgramGenerator.plan(e, profile.goal, profile.experience).let { Triple(it.repsMin, it.repsMax, it.restSec) }
+                            val p = plan[e.id] ?: ProgramGenerator.plan(e, profile, setup).let { Triple(it.repsMin, it.repsMax, it.restSec) }
                             WorkoutExercise(
                                 exercise = e,
                                 order = order,
@@ -181,10 +192,23 @@ class WorkoutRepository(
                                 closed = order in session.closedOrders,
                             )
                         },
+                        setup,
                     )
                 }
             }
         }
+
+    /** Где, с чем и по какой программе занимаются: от этого зависят веса, повторы и замены. */
+    private class Conditions(val setup: Setup, /** Пункты действующей программы. */ val items: Set<Long>)
+
+    private suspend fun conditions(session: WorkoutSessionEntity, profile: UserProfile): Conditions {
+        val active = programDao.getActive()
+        val items = active?.let { programDao.getProgramExercises(it.id) }.orEmpty()
+        val own = active?.takeIf { it.id == session.programId }?.let { a -> ProgramFit.setupOf(a, profile, items.map { it.exerciseId }) }
+        // Свободная тренировка, или программу сменили посреди неё: место — где начали, снаряжение — из профиля.
+        val setup = own?.takeIf { it.home == session.home } ?: Setup.of(profile.copy(place = if (session.home) TrainPlace.HOME else TrainPlace.GYM))
+        return Conditions(setup, items.map { it.id }.toSet())
+    }
 
     /** Сейчас часы поста: тренировка пойдёт в облегчённом режиме. */
     private suspend fun fastingNow(): Boolean = store.fastSettings.first().fastingAt(java.time.LocalDateTime.now())
@@ -217,16 +241,20 @@ class WorkoutRepository(
         val program = programDao.getActive()
         val reentry = program != null && reentryDaysLeft(program) > 0
         val fasting = fastingNow()
-        val sessionId = dao.insertSession(
-            WorkoutSessionEntity(
-                programId = day.day.programId,
-                programDayId = day.day.id,
-                title = day.day.name,
-                startedAt = System.currentTimeMillis(),
-                fasting = fasting,
-            ),
-        )
         val profile = store.profile.first()
+        val place = program?.takeIf { it.id == day.day.programId }
+            ?.let { p -> ProgramFit.setupOf(p, profile, programDao.getProgramExercises(p.id).map { it.exerciseId }) } ?: Setup.of(profile)
+        val session = WorkoutSessionEntity(
+            programId = day.day.programId,
+            programDayId = day.day.id,
+            title = day.day.name,
+            startedAt = System.currentTimeMillis(),
+            fasting = fasting,
+            home = place.home,
+            dumbbells = place.home && !place.noDumbbells,
+        )
+        val sessionId = dao.insertSession(session)
+        val where = conditions(session, profile)
         val steps = plateauDao.getAll()
         val rows = day.exercises.flatMapIndexed { order, pe ->
             val e = pe.exercise
@@ -234,7 +262,7 @@ class WorkoutRepository(
             var sets = if (reentry && e.trackType != TrackType.CARDIO) minOf(pe.item.sets, 2) else pe.item.sets
             // Лёгкая неделя: подходов меньше, примерно на 40 %.
             if (deload == DeloadKind.WEEK) sets = minOf(sets, maxOf(2, ceil(pe.item.sets * 0.6).toInt()))
-            val suggestion = suggestionFor(e, sets, pe.item.repsMin, pe.item.repsMax, sessionId, reentry, profile, fasting, deload, steps)
+            val suggestion = suggestionFor(e, sets, pe.item.repsMin, pe.item.repsMax, sessionId, reentry, profile, where, fasting, deload, steps)
             // Лёгкая неделя засчитывает и разгрузку, назначенную раньше: второй раз подряд она не нужна.
             if (deload != null) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
             buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null)
@@ -246,19 +274,25 @@ class WorkoutRepository(
     /** Тренировка без программы: упражнения добавляются по ходу. */
     suspend fun startEmpty(): Long = starting.withLock {
         dao.getUnfinished()?.let { return it.id }
+        val place = Setup.of(store.profile.first())
         dao.insertSession(
-            WorkoutSessionEntity(title = "Свободная тренировка", startedAt = System.currentTimeMillis(), fasting = fastingNow()),
+            WorkoutSessionEntity(
+                title = "Свободная тренировка", startedAt = System.currentTimeMillis(), fasting = fastingNow(),
+                home = place.home, dumbbells = place.home && !place.noDumbbells,
+            ),
         )
     }
 
     suspend fun addExercise(sessionId: Long, exerciseId: String, profile: UserProfile) {
         val e = exerciseDao.get(exerciseId)?.toModel() ?: return
-        val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
+        val session = dao.getSession(sessionId) ?: return
+        val where = conditions(session, profile)
+        val plan = ProgramGenerator.plan(e, profile, where.setup)
         val order = (dao.getSets(sessionId).maxOfOrNull { it.exerciseOrder } ?: -1) + 1
-        val fasting = dao.getSession(sessionId)?.fasting ?: false
+        val fasting = session.fasting
         val steps = plateauDao.getAll()
         val deload = deloadFor(e, steps)
-        val suggestion = suggestionFor(e, plan.sets, plan.repsMin, plan.repsMax, sessionId, reentry = false, profile, fasting, deload, steps)
+        val suggestion = suggestionFor(e, plan.sets, plan.repsMin, plan.repsMax, sessionId, reentry = false, profile, where, fasting, deload, steps)
         if (deload != null) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
         dao.insertSets(buildRows(sessionId, e, order, plan.sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null))
     }
@@ -290,7 +324,8 @@ class WorkoutRepository(
         }
         dao.setClosedExercises(sessionId, closed.sorted().joinToString(","))
 
-        val plan = ProgramGenerator.plan(e, profile.goal, profile.experience)
+        val where = conditions(session, profile)
+        val plan = ProgramGenerator.plan(e, profile, where.setup)
         // Кардио и интервалы считаются иначе, чем силовые: число подходов берём из плана.
         val sets = when {
             e.trackType == TrackType.CARDIO || e.isInterval || old.isInterval || old.trackType == TrackType.CARDIO -> plan.sets
@@ -300,7 +335,7 @@ class WorkoutRepository(
         val reentry = program != null && program.id == session.programId && reentryDaysLeft(program) > 0
         val steps = plateauDao.getAll()
         val deload = deloadFor(e, steps)
-        val suggestion = suggestionFor(e, sets, plan.repsMin, plan.repsMax, sessionId, reentry, profile, session.fasting, deload, steps)
+        val suggestion = suggestionFor(e, sets, plan.repsMin, plan.repsMax, sessionId, reentry, profile, where, session.fasting, deload, steps)
         if (deload != null) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
         dao.insertSets(buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null))
     }
@@ -312,11 +347,13 @@ class WorkoutRepository(
         val profile = store.profile.first()
         val steps = plateauDao.getAll()
         val week = Plateau.activeWeek(steps, workout.session.startedAt + 1) != null
+        val where = conditions(workout.session, profile)
+        val here = workout.exercises.map { it.exercise.id }.toSet()
         return workout.exercises.associate { we ->
             val deload = if (we.sets.any { it.deload }) (if (week) DeloadKind.WEEK else DeloadKind.EXERCISE) else null
             we.order to suggestionFor(
-                we.exercise, we.sets.size, we.repsMin, we.repsMax, workout.session.id, reentry, profile,
-                workout.session.fasting, deload, steps,
+                we.exercise, we.sets.size, we.repsMin, we.repsMax, workout.session.id, reentry, profile, where,
+                workout.session.fasting, deload, steps, here,
             ).message
         }
     }
@@ -329,16 +366,25 @@ class WorkoutRepository(
         sessionId: Long,
         reentry: Boolean,
         profile: UserProfile,
+        where: Conditions,
         fasting: Boolean = false,
         deload: DeloadKind? = null,
         steps: List<com.trenapp.data.db.PlateauStepEntity> = emptyList(),
+        /** Что ещё в этой тренировке. */
+        here: Set<String> = emptySet(),
     ): Suggestion {
-        val recent = ExerciseSession.group(dao.recentExerciseSets(e.id, sessionId, 6))
+        val setup = where.setup
+        val noWeight = setup.noWeight(e)
+        // С запасом: за полгода дома тренировки из зала не должны выпасть из виду.
+        val past = Past.of(e, ExerciseSession.group(dao.recentExerciseSets(e.id, sessionId, 120)), setup)
+        val recent = past.sessions
         // Разгрузки в прогрессию не идут: считаем от последней обычной тренировки.
         val regular = recent.filter { !it.deload }
         // Кардио в пост короче нарочно: его минуты на обычный день не переносим.
         val last = regular.lastOrNull { e.trackType != TrackType.CARDIO || fasting || !it.fasting } ?: regular.lastOrNull()
-        val start = Plateau.rangeStart(e, steps, last, repsMin, repsMax)
+        // Новый диапазон отложенной программы к этой не относится.
+        val own = steps.filter { s -> s.closedAt != null || s.rowIds.isEmpty() || s.rowIds.any { it in where.items } }
+        val start = Plateau.rangeStart(e, own, last, repsMin, repsMax)
         val ctx = ProgressionContext(
             effort = last?.effort,
             previous = regular.getOrNull(regular.size - 2)?.sets.orEmpty(),
@@ -349,10 +395,14 @@ class WorkoutRepository(
             gapDays = recent.lastOrNull()?.let { ((System.currentTimeMillis() - it.startedAt) / Plateau.DAY).toInt() } ?: 0,
             rangeStart = start?.weight,
             rangeBack = start?.back == true,
+            noWeight = noWeight,
+            carried = past.carried,
+            home = setup.home,
+            harder = if (setup.home) HomeKit.harder(e.id, exercisesById.first().values.toList(), setup, here)?.name else null,
         )
         return Progression.suggest(
             e, sets, repsMin, repsMax, last?.sets.orEmpty(), reentry,
-            start = if (e.trackType == TrackType.WEIGHT_REPS) StartingWeights.estimate(e, profile, repsMin, repsMax) else null,
+            start = if (e.trackType == TrackType.WEIGHT_REPS && !noWeight) StartingWeights.estimate(e, profile, repsMin, repsMax) else null,
             ctx = ctx,
         )
     }
@@ -555,6 +605,13 @@ class WorkoutRepository(
         }
         val dayId = session.programDayId
         val before = if (dayId == null || sets.any { it.deload }) null else dao.previousSame(dayId, session.title, session.fasting, session.startedAt)
-        return WorkoutResult(session, groups, before?.volume?.takeIf { it > 0 })
+        return WorkoutResult(
+            session, groups, before?.takeIf { comparable(it.id, dayId, ids) }?.volume?.takeIf { it > 0 },
+            home = session.home,
+        )
     }
+
+    /** «Верх А» есть и дома, и в зале. Дни с одним названием сравниваем, только если в них хотя бы половина упражнений общая. */
+    private suspend fun comparable(before: Long, dayId: Long?, ids: List<String>): Boolean =
+        dao.getSession(before)?.programDayId == dayId || dao.getSets(before).filter { it.isDone }.map { it.exerciseId }.toSet().let { was -> ids.count { it in was } * 2 >= ids.size }
 }

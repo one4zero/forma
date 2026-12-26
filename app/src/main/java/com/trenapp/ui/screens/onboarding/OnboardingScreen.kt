@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Chair
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Spa
@@ -91,11 +92,13 @@ import com.trenapp.data.model.ActivityLevel
 import com.trenapp.data.model.Experience
 import com.trenapp.data.model.Goal
 import com.trenapp.data.model.Sex
+import com.trenapp.data.model.TrainPlace
 import com.trenapp.data.model.TrainingBreak
 import com.trenapp.data.prefs.ProfileStore
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.ProgramAdvisor
+import com.trenapp.domain.Setup
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.BrandMark
 import com.trenapp.ui.components.ChoiceCard
@@ -103,6 +106,9 @@ import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.ValueLabel
 import com.trenapp.ui.plural
+import com.trenapp.ui.screens.training.AccentPills
+import com.trenapp.ui.screens.training.GearPills
+import com.trenapp.ui.screens.training.placeText
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -156,6 +162,7 @@ class OnboardingViewModel(
             name = pick { it.name }, sex = pick { it.sex }, birthYear = pick { it.birthYear }, heightCm = pick { it.heightCm },
             weightKg = pick { it.weightKg }, goal = pick { it.goal }, experience = pick { it.experience }, trainingBreak = pick { it.trainingBreak },
             daysPerWeek = pick { it.daysPerWeek }, activity = pick { it.activity },
+            place = pick { it.place }, gear = pick { it.gear }, accent = pick { it.accent },
         )
     }
 
@@ -177,7 +184,7 @@ class OnboardingViewModel(
     }
 }
 
-private const val LAST_STEP = 5
+private const val LAST_STEP = 6
 
 @Composable
 fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
@@ -236,7 +243,8 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
                         1 -> AboutStep(vm)
                         2 -> GoalStep(vm)
                         3 -> ExperienceStep(vm)
-                        4 -> ScheduleStep(vm)
+                        4 -> PlaceStep(vm)
+                        5 -> ScheduleStep(vm)
                         else -> SummaryStep(vm.draft)
                     }
                 }
@@ -259,7 +267,7 @@ private fun IntroStep(onStart: () -> Unit, signIn: SignInFlow?) {
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                "Ответьте на пять вопросов, и KuwatUp посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
+                "Ответьте на несколько вопросов, и KuwatUp посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Palette.TextSecondary,
             )
@@ -562,6 +570,30 @@ private fun ExperienceStep(vm: OnboardingViewModel) {
 }
 
 @Composable
+private fun PlaceStep(vm: OnboardingViewModel) {
+    StepTitle("Где тренируетесь?", "От места и снаряжения зависят упражнения. Поменять можно в любой день.")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TrainPlace.entries.forEach { p ->
+            ChoiceCard(
+                selected = vm.draft.place == p,
+                title = p.title,
+                subtitle = p.subtitle,
+                icon = if (p == TrainPlace.HOME) Icons.Rounded.Home else Icons.Rounded.FitnessCenter,
+                onClick = { vm.update { it.copy(place = p) } },
+            )
+        }
+    }
+    if (vm.draft.place == TrainPlace.HOME) {
+        Spacer(Modifier.height(32.dp))
+        GroupLabel("Что есть дома?")
+        GearPills(vm.draft.gear) { gear -> vm.update { it.copy(gear = gear) } }
+    }
+    Spacer(Modifier.height(32.dp))
+    GroupLabel("На что сделать акцент?")
+    AccentPills(vm.draft.accent) { accent -> vm.update { it.copy(accent = accent) } }
+}
+
+@Composable
 private fun ScheduleStep(vm: OnboardingViewModel) {
     StepTitle("Сколько тренировок в неделю?", "Выберите число, которое получится держать стабильно.")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -586,12 +618,12 @@ private fun ScheduleStep(vm: OnboardingViewModel) {
     }
     Spacer(Modifier.height(12.dp))
     Text(
-        "Подойдёт схема «${ProgramAdvisor.splitName(vm.draft.daysPerWeek)}»",
+        "Подойдёт схема «${ProgramAdvisor.splitName(vm.draft.daysPerWeek, Setup.of(vm.draft))}»",
         style = MaterialTheme.typography.bodyMedium,
         color = Palette.TextSecondary,
     )
     Spacer(Modifier.height(32.dp))
-    GroupLabel("Насколько вы активны вне зала?")
+    GroupLabel("Насколько вы активны вне тренировок?")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ActivityLevel.entries.forEach { a ->
             ChoiceCard(
@@ -641,12 +673,12 @@ private fun SummaryStep(p: UserProfile) {
         Text("Тренировки", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         Text(
-            "${ProgramAdvisor.splitName(p.daysPerWeek)}, ${p.daysPerWeek} ${daysWord(p.daysPerWeek)} в неделю",
+            "${ProgramAdvisor.splitName(p.daysPerWeek, Setup.of(p))}, ${p.daysPerWeek} ${daysWord(p.daysPerWeek)} в неделю",
             style = MaterialTheme.typography.titleLarge,
             color = Palette.Ivory,
         )
         Spacer(Modifier.height(4.dp))
-        Text(ProgramAdvisor.repScheme(p.goal), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        Text(placeText(p.place, p.gear) + ProgramAdvisor.accentText(p.accent) + ". " + ProgramAdvisor.repScheme(p.goal, Setup.of(p)) + ".", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         if (p.trainingBreak != TrainingBreak.NONE) {
             Spacer(Modifier.height(16.dp))
             Text(

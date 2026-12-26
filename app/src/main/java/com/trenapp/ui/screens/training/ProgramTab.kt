@@ -3,7 +3,6 @@ package com.trenapp.ui.screens.training
 import com.trenapp.ui.components.listEnd
 import com.trenapp.ui.components.FitTitle
 import com.trenapp.ui.components.DrawingRow
-import androidx.compose.foundation.layout.offset
 import com.trenapp.ui.theme.Figure
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.FigureText
@@ -30,7 +29,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,18 +36,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trenapp.data.model.Accent
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.ActiveProgram
 import com.trenapp.domain.ProgramAdvisor
+import com.trenapp.domain.ProgramFit
+import com.trenapp.domain.Setup
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
-import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.HeaderButton
-import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.screens.onboarding.daysWord
@@ -83,7 +85,8 @@ internal fun ProgramPage(
     val fast = com.trenapp.ui.screens.fasting.rememberFastSettings()
     val now = com.trenapp.ui.screens.fasting.rememberNow(60_000)
     val scope = rememberCoroutineScope()
-    var rebuild by remember { mutableStateOf(false) }
+    var rebuild by rememberSaveable { mutableStateOf(false) }
+    val saved by container.programs.saved.collectAsStateWithLifecycle(initialValue = null)
     val fastNote = if (fast.isFastDay(now.toLocalDate().toEpochDay())) {
         fast.times(now.toLocalDate())?.let { t ->
             if (now.toLocalTime() < t.iftar.plusMinutes(150)) "Сегодня пост. " + com.trenapp.domain.FastingAdvice.workoutTiming(t) + "." else null
@@ -96,9 +99,9 @@ internal fun ProgramPage(
     val p = program
     if (p == null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = listEnd())) {
-            BuildProgramCard(profile, onBuild = { days ->
+            BuildProgramCard(profile, onBuild = { chosen ->
                 scope.launch {
-                    container.programs.generate(profile, days)
+                    container.programs.generate(chosen)
                     onOpenOverview()
                 }
             })
@@ -237,55 +240,37 @@ internal fun ProgramPage(
     }
 
     if (rebuild) {
-        var days by remember { mutableIntStateOf(p.program.daysPerWeek) }
-        ConfirmDialog(
-            title = "Пересобрать программу?",
-            text = "Текущая программа и ваши правки в ней заменятся новой. История тренировок останется.",
-            confirm = "Пересобрать",
-            onConfirm = {
-                rebuild = false
+        SetupSheet(
+            profile, p.program, saved,
+            onDismiss = { rebuild = false },
+            onBuild = { chosen ->
                 scope.launch {
-                    container.programs.generate(profile, days)
+                    container.programs.generate(chosen)
                     onOpenOverview()
                 }
             },
-            onDismiss = { rebuild = false },
-        ) {
-            DaysPicker(days) { days = it }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Схема «${ProgramAdvisor.splitName(days)}»",
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.TextSecondary,
-            )
-        }
+            onBringBack = { old, gear -> scope.launch { container.programs.bringBack(old, gear) } },
+        )
     }
 }
 
 @Composable
-private fun BuildProgramCard(profile: UserProfile, onBuild: (Int) -> Unit) {
-    var days by rememberSaveable(profile.daysPerWeek) { mutableIntStateOf(profile.daysPerWeek) }
+private fun BuildProgramCard(profile: UserProfile, onBuild: (UserProfile) -> Unit) {
+    val mine = SetupChoice.of(profile)
+    var c by rememberSaveable(mine, stateSaver = SetupChoice.Saver) { mutableStateOf(mine) }
     SoftCard(line = false) {
         Text("Соберём программу под вашу цель", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         Text(
             "Цель «${profile.goal.short}», опыт «${profile.experience.title.lowercase()}». " +
-                ProgramAdvisor.repScheme(profile.goal) + ".",
+                ProgramAdvisor.repScheme(profile.goal, Setup(c.place, c.gear, c.accent)) + ".",
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(20.dp))
-        Text("Тренировок в неделю", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
-        Spacer(Modifier.height(12.dp))
-        DaysPicker(days) { days = it }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Схема «${ProgramAdvisor.splitName(days)}»",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Palette.TextSecondary,
-        )
+        SetupFields(c) { c = it }
         Spacer(Modifier.height(20.dp))
-        PillButton("Собрать программу", { onBuild(days) }, Modifier.fillMaxWidth())
+        PillButton("Собрать программу", { onBuild(c.into(profile)) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -295,10 +280,11 @@ fun DaysPicker(selected: Int, onSelect: (Int) -> Unit) {
         (2..6).forEach { d ->
             val isSel = d == selected
             Surface(
+                selected = isSel,
                 onClick = { onSelect(d) },
                 shape = ControlShape,
                 color = if (isSel) Palette.Ivory else Palette.CardHighest,
-                modifier = Modifier.weight(1f).height(52.dp),
+                modifier = Modifier.weight(1f).height(52.dp).semantics { role = Role.RadioButton },
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
@@ -314,6 +300,13 @@ fun DaysPicker(selected: Int, onSelect: (Int) -> Unit) {
 
 /** «4 × 6–8»: без отдыха, его видно на самом упражнении. */
 internal fun shortPlan(e: com.trenapp.data.repo.PlannedExercise): String = planLabel(e).substringBefore(",")
+
+/** Что можно поменять и под что программа собрана сейчас. */
+private fun setupText(p: ActiveProgram): String {
+    val accent = ProgramFit.accentOf(p.program)
+    return "Зал или дом, дни и акцент. Сейчас " + placeText(ProgramFit.placeOf(p.program), ProgramFit.gearOf(p.program)).replaceFirstChar { it.lowercase() } +
+        if (accent == Accent.EVEN) "" else ", акцент: ${accent.title}"
+}
 
 /** Дни программы на своей полосе, отдельно от ближайшей тренировки: название, мышцы, длительность. */
 @Composable
@@ -333,6 +326,10 @@ private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview
             )
         }
         Hairline()
-        QuietLink("Пересобрать программу", onRebuild, Modifier.offset(x = (-6).dp).padding(top = 4.dp))
+        ListRow(
+            "Пересобрать программу",
+            subtitle = setupText(p),
+            onClick = onRebuild,
+        )
     }
 }

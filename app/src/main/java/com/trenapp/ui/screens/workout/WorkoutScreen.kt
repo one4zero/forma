@@ -100,14 +100,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.WorkoutSetEntity
+import com.trenapp.data.model.Equipment
 import com.trenapp.data.model.Mechanic
 import com.trenapp.data.model.TrackType
-import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.ActiveWorkout
 import com.trenapp.data.repo.Exercise
 import com.trenapp.data.repo.WorkoutExercise
 import com.trenapp.domain.CardioField
 import com.trenapp.domain.CardioFields
+import com.trenapp.domain.HomeKit
 import com.trenapp.domain.Progression
 import com.trenapp.domain.RestState
 import com.trenapp.domain.StartingWeights
@@ -164,7 +165,6 @@ fun WorkoutScreen(
     val repo = container.workouts
     val timer = container.restTimer
     val workout by remember(sessionId) { repo.observe(sessionId) }.collectAsStateWithLifecycle(initialValue = null)
-    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val rest by timer.state.collectAsStateWithLifecycle()
     val stopwatch by timer.stopwatch.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -266,7 +266,7 @@ fun WorkoutScreen(
                 if (timer.state.value?.setId == set.id) timer.cancelRest()
                 return@launch
             }
-            timer.onNextSetDone(WorkoutEstimate.setMs(we.exercise.trackType, if (sec != null) set.copy(durationSec = sec) else set, we.repsMin))
+            timer.onNextSetDone(WorkoutEstimate.setMs(we.exercise.trackType, if (sec != null) set.copy(durationSec = sec) else set, we.repsMin, we.exercise.id in HomeKit.sided))
             if (we.exercise.trackType == TrackType.CARDIO) {
                 // Пульс за это кардио: по датчику сразу, из Health Connect — если часы уже выгрузили.
                 val pulse = container.pulse
@@ -530,6 +530,7 @@ fun WorkoutScreen(
                 // Ключ свой: с общим список прокручивался бы вниз вслед за переехавшей разминкой.
                 item(key = "warmup-top") {
                     WarmupStage(
+                        home = w.setup.home,
                         onDone = { scope.launch { repo.setWarmupDone(sessionId, true) } },
                         onSkip = { warmupSkipped = true },
                         modifier = Modifier.animateItem(),
@@ -539,13 +540,15 @@ fun WorkoutScreen(
             if (current != null) {
                 item(key = "e${current.order}") {
                     val workWeight = current.sets.maxOfOrNull { it.weight } ?: 0.0
-                    val ramp = if (current.doneSets == 0 && workWeight > 0) {
+                    // Дома весов полегче обычно нет: вместо подводящих — лёгкие повторы из разминки.
+                    val ramp = if (current.doneSets == 0 && workWeight > 0 && !w.setup.home) {
                         Warmup.ramp(current.exercise, workWeight, firstForMuscles.contains(current.order)).takeIf { it.isNotEmpty() }
                     } else {
                         null
                     }
                     ExerciseBlock(
                         we = current,
+                        bare = w.setup.noDumbbells,
                         hint = hints[current.order],
                         ramp = ramp?.let { Warmup.describe(it) },
                         stopwatch = stopwatch,
@@ -594,6 +597,7 @@ fun WorkoutScreen(
                     if (we.order in opened) OnCard(!Look.flat) {
                         ExerciseBlock(
                             we = we,
+                            bare = w.setup.noDumbbells,
                             hint = null,
                             ramp = null,
                             stopwatch = stopwatch,
@@ -644,7 +648,7 @@ fun WorkoutScreen(
                 }
             }
             if (!w.session.warmupDone && !warmupStage) {
-                item(key = "warmup") { WarmupCard({ scope.launch { repo.setWarmupDone(sessionId, true) } }, Modifier.animateItem()) }
+                item(key = "warmup") { WarmupCard(w.setup.home, { scope.launch { repo.setWarmupDone(sessionId, true) } }, Modifier.animateItem()) }
             }
             if (!w.session.cooldownDone) {
                 item(key = "cooldown") {
@@ -658,6 +662,7 @@ fun WorkoutScreen(
                         expandWhen = allDone,
                         onDone = { scope.launch { repo.setCooldownDone(sessionId, true) } },
                         modifier = Modifier.animateItem(),
+                        home = w.setup.home,
                     )
                 }
             }
@@ -852,12 +857,12 @@ private fun GroupTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun WarmupCard(onDone: () -> Unit, modifier: Modifier = Modifier) {
+private fun WarmupCard(home: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     SoftCard(modifier, padding = PaddingValues(0.dp), animated = true) {
-        StepHeader("Разминка", "10–12 минут, без усталости", expanded, { expanded = !expanded }, onDone)
+        StepHeader("Разминка", Warmup.note(home), expanded, { expanded = !expanded }, onDone)
         if (expanded) {
-            Warmup.general.forEachIndexed { i, step ->
+            Warmup.steps(home).forEachIndexed { i, step ->
                 Row(Modifier.padding(top = 6.dp)) {
                     Text("${i + 1}", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, modifier = Modifier.width(20.dp))
                     Text(step, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
@@ -984,6 +989,8 @@ private fun planText(we: WorkoutExercise): String =
 @Composable
 private fun ExerciseBlock(
     we: WorkoutExercise,
+    /** Гантелей нет: вес здесь может быть только в рюкзаке. */
+    bare: Boolean,
     hint: String?,
     ramp: String?,
     stopwatch: StopwatchState?,
@@ -1087,7 +1094,14 @@ private fun ExerciseBlock(
                         set = set,
                         exerciseId = we.exercise.id,
                         track = we.exercise.trackType,
-                        perHand = StartingWeights.perHand(we.exercise),
+                        weightNote = when {
+                            we.exercise.equipment == Equipment.BAND -> "натяжение резинки, если указано"
+                            we.exercise.trackType == TrackType.BODYWEIGHT_REPS -> "дополнительный вес"
+                            we.exercise.trackType != TrackType.WEIGHT_REPS -> null
+                            bare && we.exercise.equipment == Equipment.DUMBBELL -> "дополнительный вес"
+                            StartingWeights.perHand(we.exercise) -> "вес одной гантели"
+                            else -> null
+                        },
                         target = we.repsMin,
                         watch = stopwatch?.takeIf { it.setId == set.id },
                         // Секундомер на уже сделанном подходе остальных не держит: его заменит следующий запуск.
@@ -1277,7 +1291,8 @@ private fun ActiveSet(
     set: WorkoutSetEntity,
     exerciseId: String,
     track: TrackType,
-    perHand: Boolean,
+    /** Что писать в поле веса; null — понятно и так. */
+    weightNote: String?,
     target: Int,
     watch: StopwatchState?,
     watchBusy: Boolean,
@@ -1421,13 +1436,8 @@ private fun ActiveSet(
                 }
             }
         }
-        val what = when {
-            track == TrackType.BODYWEIGHT_REPS -> "дополнительный вес"
-            perHand && track == TrackType.WEIGHT_REPS -> "вес одной гантели"
-            else -> null
-        }
-        if (what != null) {
-            Text(what, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 36.dp))
+        if (weightNote != null) {
+            Text(weightNote, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 36.dp))
         }
         if (track == TrackType.CARDIO) {
             Row(

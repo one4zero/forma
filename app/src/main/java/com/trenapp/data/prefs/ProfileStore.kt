@@ -22,8 +22,11 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.trenapp.data.model.ActivityLevel
 import com.trenapp.data.model.Experience
+import com.trenapp.data.model.Accent
 import com.trenapp.data.model.Goal
+import com.trenapp.data.model.HomeGear
 import com.trenapp.data.model.Sex
+import com.trenapp.data.model.TrainPlace
 import com.trenapp.data.model.TrainingBreak
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,6 +47,10 @@ data class UserProfile(
     val activity: ActivityLevel = ActivityLevel.SEDENTARY,
     val restTimerSec: Int = 120,
     val onboarded: Boolean = false,
+    val place: TrainPlace = TrainPlace.GYM,
+    /** Что есть дома. В зале не действует, но помнится. */
+    val gear: Set<HomeGear> = emptySet(),
+    val accent: Accent = Accent.EVEN,
 ) {
     val age: Int get() = (LocalDate.now().year - birthYear).coerceIn(10, 100)
 }
@@ -70,6 +77,9 @@ class ProfileStore(private val context: Context) {
         val activity = stringPreferencesKey("activity")
         val restTimer = intPreferencesKey("rest_timer_sec")
         val onboarded = booleanPreferencesKey("onboarded")
+        val place = stringPreferencesKey("train_place")
+        val gear = stringSetPreferencesKey("home_gear")
+        val accent = stringPreferencesKey("train_accent")
         val exerciseSeedVersion = intPreferencesKey("exercise_seed_version")
         val foodSeedVersion = intPreferencesKey("food_seed_version")
         val sound = booleanPreferencesKey("signal_sound")
@@ -110,14 +120,14 @@ class ProfileStore(private val context: Context) {
      */
     private val shared: Map<String, Preferences.Key<*>> = with(Keys) {
         listOf(
-            name, sex, birthYear, height, weight, goal, experience, trainingBreak, days, activity, restTimer, onboarded,
+            name, sex, birthYear, height, weight, goal, experience, trainingBreak, days, activity, restTimer, onboarded, place, gear, accent,
             fastCity, fastLat, fastLon, fastMethod, fastSuhoorOffset, fastIftarOffset, fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff,
             hiddenTips, monthGoal, planHistory,
         ).associateBy { it.name }
     }
     private val sharedInts = with(Keys) { setOf(birthYear, height, days, restTimer, fastSuhoorOffset, fastIftarOffset) }
     private val sharedDoubles = with(Keys) { setOf(weight, fastLat, fastLon) }
-    private val sharedSets = with(Keys) { setOf(fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff, hiddenTips, planHistory) }
+    private val sharedSets = with(Keys) { setOf(fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff, hiddenTips, planHistory, gear) }
 
     val synced: Flow<Map<String, Any>> = context.dataStore.data.map { p ->
         p.asMap().entries.filter { it.key.name in shared || it.key.name.startsWith(DOSE) }.associate { it.key.name to it.value }
@@ -425,6 +435,9 @@ class ProfileStore(private val context: Context) {
             activity = enumOr(p[Keys.activity], d.activity),
             restTimerSec = p[Keys.restTimer] ?: d.restTimerSec,
             onboarded = p[Keys.onboarded] ?: d.onboarded,
+            place = enumOr(p[Keys.place], d.place),
+            gear = HomeGear.entries.filter { it.name in p[Keys.gear].orEmpty() }.toSet(),
+            accent = enumOr(p[Keys.accent], d.accent),
         )
     }
 
@@ -441,6 +454,16 @@ class ProfileStore(private val context: Context) {
         p[Keys.activity] = profile.activity.name
         p[Keys.restTimer] = profile.restTimerSec
         p[Keys.onboarded] = profile.onboarded
+        // Пока не выбирали, ключей нет. Иначе телефон, который обновили позже, при любой правке профиля записал бы
+        // «зал» свежим временем, и обмен затёр бы «дом», выбранный на другом.
+        val now = read(p)
+        if (profile.place != now.place) p[Keys.place] = profile.place.name
+        if (profile.accent != now.accent) p[Keys.accent] = profile.accent.name
+        if (profile.gear != now.gear) {
+            // Снаряжение, о котором знает только более новая версия, остаётся.
+            val foreign = p[Keys.gear].orEmpty() - HomeGear.entries.map { it.name }.toSet()
+            p[Keys.gear] = foreign + profile.gear.map { it.name }
+        }
     }
 
     /** Только вес: остальное в профиле могли в это время поменять, а до анкеты его и вовсе нет. */

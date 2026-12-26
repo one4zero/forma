@@ -81,7 +81,7 @@ object MonthCardImage {
         val hours = r.minutes / 60.0
         return listOf(
             "${r.workouts}" to plural(r.workouts, "тренировка", "тренировки", "тренировок"),
-            (if (hours >= 10) "${Math.round(hours)}" else formatKg(Math.round(hours * 10) / 10.0)) to "ч в зале",
+            (if (hours >= 10) "${Math.round(hours)}" else formatKg(Math.round(hours * 10) / 10.0)) to "ч тренировок",
             (if (r.volume >= 1000) formatKg(Math.round(r.volume / 100) / 10.0) else "${r.volume.toInt()}") to (if (r.volume >= 1000) "т поднято" else "кг поднято"),
             "${r.sets}" to plural(r.sets, "подход", "подхода", "подходов"),
         )

@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.ProgramAdvisor
+import com.trenapp.domain.Setup
 import com.trenapp.domain.Schedule
 import com.trenapp.domain.formatKg
 import com.trenapp.ui.aboutMinutes
@@ -178,7 +179,7 @@ fun HomeScreen(
                     Text("Программы ещё нет", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Для цели «${profile.goal.short}» подойдёт схема «${ProgramAdvisor.splitName(profile.daysPerWeek)}», " +
+                        "Для цели «${profile.goal.short}» подойдёт схема «${ProgramAdvisor.splitName(profile.daysPerWeek, Setup.of(profile))}», " +
                             "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.TextSecondary,

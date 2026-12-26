@@ -48,6 +48,7 @@ import com.trenapp.ui.theme.Palette
  *
  * @param load нагрузка на мышцы за тренировку, см. [Cooldown.load]
  * @param expandWhen раскрыть карточку, когда это станет true (например, все подходы сделаны)
+ * @param home дома ни дорожки, ни велотренажёра нет
  */
 @Composable
 fun CooldownCard(
@@ -56,6 +57,7 @@ fun CooldownCard(
     expandWhen: Boolean,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    home: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(expandWhen) }
     LaunchedEffect(expandWhen) { if (expandWhen) expanded = true }
@@ -64,7 +66,7 @@ fun CooldownCard(
         StepHeader("Заминка", "5–10 минут после последнего подхода", expanded, { expanded = !expanded }, onDone)
         if (expanded) {
             Spacer(Modifier.height(6.dp))
-            Cooldown.steps(load).forEachIndexed { i, step ->
+            Cooldown.steps(load, home).forEachIndexed { i, step ->
                 Row(Modifier.padding(top = 6.dp)) {
                     Text("${i + 1}", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, modifier = Modifier.width(20.dp))
                     Text(step, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)

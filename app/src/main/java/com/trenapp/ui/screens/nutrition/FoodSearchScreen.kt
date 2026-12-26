@@ -122,32 +122,7 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
             Text(mealTitle, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
             Text(dayTitle(day), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         }
-        TextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = if (Look.flat) PagePad else CardGap),
-            placeholder = { Text("Найти продукт", color = Palette.TextHint) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Очистить поиск", tint = Palette.TextSecondary)
-                    }
-                }
-            },
-            singleLine = true,
-            shape = ControlShape,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Palette.Card,
-                unfocusedContainerColor = Palette.Card,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                cursorColor = Palette.Lime,
-                focusedTextColor = Palette.Ivory,
-                unfocusedTextColor = Palette.Ivory,
-            ),
-        )
+        FoodSearchField(query, { query = it }, Modifier.padding(horizontal = if (Look.flat) PagePad else CardGap))
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 12.dp, bottom = listEnd(24.dp))) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -226,17 +201,7 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
                     var logged = 0
                     var lastId = 0L
                     drafts.forEach { d ->
-                        // Свой продукт с тем же названием обновляется, а не дублируется.
-                        val same = foods.firstOrNull { it.isCustom && it.name.equals(d.name, ignoreCase = true) }
-                        val id = if (same != null) {
-                            repo.updateFood(same.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams ?: same.servingGrams.takeIf { it > 0 }, d.drink, d.micros)
-                            same.id
-                        } else {
-                            repo.createFood(
-                                d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) "1 шт" else "", d.pieceGrams ?: 0.0,
-                                isDrink = d.drink, fiber = d.fiber, micros = d.micros,
-                            )
-                        }
+                        val id = repo.save(d, foods)
                         lastId = id
                         val grams = d.grams
                         val food = repo.food(id)
@@ -255,41 +220,59 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
         )
     }
     editing?.let { f ->
-        FoodFormDialog(
-            initial = f,
-            initialName = f.name,
-            initialMode = 0,
-            mealTitle = mealTitle,
-            onDismiss = { editing = null },
-            onSave = { d ->
-                editing = null
-                scope.launch { repo.updateFood(f.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams, d.drink) }
-            },
-            onRemove = {
-                editing = null
-                scope.launch { repo.archiveFood(f.id) }
-            },
-        )
+        FoodEditDialog(f) { editing = null }
     }
 }
 
+/** Поиск продукта: один вид в списке приёма пищи и на вкладке «Продукты». */
 @Composable
-private fun GroupTitle(text: String) {
+internal fun FoodSearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    TextField(
+        value = query,
+        onValueChange = onChange,
+        modifier = modifier.fillMaxWidth(),
+        placeholder = { Text("Найти продукт", color = Palette.TextHint) },
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onChange("") }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Очистить поиск", tint = Palette.TextSecondary)
+                }
+            }
+        },
+        singleLine = true,
+        shape = ControlShape,
+        textStyle = MaterialTheme.typography.bodyLarge,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Palette.Card,
+            unfocusedContainerColor = Palette.Card,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = Palette.Lime,
+            focusedTextColor = Palette.Ivory,
+            unfocusedTextColor = Palette.Ivory,
+        ),
+    )
+}
+
+@Composable
+internal fun GroupTitle(text: String) {
     Row(Modifier.fillMaxWidth().padding(top = if (Look.flat) 20.dp else 10.dp, bottom = if (Look.flat) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
         Text("на 100 г", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
 }
 
-private fun LazyListScope.foodRows(group: String, foods: List<FoodEntity>, onEdit: (FoodEntity) -> Unit, onPick: (FoodEntity) -> Unit) {
+/** @param onEdit карандаш в строке; null — правят из окна продукта */
+internal fun LazyListScope.foodRows(group: String, foods: List<FoodEntity>, onEdit: ((FoodEntity) -> Unit)? = null, onPick: (FoodEntity) -> Unit) {
     itemsIndexed(foods, key = { _, f -> "$group${f.id}" }) { i, f ->
-        FoodRow(f, { onEdit(f) }, Modifier.cardRow(i == 0, i == foods.lastIndex)) { onPick(f) }
+        FoodRow(f, onEdit?.let { { it(f) } }, Modifier.cardRow(i == 0, i == foods.lastIndex)) { onPick(f) }
     }
 }
 
-/** Строка продукта: нажатие — записать порцию, карандаш справа — изменить сам продукт. */
+/** Строка продукта: калории и БЖУ на 100 г. Карандаш справа — изменить сам продукт. */
 @Composable
-private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun FoodRow(f: FoodEntity, onEdit: (() -> Unit)?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = modifier, color = Color.Transparent, shape = ControlShape) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -300,11 +283,45 @@ private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, modifier: Modifier = Modi
                     color = Palette.TextSecondary,
                 )
             }
-            IconButton(onClick = onEdit) {
+            if (onEdit == null) OpenArrow() else IconButton(onClick = onEdit) {
                 Icon(Icons.Rounded.Edit, contentDescription = "Изменить продукт: ${f.name}", tint = Palette.TextHint, modifier = Modifier.size(20.dp))
             }
         }
     }
+}
+
+/** Свой продукт с тем же названием обновляется, а не дублируется. @return его номер */
+internal suspend fun NutritionRepository.save(d: FoodDraft, foods: List<FoodEntity>): Long {
+    val same = foods.firstOrNull { it.isCustom && it.name.equals(d.name, ignoreCase = true) }
+        ?: return createFood(
+            d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) "1 шт" else "", d.pieceGrams ?: 0.0,
+            isDrink = d.drink, fiber = d.fiber, micros = d.micros,
+        )
+    updateFood(same.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams ?: same.servingGrams.takeIf { it > 0 }, d.drink, d.micros)
+    return same.id
+}
+
+/** Правка продукта или его удаление из списка. */
+@Composable
+internal fun FoodEditDialog(f: FoodEntity, onClose: () -> Unit) {
+    val repo = appContainer().nutrition
+    // Не область окна: оно закрывается сразу, и запись оборвалась бы вместе с ним.
+    val scope = appContainer().appScope
+    FoodFormDialog(
+        initial = f,
+        initialName = f.name,
+        initialMode = 0,
+        mealTitle = null,
+        onDismiss = onClose,
+        onSave = { d ->
+            onClose()
+            scope.launch { repo.updateFood(f.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams, d.drink) }
+        },
+        onRemove = {
+            onClose()
+            scope.launch { repo.archiveFood(f.id) }
+        },
+    )
 }
 
 /** 50 продуктам (больше за раз не берём) с витаминами хватает с запасом. */
@@ -316,11 +333,12 @@ internal const val MAX_JSON = 100_000
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FoodFormDialog(
+internal fun FoodFormDialog(
     initial: FoodEntity?,
     initialName: String,
     initialMode: Int,
-    mealTitle: String,
+    /** Куда запишутся продукты с граммами из JSON; null — только в список. */
+    mealTitle: String?,
     onDismiss: () -> Unit,
     onSave: (FoodDraft) -> Unit,
     onImport: ((List<FoodDraft>) -> Unit)? = null,
@@ -358,7 +376,7 @@ private fun FoodFormDialog(
     ConfirmDialog(
         title = if (initial != null) "Изменить продукт" else "Свой продукт",
         text = when {
-            isJson -> "Значения на 100 г. Если указать grams, продукт сразу запишется в «$mealTitle»."
+            isJson -> "Значения на 100 г. " + if (mealTitle == null) "Продукты появятся в списке." else "Если указать grams, продукт сразу запишется в «$mealTitle»."
             initial != null -> "Значения на 100 г. Записи в дневнике не изменятся."
             else -> "Значения на 100 г, как на этикетке."
         },
@@ -399,12 +417,11 @@ private fun FoodFormDialog(
                 TextField(
                     value = json,
                     onValueChange = ::putJson,
-                    placeholder = {
-                        Text(FoodJson.TEMPLATE, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = Palette.TextHint)
-                    },
+                    // Не сам шаблон: он растягивал бы поле на весь экран и прятал под ним кнопки.
+                    placeholder = { Text("Вставьте сюда ответ ИИ", style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint) },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, color = Palette.Ivory),
-                    minLines = 6,
-                    maxLines = 10,
+                    minLines = 3,
+                    maxLines = 5,
                     shape = ControlShape,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Palette.CardHigh,
@@ -438,7 +455,7 @@ private fun FoodFormDialog(
                         Text(
                             buildString {
                                 append(r.foods.joinToString(", ") { it.name })
-                                if (logged > 0) append(". В «$mealTitle» запишется: $logged")
+                                if (logged > 0 && mealTitle != null) append(". В «$mealTitle» запишется: $logged")
                                 append(
                                     when (rich) {
                                         0 -> ". Витаминов нет"

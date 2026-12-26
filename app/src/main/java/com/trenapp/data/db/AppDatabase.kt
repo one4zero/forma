@@ -73,7 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 12
+        const val VERSION = 13
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -202,6 +202,14 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = MEASURES_TABLE.forEach(db::execSQL)
         }
 
+        /** Под что собрана программа: место, снаряжение, акцент. И где прошла тренировка. */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) = SETUP_COLUMNS.forEach(db::execSQL)
+        }
+
+        internal val SETUP_COLUMNS = listOf("place", "gear", "accent").map { "ALTER TABLE programs ADD COLUMN $it TEXT NOT NULL DEFAULT ''" } +
+            listOf("home", "dumbbells").map { "ALTER TABLE workout_sessions ADD COLUMN $it INTEGER NOT NULL DEFAULT 0" }
+
         internal val MEASURES_TABLE = listOf(
             "CREATE TABLE IF NOT EXISTS `body_measures` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `epochDay` INTEGER NOT NULL, " +
                 "`waist` REAL, `hips` REAL, `chest` REAL, `arm` REAL, `thigh` REAL, `calf` REAL, `neck` REAL)",
@@ -227,7 +235,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** @param name другое имя — для пробы: открывается ли файл резервной копии */
         fun create(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) = SyncSchema.install(db)
                 })

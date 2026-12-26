@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import com.trenapp.ui.exercisesCount
 import com.trenapp.data.repo.ExerciseInsight
 import com.trenapp.data.model.TrackType
+import com.trenapp.data.model.TrainPlace
 import com.trenapp.domain.StrengthLevels
 import com.trenapp.domain.Trend
 import com.trenapp.ui.theme.Figure
@@ -85,7 +86,7 @@ internal fun moreSteps(remaining: Int): List<Int> {
 /** «Прогресс» из трёх разделов: обзор, календарь и советы. */
 @Composable
 fun ProgressScreen(
-    /** 0 — обзор, 1 — календарь, 2 — советы. */
+    /** 0 — обзор, 1 — календарь, 2 — советы, когда включены. */
     section: Int,
     onSection: (Int) -> Unit,
     onOpenExercise: (String) -> Unit,
@@ -100,7 +101,9 @@ fun ProgressScreen(
     onOpenAchievements: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
-    SectionPages(listOf("Обзор", "Календарь", "Советы"), section, onSection) { page ->
+    val tabs = if (com.trenapp.BuildConfig.ADVICE) listOf("Обзор", "Календарь", "Советы") else listOf("Обзор", "Календарь")
+    // После обновления система могла вернуть вкладку, которой больше нет.
+    SectionPages(tabs, section.coerceAtMost(tabs.lastIndex), onSection) { page ->
         when (page) {
             0 -> Overview(onOpenExercise, onOpenStrength, onOpenLevel, onOpenWeight, onOpenMuscles, onOpenHistory, onOpenSession, onOpenAchievements, onOpenReport)
             // По сетке пальцем листают месяцы, мимо неё — разделы.
@@ -143,6 +146,8 @@ private fun Overview(
     val measures = tape
     // Список сразу целиком: иначе, вернувшись с другого экрана, он не нашёл бы прежнее место и встал бы выше.
     if (p == null || w == null || lifts == null || total == null || recent == null || measures == null) return
+    // Нормативы есть только для штанги, гантелей и подтягиваний: дома без них уровень не набрать, и обещать его незачем.
+    val strengthLevel = remember(lifts, p) { overall(lifts, p) }.takeIf { it.known || p.place == TrainPlace.GYM }
     val current = w.lastOrNull { it.weight != null }?.weight ?: p.weightKg
     val strength = lifts.filter { it.status.trend != Trend.NEW }
 
@@ -187,7 +192,7 @@ private fun Overview(
             }
         }
         if (total > 0) {
-            item(key = "level") { LevelBlock(remember(lifts, p) { overall(lifts, p) }, onOpenLevel) }
+            if (strengthLevel != null) item(key = "level") { LevelBlock(strengthLevel, onOpenLevel) }
             item(key = "history") { RecentWorkouts(recent.orEmpty(), total, onOpenHistory, onOpenSession) }
         }
         item(key = "strength") {

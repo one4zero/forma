@@ -137,6 +137,7 @@ fun WorkoutResultScreen(
                             result = r.copy(session = r.session.copy(cooldownDone = true))
                             scope.launch { container.workouts.setCooldownDone(sessionId, true) }
                         },
+                        home = r.home,
                     )
                 }
                 WorkoutSupplementsCard(

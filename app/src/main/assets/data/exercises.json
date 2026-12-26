@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "exercises": [
     {
       "id": "barbell_bench_press", "name": "Жим штанги лёжа", "bodyPart": "CHEST",
@@ -199,7 +199,7 @@
         "Опуститесь, пока грудь почти не коснётся пола, локти под углом около 45° к корпусу.",
         "Выжмите себя вверх, сохраняя прямую линию тела."
       ],
-      "tips": ["Хороши для разминки и добивки груди в конце тренировки."],
+      "tips": ["Дома заменяют жим лёжа, в зале подходят для разминки и добивки груди в конце."],
       "mistakes": ["Провисание таза.", "Неполная амплитуда."],
       "img": {
         "en": "Push-up", "view": "side view, head on the right",
@@ -241,7 +241,7 @@
         "Опуститесь подконтрольно до прямых рук."
       ],
       "tips": [
-        "Если не получается 5 раз, используйте гравитрон или резину.",
+        "Если не получается 5 раз, начните с негативных подтягиваний, гравитрона или резинки.",
         "Думайте о том, чтобы тянуть локти вниз, а не себя вверх."
       ],
       "mistakes": ["Раскачка и рывки ногами.", "Неполное опускание."],
@@ -297,7 +297,8 @@
         "Тяните гантель к поясу, ведя локоть вдоль корпуса назад.",
         "Опустите гантель до полного растяжения спины."
       ],
-      "tips": ["Тяните к тазу, а не к груди: так сильнее работает широчайшая."],
+      "tips": ["Тяните к тазу, а не к груди: так сильнее работает широчайшая.",
+        "Дома вместо скамьи подойдёт диван или устойчивый стул."],
       "mistakes": ["Скручивание корпуса.", "Подъём гантели бицепсом."],
       "img": {
         "en": "One-arm dumbbell row", "view": "side view, figure facing right",
@@ -536,7 +537,8 @@
         "Опуститесь вниз, пока бедро передней ноги не станет параллельно полу.",
         "Поднимитесь, толкаясь передней ногой. Сделайте все повторы и смените ногу."
       ],
-      "tips": ["Небольшой наклон корпуса вперёд сильнее нагружает ягодицы."],
+      "tips": ["Небольшой наклон корпуса вперёд сильнее нагружает ягодицы.",
+        "Дома вместо скамьи — диван. Без гантелей упражнение тоже нагружает."],
       "mistakes": ["Колено передней ноги заваливается внутрь.", "Слишком короткая стойка."],
       "img": {
         "en": "Bulgarian split squat with dumbbells", "view": "side view, figure facing right",
@@ -753,7 +755,8 @@
         "Выжмите гантели вверх, сближая их над головой.",
         "Опустите до уровня ушей или чуть ниже."
       ],
-      "tips": ["Спинка скамьи на 80–90° защищает поясницу."],
+      "tips": ["Спинка скамьи на 80–90° защищает поясницу.",
+        "Дома подойдёт стул с прямой спинкой."],
       "mistakes": ["Прогиб в пояснице.", "Неполное опускание."],
       "img": {
         "en": "Seated dumbbell shoulder press", "view": "front view",
@@ -969,7 +972,8 @@
         "Локти смотрят вперёд и не расходятся.",
         "Разогните руки вверх."
       ],
-      "tips": ["Сильнее всего растягивает длинную головку трицепса."],
+      "tips": ["Сильнее всего растягивает длинную головку трицепса.",
+        "Дома подойдёт стул с прямой спинкой."],
       "mistakes": ["Локти расходятся в стороны.", "Прогиб в пояснице."],
       "img": {
         "en": "Seated overhead dumbbell triceps extension", "view": "side view, figure facing right",
@@ -1223,10 +1227,10 @@
       ],
       "tips": [
         "Подходит при лишнем весе, после перерыва и тем, кому нельзя прыгать.",
-        "Если опускаться к полу тяжело, ставьте руки на скамью."
+        "Если опускаться к полу тяжело, ставьте руки на скамью или диван."
       ],
       "mistakes": ["Поясница провисает в упоре лёжа.", "Спина круглая, когда руки идут к полу."],
-      "cautions": ["При болях в пояснице ставьте руки на скамью и двигайтесь медленно."],
+      "cautions": ["При болях в пояснице ставьте руки на скамью или диван и двигайтесь медленно."],
       "img": {
         "en": "Step-back burpee without jumping", "view": "side view, figure facing right",
         "start": "standing upright, feet hip-width apart, both arms raised straight overhead",
@@ -1266,7 +1270,7 @@
       ],
       "tips": ["Новичкам — медленно, шагами, без смены ног в прыжке."],
       "mistakes": ["Таз задирается вверх.", "Плечи уходят назад за ладони."],
-      "cautions": ["При болях в запястьях упирайтесь кулаками или руками в скамью."],
+      "cautions": ["При болях в запястьях упирайтесь кулаками или руками в скамью или диван."],
       "img": {
         "en": "Mountain climber", "view": "side view, figure facing right",
         "start": "high plank position, hands under the shoulders, body straight, both legs extended back",
@@ -1399,6 +1403,473 @@
         "en": "Elliptical trainer", "view": "side view, figure facing right",
         "start": "standing upright on an elliptical trainer, the NEAR foot (closest to the viewer) forward and low on its pedal, the far foot back and high, the near handle pulled back close to the chest",
         "end": "standing upright on an elliptical trainer, the near foot back and high on its pedal, the far foot forward and low, the near handle pushed forward with a straight arm"
+      }
+    },
+    {
+      "id": "bodyweight_squat", "name": "Приседания без веса", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["ADDUCTORS", "HAMSTRINGS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [12, 25], "step": 2, "priority": 2,
+      "steps": [
+        "Встаньте прямо, стопы чуть шире плеч, носки немного в стороны.",
+        "Вытяните руки вперёд для равновесия.",
+        "Отведите таз назад и присядьте, пока бёдра не станут параллельны полу.",
+        "Встаньте, толкаясь всей стопой."
+      ],
+      "tips": [
+        "Тяжело — садитесь на стул и вставайте с него.",
+        "Легко — задержитесь внизу на 2 секунды или наденьте рюкзак."
+      ],
+      "mistakes": [
+        "Пятки отрываются от пола.",
+        "Колени уходят внутрь."
+      ],
+      "img": {
+        "en": "Bodyweight squat",
+        "view": "side view, figure facing right",
+        "start": "standing upright, feet shoulder-width apart, both arms stretched straight forward at shoulder height",
+        "end": "deep squat, thighs parallel to the ground, heels flat, hips pushed back, back flat and leaning slightly forward, both arms still stretched straight forward"
+      }
+    },
+    {
+      "id": "reverse_lunge", "name": "Выпады назад", "bodyPart": "LEGS",
+      "primary": ["QUADS", "GLUTES"], "secondary": ["HAMSTRINGS", "ADDUCTORS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [8, 15], "step": 2, "priority": 2,
+      "steps": [
+        "Встаньте прямо, руки на поясе.",
+        "Шагните одной ногой назад на носок.",
+        "Опуститесь, пока заднее колено не окажется над самым полом.",
+        "Оттолкнитесь передней ногой и вернитесь. Сделайте все повторы и смените ногу."
+      ],
+      "tips": [
+        "Держитесь за стену, если теряете равновесие.",
+        "Гантели или рюкзак делают упражнение тяжелее."
+      ],
+      "mistakes": [
+        "Переднее колено заваливается внутрь.",
+        "Слишком короткий шаг."
+      ],
+      "cautions": [
+        "При боли в колене шагайте назад короче и опускайтесь не до конца."
+      ],
+      "img": {
+        "en": "Reverse lunge",
+        "view": "side view, figure facing right",
+        "start": "standing upright, feet together, hands on the hips",
+        "end": "the leg farther from the viewer has stepped back: its knee is bent just above the ground and its heel is raised; the leg closer to the viewer stays in front with a flat foot, vertical shin and thigh parallel to the ground; torso upright, hands on the hips"
+      }
+    },
+    {
+      "id": "dumbbell_romanian_deadlift", "name": "Румынская тяга с гантелями", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS", "GLUTES"], "secondary": ["LOWER_BACK", "FOREARMS"],
+      "equipment": "DUMBBELL", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [8, 15], "step": 2.0, "priority": 2,
+      "steps": [
+        "Встаньте прямо, гантели у бёдер, колени чуть согнуты.",
+        "Отведите таз назад, спина прямая.",
+        "Ведите гантели вдоль ног до середины голени.",
+        "Вернитесь, подавая таз вперёд и сжимая ягодицы."
+      ],
+      "tips": [
+        "Почувствовали натяжение сзади бёдер — ниже не нужно.",
+        "Дома вместо гантелей подойдёт рюкзак с бутылками воды."
+      ],
+      "mistakes": [
+        "Спина округляется.",
+        "Получается присед: сильно гнутся колени."
+      ],
+      "cautions": [
+        "При болях в пояснице начните с ягодичного моста."
+      ],
+      "img": {
+        "en": "Romanian deadlift with two dumbbells",
+        "view": "side view, figure facing right",
+        "start": "standing upright, one dumbbell in each hand in front of the thighs, arms straight, knees slightly bent",
+        "end": "bent forward at the hips, hips pushed far back, back completely flat and almost parallel to the ground, knees slightly bent, arms hanging straight down, dumbbells close to the middle of the shins"
+      }
+    },
+    {
+      "id": "single_leg_deadlift", "name": "Румынская тяга на одной ноге", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS", "GLUTES"], "secondary": ["LOWER_BACK", "ABDUCTORS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [8, 15], "step": 2, "priority": 2,
+      "steps": [
+        "Встаньте на одну ногу, колено чуть согнуто.",
+        "Наклоняйтесь вперёд и отводите свободную ногу назад.",
+        "Остановитесь, когда корпус и нога станут одной линией.",
+        "Вернитесь подконтрольно. Сделайте все повторы и смените ногу."
+      ],
+      "tips": [
+        "Касайтесь пальцами стены, если теряете равновесие.",
+        "Легко — возьмите гантель или рюкзак."
+      ],
+      "mistakes": [
+        "Таз разворачивается в сторону.",
+        "Спина округляется."
+      ],
+      "img": {
+        "en": "Single-leg Romanian deadlift without weights",
+        "view": "side view, figure facing right",
+        "start": "standing upright on the leg closer to the viewer, the other foot just off the ground beside it, arms hanging down",
+        "end": "balancing on the leg closer to the viewer with a slightly bent knee, torso tipped forward until it is horizontal, the leg farther from the viewer stretched straight back so that head, torso and that leg form one horizontal line, arms hanging straight down toward the ground. The shorts cover BOTH legs to well below the knee, also the raised leg, so its knee is not visible. The highlighted hamstrings and glute belong to the STANDING leg closer to the viewer, the raised leg has no fill"
+      }
+    },
+    {
+      "id": "glute_bridge", "name": "Ягодичный мост лёжа", "bodyPart": "GLUTES",
+      "primary": ["GLUTES"], "secondary": ["HAMSTRINGS"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [15, 25], "step": 2, "priority": 2,
+      "steps": [
+        "Лягте на спину, колени согнуты, стопы на полу.",
+        "Упритесь пятками и поднимите таз.",
+        "Вверху сожмите ягодицы на секунду.",
+        "Опустите таз, почти касаясь пола."
+      ],
+      "tips": [
+        "Легко — положите на таз рюкзак или гантель."
+      ],
+      "mistakes": [
+        "Поясница прогибается вверху.",
+        "Стопы слишком далеко от таза."
+      ],
+      "img": {
+        "en": "Glute bridge on the floor",
+        "view": "side view, head on the left",
+        "start": "lying on the back, knees bent about 90 degrees, feet flat on the ground, hips resting on the ground, arms flat along the body",
+        "end": "hips raised high so that shoulders, hips and knees form one straight line, shoulders and feet stay on the ground, arms flat along the body"
+      }
+    },
+    {
+      "id": "heels_elevated_bridge", "name": "Мостик, пятки на стуле", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS", "GLUTES"], "secondary": ["LOWER_BACK"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [10, 20], "step": 2, "priority": 2,
+      "steps": [
+        "Придвиньте стул к стене, чтобы он не ехал.",
+        "Лягте на спину, пятки на сиденье стула, колени чуть согнуты.",
+        "Давите пятками вниз и поднимите таз, пока плечи, таз и колени не станут одной линией.",
+        "Опустите таз медленно, почти до пола."
+      ],
+      "tips": [
+        "Чем прямее ноги, тем тяжелее задней стороне бедра.",
+        "Легко — делайте на одной ноге."
+      ],
+      "mistakes": [
+        "Поясница прогибается вверху.",
+        "Стул стоит не у стены."
+      ],
+      "cautions": [
+        "При судороге остановитесь и потяните мышцу."
+      ],
+      "img": {
+        "en": "Hamstring bridge with the heels on a chair",
+        "view": "side view, head on the left",
+        "start": "lying on the back on the ground, both heels on the seat of a plain simple chair on the right, knees slightly bent, hips resting on the ground, arms flat along the body",
+        "end": "hips raised high so that shoulders, hips and knees form one straight line, both heels stay on the seat of the same chair, shoulders and arms stay on the ground"
+      }
+    },
+    {
+      "id": "single_leg_hip_thrust", "name": "Мост на одной ноге с опорой на диван", "bodyPart": "GLUTES",
+      "primary": ["GLUTES"], "secondary": ["HAMSTRINGS", "QUADS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [8, 20], "step": 2, "priority": 2,
+      "steps": [
+        "Обопритесь лопатками на край дивана, одна стопа на полу.",
+        "Вторую ногу поднимите, колено согнуто.",
+        "Поднимите таз до уровня плеч и колена, сожмите ягодицу.",
+        "Опуститесь подконтрольно. Сделайте все повторы и смените ногу."
+      ],
+      "tips": [
+        "Диван придвиньте к стене, чтобы не ехал.",
+        "Трудно — сначала делайте с двух ног."
+      ],
+      "mistakes": [
+        "Прогиб в пояснице вместо подъёма таза.",
+        "Таз перекашивается набок."
+      ],
+      "img": {
+        "en": "Single-leg hip thrust with the upper back on a couch",
+        "view": "side view, head on the left",
+        "start": "shoulder blades resting on the edge of a plain low rectangular couch block about knee height, hips low near the ground, foot of the leg closer to the viewer flat on the ground with a bent knee, the other knee bent and lifted in the air, arms resting on the couch block",
+        "end": "hips raised until torso and the thigh of the supporting leg form one horizontal line, supporting shin vertical, the other knee still bent and lifted in the air, shoulder blades on the same couch block"
+      }
+    },
+    {
+      "id": "sliding_leg_curl", "name": "Сгибание ног в скольжении", "bodyPart": "LEGS",
+      "primary": ["HAMSTRINGS"], "secondary": ["GLUTES", "CALVES"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [6, 12], "step": 0, "priority": 2,
+      "steps": [
+        "Лягте на спину, пятки на полотенце, если пол гладкий, или в носках.",
+        "Поднимите таз, колени согнуты.",
+        "Медленно выпрямите ноги, скользя пятками вперёд, таз на весу.",
+        "Подтяните пятки обратно к тазу."
+      ],
+      "tips": [
+        "Трудно — только медленно выпрямляйте ноги, а потом опускайте таз."
+      ],
+      "mistakes": [
+        "Таз падает на пол.",
+        "Слишком быстро."
+      ],
+      "cautions": [
+        "При судороге остановитесь и потяните мышцу."
+      ],
+      "img": {
+        "en": "Sliding hamstring curl with the heels on a small towel",
+        "view": "side view, head on the left",
+        "start": "lying on the back with the hips raised, knees bent, heels close to the hips on a small folded towel, arms flat on the ground",
+        "end": "heels on the towel have slid far away, legs almost straight, hips still lifted slightly off the ground, arms flat on the ground"
+      }
+    },
+    {
+      "id": "single_leg_calf_raise", "name": "Подъём на носок одной ноги", "bodyPart": "LEGS",
+      "primary": ["CALVES"], "secondary": [],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [10, 25], "step": 2, "priority": 2,
+      "steps": [
+        "Встаньте носком на ступеньку или толстую книгу, рука на стене.",
+        "Вторую ногу уберите назад.",
+        "Опустите пятку ниже ступеньки.",
+        "Поднимитесь высоко на носок и задержитесь на секунду. Затем смените ногу."
+      ],
+      "tips": [
+        "Трудно — делайте на двух ногах."
+      ],
+      "mistakes": [
+        "Пружинить внизу.",
+        "Сгибать колено."
+      ],
+      "img": {
+        "en": "Single-leg calf raise on a step",
+        "view": "side view, figure facing right",
+        "start": "standing on the leg closer to the viewer, ball of the foot on the edge of a low step, heel hanging clearly below the step, the other foot lifted behind, one hand touching a plain vertical wall in front",
+        "end": "same stance, risen high on the toes, heel well above the step, supporting leg straight, the other foot lifted behind, one hand touching the wall"
+      }
+    },
+    {
+      "id": "side_lying_leg_raise", "name": "Подъём ноги лёжа на боку", "bodyPart": "GLUTES",
+      "primary": ["ABDUCTORS"], "secondary": ["GLUTES"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [15, 25], "step": 0, "priority": 2,
+      "steps": [
+        "Лягте на бок, тело в линию, голова на руке.",
+        "Поднимите верхнюю ногу примерно на 40°, носок смотрит вперёд.",
+        "Задержитесь на секунду.",
+        "Опустите медленно. Сделайте все повторы и смените сторону."
+      ],
+      "tips": [
+        "Легко — наденьте резинку выше колен."
+      ],
+      "mistakes": [
+        "Таз заваливается назад.",
+        "Мах вместо медленного подъёма."
+      ],
+      "img": {
+        "en": "Side-lying leg raise",
+        "view": "front view, the figure lies on its side with the front of the body toward the viewer, head on the left",
+        "start": "lying on one side in a straight line, head resting on the lower arm, legs straight and together, the free hand on the ground in front of the chest",
+        "end": "same position, the top leg raised straight up to about 40 degrees, the bottom leg stays on the ground"
+      }
+    },
+    {
+      "id": "incline_push_up", "name": "Отжимания с опорой руками", "bodyPart": "CHEST",
+      "primary": ["CHEST"], "secondary": ["TRICEPS", "FRONT_DELTS", "ABS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [8, 20], "step": 0, "priority": 2,
+      "steps": [
+        "Упритесь руками в край тяжёлого стола или дивана, руки чуть шире плеч.",
+        "Отойдите ногами назад, тело — прямая линия.",
+        "Опуститесь грудью к краю, локти под углом около 45°.",
+        "Выжмите себя вверх."
+      ],
+      "tips": [
+        "Чем ниже опора, тем тяжелее: стол, стул, пол.",
+        "Проверьте, что опора не едет и не опрокинется."
+      ],
+      "mistakes": [
+        "Таз провисает.",
+        "Локти разведены в стороны."
+      ],
+      "img": {
+        "en": "Incline push-up with the hands on a couch",
+        "view": "side view, head on the right",
+        "start": "hands on the top edge of a plain low rectangular couch block about knee height, arms straight, body in one straight line from head to heels, feet on the ground",
+        "end": "elbows bent about 45 degrees from the torso, chest close to the edge of the same couch block, body still in one straight line"
+      }
+    },
+    {
+      "id": "pike_push_up", "name": "Отжимания уголком", "bodyPart": "SHOULDERS",
+      "primary": ["FRONT_DELTS"], "secondary": ["SIDE_DELTS", "TRICEPS", "CHEST"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "INTERMEDIATE", "track": "BODYWEIGHT_REPS", "reps": [6, 15], "step": 0, "priority": 2,
+      "steps": [
+        "Встаньте в упор, поднимите таз высоко: тело — буква Л.",
+        "Руки и спина в одной линии, смотрите на стопы.",
+        "Согните локти и опустите голову к полу чуть впереди ладоней.",
+        "Выжмите себя вверх, таз остаётся высоко."
+      ],
+      "tips": [
+        "Чем ближе стопы к рукам, тем тяжелее."
+      ],
+      "mistakes": [
+        "Таз опускается: получается обычное отжимание.",
+        "Локти разъезжаются в стороны."
+      ],
+      "cautions": [
+        "Не подходит при боли в плече или запястье и при высоком давлении."
+      ],
+      "img": {
+        "en": "Pike push-up",
+        "view": "side view, head on the right",
+        "start": "hands and feet on the ground, hips lifted very high so the body forms a sharp inverted V, arms and back in one line, legs straight",
+        "end": "elbows bent, top of the head lowered close to the ground slightly in front of the hands, hips still very high, legs straight"
+      }
+    },
+    {
+      "id": "backpack_row", "name": "Тяга рюкзака в наклоне", "bodyPart": "BACK",
+      "primary": ["LATS", "UPPER_BACK"], "secondary": ["REAR_DELTS", "BICEPS", "LOWER_BACK"],
+      "equipment": "HOUSEHOLD", "mechanic": "COMPOUND", "level": "BEGINNER", "reps": [10, 25], "step": 1.0, "priority": 2,
+      "steps": [
+        "Наполните рюкзак бутылками воды или книгами, застегните.",
+        "Наклонитесь с прямой спиной, колени чуть согнуты, рюкзак в опущенных руках.",
+        "Тяните рюкзак к животу, локти идут назад вдоль корпуса.",
+        "Опустите медленно, не разгибая спину."
+      ],
+      "tips": [
+        "Литр воды — это килограмм: так легко посчитать вес."
+      ],
+      "mistakes": [
+        "Спина округляется.",
+        "Рывок корпусом."
+      ],
+      "cautions": [
+        "При болях в пояснице делайте с упором одной рукой о стул."
+      ],
+      "img": {
+        "en": "Bent-over row with a loaded backpack",
+        "view": "side view, figure facing right",
+        "start": "bent forward at the hips with a flat back, knees slightly bent, both arms hanging straight down holding one full backpack by its straps",
+        "end": "same flat bent-over torso, the backpack pulled up to the belly, elbows bent and driven back above the line of the back"
+      }
+    },
+    {
+      "id": "prone_swimmer", "name": "Разведение рук лёжа на животе", "bodyPart": "BACK",
+      "primary": ["UPPER_BACK", "REAR_DELTS"], "secondary": ["LOWER_BACK", "TRAPS"],
+      "equipment": "BODYWEIGHT", "mechanic": "ISOLATION", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [10, 20], "step": 0, "priority": 2,
+      "steps": [
+        "Лягте на живот, руки вытянуты вперёд.",
+        "Чуть приподнимите грудь и руки над полом.",
+        "Проведите руки через стороны и притяните локти к рёбрам, сводя лопатки.",
+        "Верните руки вперёд, не опуская их на пол."
+      ],
+      "tips": [
+        "Двигайтесь медленно, с паузой в сведённых лопатках."
+      ],
+      "mistakes": [
+        "Голова запрокинута.",
+        "Руки падают на пол."
+      ],
+      "img": {
+        "en": "Prone back squeeze, lying face down",
+        "view": "three-quarter view from above, head toward the upper right",
+        "start": "lying face down, both arms stretched straight forward past the head, hands just above the ground, legs straight",
+        "end": "lying face down, chest slightly raised, elbows bent and pulled down to the ribs, hands beside the shoulders just above the ground, shoulder blades squeezed together, legs straight"
+      }
+    },
+    {
+      "id": "band_row", "name": "Тяга резинки к поясу сидя", "bodyPart": "BACK",
+      "primary": ["UPPER_BACK", "LATS"], "secondary": ["REAR_DELTS", "BICEPS"],
+      "equipment": "BAND", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [12, 25], "step": 0, "priority": 2,
+      "steps": [
+        "Сядьте на пол, ноги вперёд. Оберните резинку вокруг каждой стопы на полный оборот.",
+        "Выпрямите спину, руки вытянуты.",
+        "Тяните концы резинки к поясу, локти идут назад.",
+        "Верните руки медленно."
+      ],
+      "tips": [
+        "Легко — возьмите резинку туже или перехватите её короче."
+      ],
+      "mistakes": [
+        "Корпус отклоняется назад.",
+        "Плечи поднимаются к ушам."
+      ],
+      "cautions": [
+        "Перед подходом проверьте, нет ли на резинке трещин.",
+        "Делайте в обуви и в очках: сорвавшаяся резинка летит в лицо."
+      ],
+      "img": {
+        "en": "Seated resistance band row",
+        "view": "side view, figure facing right",
+        "start": "sitting on the ground, torso upright, legs stretched forward with slightly bent knees, a resistance band looped around the feet, both arms straight forward holding the ends of the band",
+        "end": "same seat, torso upright, hands pulled to the waist, elbows bent far behind the back, the band stretched tight between feet and hands"
+      }
+    },
+    {
+      "id": "band_pulldown", "name": "Тяга резинки сверху к груди", "bodyPart": "BACK",
+      "primary": ["LATS"], "secondary": ["UPPER_BACK", "REAR_DELTS", "BICEPS"],
+      "equipment": "BAND", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [12, 25], "step": 0, "priority": 2,
+      "steps": [
+        "Возьмите резинку руками шире плеч и поднимите над головой.",
+        "Растягивая резинку в стороны, опустите её к верху груди.",
+        "Сведите лопатки вниз и задержитесь на секунду.",
+        "Верните руки вверх медленно."
+      ],
+      "tips": [
+        "Возьмитесь уже — станет тяжелее."
+      ],
+      "mistakes": [
+        "Плечи поднимаются к ушам.",
+        "Прогиб в пояснице."
+      ],
+      "cautions": [
+        "Перед подходом проверьте, нет ли на резинке трещин."
+      ],
+      "img": {
+        "en": "Overhead resistance band pull-apart pulldown",
+        "view": "front view, standing, the figure faces the viewer",
+        "start": "standing, both arms straight up overhead slightly wider than the shoulders, a resistance band held between the two hands",
+        "end": "elbows bent and pulled down beside the ribs, hands wide apart at shoulder height, the band stretched wide and touching the upper chest"
+      }
+    },
+    {
+      "id": "brisk_walk", "name": "Быстрая ходьба на улице", "bodyPart": "CARDIO",
+      "primary": ["CARDIO"], "secondary": ["GLUTES", "CALVES", "HAMSTRINGS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "CARDIO", "reps": [20, 40], "step": 0, "priority": 2,
+      "steps": [
+        "Идите быстро, но так, чтобы говорить короткими фразами.",
+        "Руки согнуты и работают вдоль корпуса.",
+        "Ступайте с пятки на носок, шаг не растягивайте.",
+        "Последние 3 минуты идите спокойно."
+      ],
+      "tips": [
+        "Можно в другое время дня, не обязательно сразу после силовой.",
+        "Мало нагрузки — выберите маршрут с подъёмом."
+      ],
+      "mistakes": [
+        "Слишком медленно: пульс не поднимается."
+      ],
+      "img": {
+        "en": "Brisk outdoor walking",
+        "view": "side view, figure facing right",
+        "start": "walking fast, the leg closer to the viewer in front with its heel landing, the other leg behind pushing off the toes, arms bent 90 degrees, the arm farther from the viewer forward",
+        "end": "walking fast, the opposite phase of the stride: the leg farther from the viewer in front with its heel landing, the leg closer to the viewer behind pushing off the toes, arms bent 90 degrees, the arm closer to the viewer forward"
+      }
+    },
+    {
+      "id": "negative_pull_up", "name": "Негативные подтягивания", "bodyPart": "BACK",
+      "primary": ["LATS"], "secondary": ["BICEPS", "UPPER_BACK", "REAR_DELTS"],
+      "equipment": "BODYWEIGHT", "mechanic": "COMPOUND", "level": "BEGINNER", "track": "BODYWEIGHT_REPS", "reps": [3, 8], "step": 0, "priority": 2,
+      "steps": [
+        "Поставьте под перекладину устойчивый стул и поднимитесь на него.",
+        "Возьмитесь хватом чуть шире плеч, подбородок над перекладиной.",
+        "Уберите ноги со стула и опускайтесь 3–5 секунд до прямых рук.",
+        "Встаньте на стул и поднимитесь снова ногами, а не руками."
+      ],
+      "tips": [
+        "Когда опускаться 5 секунд станет легко 8 раз подряд, пробуйте обычные подтягивания."
+      ],
+      "mistakes": [
+        "Резкое падение вниз.",
+        "Плечи поднимаются к ушам."
+      ],
+      "cautions": [
+        "Проверьте, что перекладина закреплена, а стул не скользит."
+      ],
+      "img": {
+        "en": "Negative pull-up",
+        "view": "back view",
+        "start": "body held at the top with chin above the bar, elbows pulled down to the sides",
+        "end": "hanging from the pull-up bar with arms fully extended, overhand grip slightly wider than shoulders"
       }
     }
   ]

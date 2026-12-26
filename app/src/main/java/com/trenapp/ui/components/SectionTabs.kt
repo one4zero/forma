@@ -3,6 +3,7 @@ package com.trenapp.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,8 +30,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -38,6 +41,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
+import kotlin.math.floor
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -50,7 +54,16 @@ import kotlinx.coroutines.launch
 fun SectionTabs(titles: List<String>, pager: PagerState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val flat = Look.flat
     val place = { pager.currentPage + pager.currentPageOffsetFraction }
-    Column(modifier.fillMaxWidth().background(Palette.Ground)) {
+    val style = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth().background(Palette.Ground)) {
+        // Кегль один на все вкладки, по самой длинной: сжимаясь поодиночке, соседние выходили бы разного роста.
+        val room = with(density) { (constraints.maxWidth - (if (flat) 0.dp else CardGap * 2).toPx()) / titles.size - 16.dp.toPx() }
+        val label = remember(titles, style, density, room) {
+            val widest = titles.maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width }
+            style.copy(fontSize = style.fontSize * (floor(room / widest * 50) / 50).coerceIn(0.5f, 1f))
+        }
         Row(
             // На карточках это переключатель: выбранный раздел занимает свою часть целиком и едет вслед за страницей.
             if (flat) {
@@ -72,12 +85,12 @@ fun SectionTabs(titles: List<String>, pager: PagerState, onSelect: (Int) -> Unit
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    OneLine(title, MaterialTheme.typography.titleMedium, if (selected) Palette.Ivory else Palette.TextSecondary)
+                    OneLine(title, label, if (selected) Palette.Ivory else Palette.TextSecondary)
                 }
             }
         }
         if (flat) Box(
-            Modifier.fillMaxWidth().height(3.dp).drawBehind {
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).drawBehind {
                 val line = 1.dp.toPx()
                 drawRect(Palette.Divider, Offset(0f, size.height - line), Size(size.width, line))
                 val tab = size.width / titles.size

@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -169,10 +170,11 @@ internal suspend fun <T : Any> orNull(make: suspend () -> T): T? = try {
 const val ASPECT = 600f / 1600f
 
 /** Фигура шириной [width]; уменьшается с mip-уровнями, иначе волокна мышц рябят. */
-fun DrawScope.body(image: ImageBitmap, left: Float, top: Float, width: Float, alpha: Float = 1f) = drawImage(
+fun DrawScope.body(image: ImageBitmap, left: Float, top: Float, width: Float, alpha: Float = 1f, filter: ColorFilter? = null) = drawImage(
     image,
     dstOffset = IntOffset(left.toInt(), top.toInt()),
     dstSize = IntSize(width.toInt(), (width / ASPECT).toInt()),
     alpha = alpha,
+    colorFilter = filter,
     filterQuality = FilterQuality.Medium,
 )

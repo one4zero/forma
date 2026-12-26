@@ -104,7 +104,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                     Text("Версия $version", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 }
                 Text(
-                    "Дневник тренировок и питания для зала. Программа собирается под цель и график, " +
+                    "Дневник тренировок и питания для зала и дома. Программа собирается под цель, график и снаряжение, " +
                         "подсказывает, когда добавить вес, а когда разгрузиться. Норма калорий, БЖУ, " +
                         "клетчатки и воды считается из профиля, дни поста учитываются.",
                     style = MaterialTheme.typography.bodyMedium,

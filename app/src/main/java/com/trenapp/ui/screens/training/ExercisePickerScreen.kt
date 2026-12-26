@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.trenapp.domain.HomeKit
 import com.trenapp.domain.Similar
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.BackBar
@@ -32,17 +33,23 @@ internal fun ExercisePickerScreen(
     /** Что уже стоит там, где меняем: второй раз это не предлагаем. */
     present: (TrainingNow) -> Set<String>,
     onBack: () -> Unit,
+    /** Меняем в самой тренировке: место у неё своё, у программы может быть другое. */
+    inWorkout: Boolean = false,
     onPick: (String) -> Unit,
 ) {
     val container = appContainer()
     val now = rememberTrainingNow()
+    val conditions by container.programs.conditions.collectAsStateWithLifecycle(initialValue = null)
     val all by container.exercises.exercises.collectAsStateWithLifecycle(initialValue = null)
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         BackBar(onBack)
         val list = all ?: return@Column
         val taken = now?.let(present) ?: return@Column
         val old = remember(list, insteadOf) { list.firstOrNull { it.id == insteadOf } }
-        val similar = remember(list, old, taken) { old?.let { e -> Similar.of(e, list.filter { it.id !in taken }) }.orEmpty() }
+        val setup = now?.workout?.setup?.takeIf { inWorkout } ?: conditions ?: return@Column
+        val similar = remember(list, old, taken, setup) {
+            old?.let { e -> Similar.of(e, HomeKit.swaps(e, list, setup).filter { it.id !in taken }) }.orEmpty()
+        }
         Text(
             title,
             style = MaterialTheme.typography.headlineLarge,

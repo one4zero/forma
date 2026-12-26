@@ -44,6 +44,7 @@ import com.trenapp.data.model.BodyPart
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 import com.trenapp.ui.appContainer
+import com.trenapp.domain.HomeKit
 import com.trenapp.domain.Similar
 import com.trenapp.domain.rangeText
 import com.trenapp.ui.components.DrawingRow
@@ -71,6 +72,7 @@ fun ExerciseDetailScreen(
 ) {
     val container = appContainer()
     val now = rememberTrainingNow()
+    val setup by container.programs.conditions.collectAsStateWithLifecycle(initialValue = null)
     val all by container.exercises.exercises.collectAsStateWithLifecycle(initialValue = emptyList())
     var adding by remember { mutableStateOf(false) }
     var replacing by remember { mutableStateOf(false) }
@@ -151,7 +153,7 @@ fun ExerciseDetailScreen(
                 Spacer(Modifier.height(8.dp))
                 NoteCard(e.mistakes, Palette.Danger)
             }
-            val similar = remember(e, all) { Similar.of(e, all) }
+            val similar = remember(e, all, setup) { setup?.let { Similar.of(e, HomeKit.swaps(e, all, it)) }.orEmpty() }
             if (similar.isNotEmpty()) {
                 SectionTitle("Похожие упражнения", Modifier.padding(top = 8.dp))
                 Text(

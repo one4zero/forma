@@ -116,8 +116,24 @@ class SyncSchemaTest {
     }
 
     @Test
+    fun `программа помнит, под что собрана, прежние записи не меняются`() {
+        assertEquals(13, AppDatabase.VERSION)
+        val c = open(12).apply { fillOld(); install() }
+        val before = c.rows("SELECT * FROM programs")
+        val at = c.sync("programs", 1)!![1]
+        c.run(*AppDatabase.SETUP_COLUMNS.toTypedArray())
+        assertTrue(c.install().isNotEmpty())
+        fun columns(x: Connection) = x.rows("PRAGMA table_info(programs)").map { it.drop(1) }.toSet()
+        assertEquals(columns(open(13)), columns(c))
+        assertEquals(before, c.rows("SELECT * FROM programs").map { it.dropLast(3) })
+        assertEquals("|", c.one("SELECT place || '|' || accent || gear FROM programs"))
+        assertEquals(at, c.sync("programs", 1)!![1])
+        c.run("UPDATE programs SET place = 'HOME'")
+        assertTrue(c.sync("programs", 1)!![1]!!.toLong() > at!!.toLong())
+    }
+
+    @Test
     fun `замеры — новая таблица, прежние записи не меняются`() {
-        assertEquals(12, AppDatabase.VERSION)
         val c = open(11).apply { fillOld(); run(*AppDatabase.MEASURES_TABLE.toTypedArray()); install() }
         fun columns(x: Connection) = x.rows("PRAGMA table_info(body_measures)")
         fun indices(x: Connection) = x.rows("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'body_measures'")
@@ -238,7 +254,7 @@ class SyncSchemaTest {
         }
         assertEquals(listOf("2", "2", "1"), (1L..3L).map { old.sync("foods", it)!![1] })
         // Второй поставил приложение с нуля.
-        val fresh = open(12).apply { install() }
+        val fresh = open(13).apply { install() }
         fresh.quietly { listOf("rice", "beer", "egg").forEach { fresh.add("foods", "seedKey" to it, "name" to it) } }
         assertEquals(listOf(listOf("seed-rice", "1"), listOf("seed-beer", "1"), listOf("seed-egg", "1")), (1L..3L).map { fresh.sync("foods", it)!!.take(2) })
         // Обновление встроенной базы время не двигает, правка человека — двигает.
@@ -282,7 +298,7 @@ class SyncSchemaTest {
         c.run("UPDATE water_entries SET cup = 'своя'")
         assertNotEquals("8100", c.sync("water_entries", 1)!![1])
         // Новая установка: база сразу версии 10, без записей.
-        val fresh = open(12)
+        val fresh = open(13)
         assertTrue(fresh.install().isNotEmpty())
         assertEquals("0", fresh.one("SELECT count(*) FROM sync_rows"))
         fresh.fillOld()

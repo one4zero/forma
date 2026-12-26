@@ -12,6 +12,7 @@ import com.trenapp.data.db.WorkoutSetEntity
 import com.trenapp.data.model.MealType
 import com.trenapp.data.model.Sex
 import com.trenapp.data.model.TrackType
+import com.trenapp.data.model.TrainPlace
 import com.trenapp.data.prefs.ProfileStore
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.eatenAt
@@ -21,6 +22,8 @@ import com.trenapp.domain.IntakeTiming
 import com.trenapp.domain.MealPlan
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.PeriodStats
+import com.trenapp.domain.ProgramAdvisor
+import com.trenapp.domain.ProgramFit
 import com.trenapp.domain.SessionSpan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -107,7 +110,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine("## Запрос")
         out.appendLine()
         out.appendLine(
-            "Это выгрузка из моего приложения для зала. Проанализируй её и ответь по-русски: " +
+            "Это выгрузка из моего приложения для тренировок. Проанализируй её и ответь по-русски: " +
                 "1) растут ли рабочие веса и повторы в базовых упражнениях, где застой; " +
                 "2) хватает ли объёма, частоты и отдыха для моей цели; " +
                 "3) как я соблюдаю норму калорий и белка, в какие дни и приёмы пищи срываюсь; " +
@@ -124,6 +127,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine("- «Пульс 128/151» у кардио — средний и максимальный пульс за подход, уд/мин (с часов или нагрудного датчика).")
         out.appendLine("- «Легко», «нормально», «тяжело» после упражнения — как оно прошло по моим ощущениям.")
         out.appendLine("- «Разгрузка» — упражнение специально сделано легче (минус 10 % веса); «лёгкая неделя» — так всю неделю.")
+        out.appendLine("- «Дома» — тренировка дома со своим снаряжением: веса и повторы с тренировками в зале напрямую не сравнивай.")
         out.appendLine("- «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката.")
         out.appendLine("- Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом.")
         out.appendLine("- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель.")
@@ -136,6 +140,9 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine()
         out.appendLine("- Пол: ${if (p.sex == Sex.MALE) "мужской" else "женский"}, возраст ${p.age}, рост ${p.heightCm} см, вес ${num(p.weightKg)} кг")
         out.appendLine("- Цель: ${p.goal.title}. Опыт: ${p.experience.title}. Перерыв в тренировках перед началом: ${p.trainingBreak.title}")
+        out.appendLine(
+            "- Тренируюсь: " + (if (p.place == TrainPlace.HOME) "дома, ${ProgramFit.gearText(p.gear)}" else "в зале") + ProgramAdvisor.accentText(p.accent),
+        )
         out.appendLine("- Тренировок в неделю по плану: ${p.daysPerWeek}. Бытовая активность: ${p.activity.title}")
         out.appendLine(
             "- Норма в день: ${t.kcal} ккал (поддержание ${t.maintenance}, базовый обмен ${t.bmr}), " +
@@ -259,6 +266,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                 if (s.pausedMs >= 60_000) add("пауза ${s.pausedMs / 60_000} мин")
                 add("разминка ${if (s.warmupDone) "да" else "нет"}")
                 add("заминка ${if (s.cooldownDone) "да" else "нет"}")
+                if (s.home) add("дома")
                 if (s.fasting) add("в пост")
             }
             out.appendLine(extra.joinToString(", ").replaceFirstChar { it.uppercase() } + ".")

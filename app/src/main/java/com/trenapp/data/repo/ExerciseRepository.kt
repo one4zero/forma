@@ -58,8 +58,9 @@ class ExerciseRepository(
         val json = context.assets.open(SEED_PATH).bufferedReader().use { it.readText() }
         val root = JSONObject(json)
         val version = root.getInt("version")
-        if (store.exerciseSeedVersion() >= version && dao.builtInCount() > 0) return@withContext
         val items = root.getJSONArray("exercises")
+        // Копия данных бывает без настроек: номер тогда новый, а упражнения в ней старые.
+        if (store.exerciseSeedVersion() >= version && dao.builtInCount() >= items.length()) return@withContext
         val entities = (0 until items.length()).map { parse(items.getJSONObject(it)) }
         dao.upsertAll(entities)
         store.setExerciseSeedVersion(version)

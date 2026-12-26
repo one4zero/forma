@@ -50,6 +50,10 @@ data class ProgramEntity(
     val startedAt: Long? = null,
     /** Индекс следующего дня программы, который нужно выполнить. */
     val nextDayIndex: Int = 0,
+    /** Под что собрана: место, снаряжение через запятую, акцент. Пусто — не записано (собрана до 1.7.0). */
+    @ColumnInfo(defaultValue = "") val place: String = "",
+    @ColumnInfo(defaultValue = "") val gear: String = "",
+    @ColumnInfo(defaultValue = "") val accent: String = "",
 )
 
 @Entity(
@@ -111,6 +115,10 @@ data class WorkoutSessionEntity(
     @ColumnInfo(defaultValue = "0") val fasting: Boolean = false,
     /** Номера упражнений через запятую, которые человек сам завершил кнопкой. */
     @ColumnInfo(defaultValue = "") val closedExercises: String = "",
+    /** Занимались дома: снаряды там другие, и веса из зала по ним не считают. */
+    @ColumnInfo(defaultValue = "0") val home: Boolean = false,
+    /** Дома под рукой были гантели. Снаряжение меняют и посреди программы, поэтому записано у каждой тренировки. */
+    @ColumnInfo(defaultValue = "0") val dumbbells: Boolean = false,
 ) {
     val closedOrders: Set<Int> get() = closedExercises.split(',').mapNotNull { it.toIntOrNull() }.toSet()
 }

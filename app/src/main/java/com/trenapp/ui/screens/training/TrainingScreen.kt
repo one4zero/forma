@@ -36,27 +36,33 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trenapp.data.model.BodyPart
+import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.Exercise
 import com.trenapp.data.repo.ExerciseImages
 import com.trenapp.data.repo.ExerciseRepository
 import com.trenapp.data.repo.searchKey
+import com.trenapp.domain.HomeKit
+import com.trenapp.domain.Setup
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.trenapp.ui.components.FilterPill
+import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SectionPages
 import com.trenapp.ui.components.CardGap
 import com.trenapp.ui.components.listEnd
 import com.trenapp.ui.components.cardRow
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** Поиск и группа мышц лежат в [saved]: они остаются, даже если система выгрузила приложение. */
-class ExerciseListViewModel(repo: ExerciseRepository, saved: SavedStateHandle, initialPart: BodyPart?) : ViewModel() {
+class ExerciseListViewModel(repo: ExerciseRepository, profile: Flow<UserProfile>, saved: SavedStateHandle, initialPart: BodyPart?) : ViewModel() {
     val query = saved.getMutableStateFlow("query", "")
     private val partName = saved.getMutableStateFlow("part", initialPart?.name)
     val bodyPart = partName.map(::partOf).stateIn(viewModelScope, SharingStarted.Eagerly, partOf(partName.value))
@@ -65,13 +71,24 @@ class ExerciseListViewModel(repo: ExerciseRepository, saved: SavedStateHandle, i
         partName.value = part?.name
     }
 
+    /** Дома список сужен до того, что есть чем сделать; это можно выключить. */
+    private val wide = saved.getMutableStateFlow("wide", false)
+    private val setup = profile.map(Setup::of).distinctUntilChanged()
+
+    /** true — показано только для дома, false — всё; null — тренируются в зале, выбора нет. */
+    val onlyHome = combine(setup, wide) { s, all -> if (s.home) !all else null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun togglePlace() {
+        wide.value = !wide.value
+    }
+
     private fun partOf(name: String?) = BodyPart.entries.firstOrNull { it.name == name }
 
     /** null: ещё читается. */
-    val items = combine(repo.exercises, query, bodyPart) { list, q, part ->
+    val items = combine(repo.exercises, query, bodyPart, setup, wide) { list, q, part, setup, wide ->
         val needle = searchKey(q.trim())
         list.filter { e ->
-            (part == null || e.bodyPart == part) &&
+            (part == null || e.bodyPart == part) && (wide || HomeKit.fits(e, setup)) &&
                 (needle.isEmpty() || com.trenapp.domain.WordSearch.rank(needle, e.name) != null ||
                     e.primary.any { searchKey(it.title).contains(needle) })
         }.sortedWith(compareBy({ it.bodyPart.ordinal }, { it.mechanic.ordinal }, { it.name }))
@@ -111,10 +128,11 @@ fun ExerciseLibrary(
     similar: List<com.trenapp.domain.SimilarExercise> = emptyList(),
 ) {
     val container = appContainer()
-    val vm: ExerciseListViewModel = viewModel { ExerciseListViewModel(container.exercises, createSavedStateHandle(), initialPart) }
+    val vm: ExerciseListViewModel = viewModel { ExerciseListViewModel(container.exercises, container.profileStore.profile, createSavedStateHandle(), initialPart) }
     val loaded by vm.items.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val part by vm.bodyPart.collectAsStateWithLifecycle()
+    val onlyHome by vm.onlyHome.collectAsStateWithLifecycle()
     val grouped = part == null && query.isBlank()
     // Список рисуем уже с упражнениями: пустой не удержал бы место прокрутки и мигнул бы «Ничего не нашлось».
     val items = loaded ?: return
@@ -176,6 +194,11 @@ fun ExerciseLibrary(
                 items(BodyPart.entries) { bp ->
                     FilterPill(bp.title, part == bp, { vm.pick(if (part == bp) null else bp) })
                 }
+            }
+        }
+        onlyHome?.let { only ->
+            item(key = "place") {
+                QuietLink(if (only) "Показать и упражнения для зала" else "Только то, что можно дома", vm::togglePlace, Modifier.padding(start = PagePad - 6.dp))
             }
         }
         if (items.isEmpty()) {

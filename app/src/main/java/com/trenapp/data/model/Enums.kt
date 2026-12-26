@@ -48,6 +48,28 @@ enum class Equipment(val title: String) {
     CARDIO_MACHINE("Кардиотренажёр"),
     JUMP_ROPE("Скакалка"),
     BATTLE_ROPE("Канаты"),
+    BAND("Резинка"),
+    HOUSEHOLD("Подручный вес"),
+}
+
+/** Где занимаются. */
+enum class TrainPlace(val title: String, val subtitle: String) {
+    GYM("Зал", "Штанга, гантели, тренажёры"),
+    HOME("Дом", "Со своим весом и тем, что есть"),
+}
+
+/** Чем занимаются дома. Стул или диван, стена и рюкзак есть у каждого, о них не спрашиваем. */
+enum class HomeGear(val title: String) {
+    DUMBBELLS("Гантели"),
+    BAND("Резинка"),
+    BAR("Турник"),
+}
+
+/** Чему в программе достаётся больше подходов. [title] — внутри фраз, [short] — на переключателе. */
+enum class Accent(val title: String, val short: String) {
+    EVEN("без акцента", "Ровно"),
+    LOWER("ноги и ягодицы", "Ноги и ягодицы"),
+    UPPER("верх тела", "Верх"),
 }
 
 enum class Mechanic(val title: String) {
@@ -101,7 +123,7 @@ enum class Goal(val title: String, val subtitle: String, val short: String) {
     ),
     FITNESS(
         "Поддерживать форму",
-        "Здоровье, тонус и регулярность без строгих цифр",
+        "Здоровье и регулярность без строгих цифр",
         "поддержание формы",
     ),
 }

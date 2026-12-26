@@ -133,10 +133,10 @@ fun rememberMealPlan(day: Long): MealPlan {
     }
 }
 
-/** «Питание» из трёх разделов: дневник, что съесть под остаток нормы и витамины с минералами. */
+/** «Питание» из четырёх разделов: дневник, что съесть под остаток нормы, витамины с минералами и все продукты. */
 @Composable
 fun NutritionScreen(
-    /** 0 — дневник, 1 — что съесть, 2 — нутриенты. */
+    /** 0 — дневник, 1 — что съесть, 2 — нутриенты, 3 — продукты. */
     section: Int,
     onSection: (Int) -> Unit,
     onAddFood: (MealType, Long) -> Unit,
@@ -155,11 +155,12 @@ fun NutritionScreen(
         if (day == knownToday) day = today
         knownToday = today
     }
-    com.trenapp.ui.components.SectionPages(listOf("Дневник", "Что съесть", "Нутриенты"), section, onSection) { page ->
+    com.trenapp.ui.components.SectionPages(listOf("Дневник", "Что съесть", "Нутриенты", "Продукты"), section, onSection) { page ->
         when (page) {
             0 -> Diary(day, { day = it }, clock, onAddFood, onOpenFasting, openDay, onDayShown)
             1 -> FoodAdvicePage()
-            else -> NutrientsPage(day, today) { day = it }
+            2 -> NutrientsPage(day, today) { day = it }
+            else -> FoodsPage(day, today)
         }
     }
 }

@@ -140,6 +140,8 @@ class SyncStore(private val sql: SyncSql) {
                     "UPDATE sync_rows SET rowKey = ?, deleted = 0, updatedAt = ?, syncedAt = ? WHERE tbl = ? AND uid = ?",
                     new.toString(), row.at, row.at, t.name, uid,
                 )
+                placeSession(t, uid, new, row.value)
+                placeProgram(t, uid, new, id, row.value)
             } else {
                 if (values.isNotEmpty()) {
                     sql.exec("UPDATE ${t.name} SET ${values.keys.joinToString { "`$it` = ?" }} WHERE id = ?", *values.values.toTypedArray(), id)
@@ -148,6 +150,12 @@ class SyncStore(private val sql: SyncSql) {
                 // На сервере витаминов больше нет, а здесь они есть: возвращаем.
                 if (before != null && !other && before[MICROS] != "") {
                     sql.exec("UPDATE sync_rows SET ${SyncSchema.TOUCH} WHERE tbl = 'foods' AND uid = ?", uid)
+                }
+                // Так же с местом программы и тренировки: старая версия отправила их без него.
+                PLACE[t.name]?.takeIf { !row.value.has(it) && it in columnsOf(t.name) }?.let { column ->
+                    if (sql.query("SELECT 1 AS x FROM ${t.name} WHERE id = ? AND $column NOT IN ('', 0)", id).isNotEmpty()) {
+                        sql.exec("UPDATE sync_rows SET ${SyncSchema.TOUCH} WHERE tbl = ? AND uid = ?", t.name, uid)
+                    }
                 }
             }
             return false
@@ -159,7 +167,40 @@ class SyncStore(private val sql: SyncSql) {
             "INSERT INTO sync_rows (tbl, rowKey, uid, updatedAt, syncedAt, deleted, part) VALUES (?, ?, ?, ?, ?, 0, ?)",
             t.name, id.toString(), uid, row.at, row.at, part,
         )
+        placeSession(t, uid, id, value)
         return false
+    }
+
+    /** Тренировку записал телефон со старой версией, а она о местах не знает: дома это было или нет, говорит программа. */
+    private fun placeSession(t: Table, uid: String, id: Long, value: JSONObject) {
+        if (t.name != "workout_sessions" || value.has("home") || "home" !in columnsOf(t.name)) return
+        // Программу могли тем временем и удалить: её номер остался в учёте.
+        val program = value.opt("programId") as? String ?: return
+        val key = sql.query("SELECT rowKey FROM sync_rows WHERE tbl = 'programs' AND uid = ?", program).firstOrNull()?.get("rowKey") as String? ?: return
+        val dumbbells = trainedAtHome(key.toLong()) ?: return
+        sql.exec("UPDATE workout_sessions SET home = 1, dumbbells = ? WHERE id = ?", if (dumbbells) 1 else 0, id)
+        sql.exec("UPDATE sync_rows SET ${SyncSchema.TOUCH} WHERE tbl = 'workout_sessions' AND uid = ?", uid)
+    }
+
+    /**
+     * Удалённую здесь программу вернул телефон со старой версией, и пришла она без места. Домашняя сошла бы за программу
+     * для зала и заняла место настоящей.
+     *
+     * @param was под каким номером она была здесь до удаления
+     */
+    private fun placeProgram(t: Table, uid: String, id: Long, was: Long, value: JSONObject) {
+        if (t.name != "programs" || value.has("place") || "place" !in columnsOf(t.name)) return
+        val dumbbells = trainedAtHome(was) ?: return
+        sql.exec("UPDATE programs SET place = 'HOME', gear = ? WHERE id = ?", if (dumbbells) "DUMBBELLS" else "", id)
+        sql.exec("UPDATE sync_rows SET ${SyncSchema.TOUCH} WHERE tbl = 'programs' AND uid = ?", uid)
+    }
+
+    /** По этой программе занимаются дома: с гантелями или нет; null — в зале. Удалённую помнят её тренировки. */
+    private fun trainedAtHome(program: Long): Boolean? {
+        val now = sql.query("SELECT place, gear FROM programs WHERE id = ?", program).firstOrNull()
+        if (now != null && now["place"] != "") return if (now["place"] == "HOME") "DUMBBELLS" in (now["gear"] as String).split(",") else null
+        return sql.query("SELECT dumbbells FROM workout_sessions WHERE programId = ? AND home = 1 ORDER BY startedAt DESC LIMIT 1", program)
+            .firstOrNull()?.let { it["dumbbells"] == 1L }
     }
 
     /** Из продукта базы сделали другой: витамины прежнего ему не подходят. */
@@ -310,6 +351,9 @@ class SyncStore(private val sql: SyncSql) {
 
         /** Чьим удалением опустошается документ. */
         private val ROOTS = mapOf("programs" to "p-", "workout_sessions" to "w-", "foods" to "f-")
+
+        /** Где записано место. Пусто или 0 — зал. */
+        private val PLACE = mapOf("programs" to "place", "workout_sessions" to "home")
 
         private val TABLES = listOf(
             Table("programs", "'p-' || ${uid("programs", "r.id")}"),

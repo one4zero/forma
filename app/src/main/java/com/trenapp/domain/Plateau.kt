@@ -3,6 +3,7 @@ package com.trenapp.domain
 import com.trenapp.data.db.ExerciseSetRow
 import com.trenapp.data.db.PlateauStepEntity
 import com.trenapp.data.db.WorkoutSetEntity
+import com.trenapp.data.model.Equipment
 import com.trenapp.data.model.Goal
 import com.trenapp.data.model.Mechanic
 import com.trenapp.data.model.TrackType
@@ -32,6 +33,9 @@ data class ExerciseSession(
     val startedAt: Long,
     val sets: List<WorkoutSetEntity>,
     val fasting: Boolean,
+    val home: Boolean = false,
+    /** Дома под рукой были гантели. */
+    val dumbbells: Boolean = false,
 ) {
     /** Облегчённая тренировка (разгрузка): в прогрессию не идёт. */
     val deload: Boolean get() = sets.any { it.deload }
@@ -44,8 +48,40 @@ data class ExerciseSession(
         /** Строки из базы — в тренировки, от старых к новым. */
         fun group(rows: List<ExerciseSetRow>): List<ExerciseSession> =
             rows.groupBy { it.set.sessionId }.map { (id, list) ->
-                ExerciseSession(id, list.first().startedAt, list.map { it.set }.sortedBy { it.setIndex }, list.first().sessionFasting)
+                val first = list.first()
+                ExerciseSession(id, first.startedAt, list.map { it.set }.sortedBy { it.setIndex }, first.sessionFasting, first.home, first.dumbbells)
             }.sortedBy { it.startedAt }
+    }
+}
+
+/**
+ * От каких прошлых тренировок идёт сегодняшняя подсказка. Дома и в зале снаряды разные: после двух недель дома без
+ * гантелей зал продолжается с веса, который был в зале, а не с нуля.
+ *
+ * @param carried здесь и с этим снаряжением упражнения ещё не было: прошлый результат из других условий
+ */
+class Past(val sessions: List<ExerciseSession>, val carried: Boolean) {
+    companion object {
+        private fun ExerciseSession.weighted() = !deload && sets.any { it.weight > 0 }
+
+        /**
+         * @param recent от старых тренировок к новым
+         * @param setup где и с чем занимаются сейчас
+         */
+        fun of(e: Exercise, recent: List<ExerciseSession>, setup: Setup): Past {
+            // Подтягивания везде одни и те же, пока их не делают с отягощением: пояс с блином остаётся в зале.
+            val belt = e.trackType == TrackType.BODYWEIGHT_REPS && recent.any { it.weighted() }
+            if (e.trackType != TrackType.WEIGHT_REPS && !belt || recent.all { it.deload }) return Past(recent, carried = false)
+            val bells = e.equipment == Equipment.DUMBBELL
+            val here = recent.filter { it.home == setup.home && (!setup.home || !bells || it.dumbbells != setup.noDumbbells) }
+            if (here.any { !it.deload }) return Past(here, carried = false)
+            // Прежний вес взять не с чего: он из зала или остался с гантелями. По нему видно только, сколько человек может.
+            if (belt || setup.noWeight(e)) return Past(recent, carried = setup.home)
+            // Вес теперь есть. Тренировки, где его не было под рукой, не в счёт; с весом не было ни разу — начнём с ориентира.
+            val able = recent.filter { !(bells && it.home && !it.dumbbells) }
+            val last = able.indexOfLast { it.weighted() }
+            return Past(if (last < 0) emptyList() else able.filterIndexed { i, s -> i <= last || s.deload }, carried = true)
+        }
     }
 }
 
@@ -86,6 +122,8 @@ data class PlateauAdvice(
     val weight: Double? = null,
     /** Для VARIANT: на что заменить. */
     val variant: Exercise? = null,
+    /** Другой диапазон повторов уже пробовали. */
+    val rangeTried: Boolean = false,
 )
 
 /** С какого веса начать в диапазоне: [back] — вернулись к прежнему, а не попробовали новый. */
@@ -183,7 +221,9 @@ object Plateau {
      * @param sessions тренировки от старых к новым; разгрузки и тренировки в пост не учитываются
      * @param since застой считается только по тренировкам после этого момента (последний шаг)
      * @param threshold сколько тренировок без роста считать застоем (в дефиците — больше)
-     * @param ceiling верх плана в секундах для упражнений на время: кто его держит, тот не застрял
+     * @param ceiling верх плана в секундах или в повторах со своим весом: кто его держит, тот не застрял
+     * @param home дома вес тяжелее может и не найтись: верх диапазона с ним тоже не застой, а сравнивать с прежним, более
+     *   тяжёлым, нечестно
      */
     fun status(
         track: TrackType,
@@ -192,6 +232,7 @@ object Plateau {
         threshold: Int = 3,
         now: Long = System.currentTimeMillis(),
         ceiling: Int? = null,
+        home: Boolean = false,
     ): ExerciseStatus {
         val usual = sessions.filter { it.regular && it.startedAt >= now - WINDOW }
         // После перерыва силу сравниваем с тем, что было сразу после него, а не до.
@@ -214,9 +255,15 @@ object Plateau {
         val same = perf.filter { (it.top > 0) == (perf.last().top > 0) }
         val best = same.maxBy { it.e1rm }
         // Падение: две последние тренировки заметно ниже лучшей.
-        val declining = without >= 2 && same.takeLast(2).all { it.e1rm < best.e1rm * 0.95 }
+        val peak = if (home) same.filter { it.top <= perf.last().top }.maxOf { it.e1rm } else best.e1rm
+        val declining = without >= 2 && same.takeLast(2).all { it.e1rm < peak * 0.95 }
         // Верх плана держится, и расти по этому плану уже некуда.
-        val full = track == TrackType.TIME && ceiling != null && perf.last().e1rm >= ceiling
+        val full = ceiling != null && when (track) {
+            TrackType.TIME -> perf.last().e1rm >= ceiling
+            // Без отягощения расти выше верха диапазона некуда: дальше упражнение посложнее, а не разгрузка.
+            TrackType.BODYWEIGHT_REPS, TrackType.WEIGHT_REPS -> (home || perf.last().top == 0.0) && perf.last().avgReps >= ceiling
+            TrackType.CARDIO -> false
+        }
         val firstAt = regular.first().first.startedAt
         val lastAt = regular.last().first.startedAt
         val trend = when {
@@ -251,22 +298,29 @@ object Plateau {
         inProgram: Boolean,
         variant: Exercise?,
         now: Long = System.currentTimeMillis(),
+        /** Можно ли взять вес под другой диапазон: дома он какой есть, а без веса пересчитывать нечего. */
+        anyWeight: Boolean = true,
     ): StepKind {
         fun recent(kind: StepKind, weeks: Int) = steps.any {
             it.kind == kind.name && it.appliedAt >= now - weeks * WEEK &&
                 (it.exerciseId == exercise.id || kind == StepKind.WEEK)
         }
         val deloadedRecently = recent(StepKind.DELOAD, 6) || recent(StepKind.WEEK, 6)
-        val canRange = inProgram && exercise.trackType == TrackType.WEIGHT_REPS
+        val ranged = rangeTried(steps.filter { it.exerciseId == exercise.id }, now)
+        val canRange = inProgram && exercise.trackType == TrackType.WEIGHT_REPS && anyWeight
         val canVariant = inProgram && variant != null
         return when {
             !deloadedRecently -> StepKind.DELOAD
-            canRange && !recent(StepKind.RANGE, 12) -> StepKind.RANGE
+            canRange && !ranged -> StepKind.RANGE
             canVariant -> StepKind.VARIANT
             canRange -> StepKind.RANGE
             else -> StepKind.DELOAD
         }
     }
+
+    /** Другой диапазон за последние 12 недель уже был. */
+    fun rangeTried(steps: List<PlateauStepEntity>, now: Long): Boolean =
+        steps.any { it.kind == StepKind.RANGE.name && it.appliedAt >= now - 12 * WEEK }
 
     /**
      * Другой диапазон на 5 недель: в базовом из 8–12 в 5–8 (тяжелее), из 5–8 в 8–12;
@@ -322,8 +376,9 @@ object Plateau {
      */
     fun variantFor(exercise: Exercise, all: List<Exercise>, exclude: Set<String>): Exercise? {
         val muscle = exercise.primary.firstOrNull() ?: return null
+        val never = HomeKit.ladder(exercise.id) + HomeKit.byHand
         val pool = all.filter {
-            it.id != exercise.id && it.id !in exclude && it.trackType == exercise.trackType &&
+            it.id != exercise.id && it.id !in exclude && it.id !in never && it.trackType == exercise.trackType &&
                 it.primary.firstOrNull() == muscle && (!it.highImpact || exercise.highImpact)
         }
         return pool.sortedWith(

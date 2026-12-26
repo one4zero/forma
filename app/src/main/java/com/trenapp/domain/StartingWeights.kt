@@ -30,6 +30,7 @@ object StartingWeights {
         "front_squat" to 0.55,
         "goblet_squat" to 0.2,
         "romanian_deadlift" to 0.6,
+        "dumbbell_romanian_deadlift" to 0.2,
         "bulgarian_split_squat" to 0.1,
         "walking_lunge" to 0.1,
         "hip_thrust" to 0.8,
@@ -47,11 +48,29 @@ object StartingWeights {
     )
 
     private val lowerBody = setOf(
-        "deadlift", "barbell_back_squat", "front_squat", "goblet_squat", "romanian_deadlift",
+        "deadlift", "barbell_back_squat", "front_squat", "goblet_squat", "romanian_deadlift", "dumbbell_romanian_deadlift",
         "bulgarian_split_squat", "walking_lunge", "hip_thrust",
     )
 
     fun estimate(e: Exercise, profile: UserProfile, repsMin: Int, repsMax: Int): Double? {
+        val kg = guess(e, profile, repsMin, repsMax) ?: return null
+        val step = e.weightStep.takeIf { it > 0 } ?: 2.5
+        val minimum = minimum(e.equipment)
+        // Даже пустой гриф тяжеловат: ориентира «по вашему весу» нет, человек подберёт вес сам.
+        if (kg < minimum * BAR) return null
+        // Округляем вниз: начинать легче безопаснее.
+        return (floor(kg / step) * step).coerceAtLeast(minimum)
+    }
+
+    /** Пустой гриф заметно тяжелее ориентира: 8–10 чистых повторов с ним не выйдет. Нет ориентира — нет и мнения. */
+    fun barTooHeavy(e: Exercise, profile: UserProfile): Boolean {
+        val bar = minimum(e.equipment)
+        return bar > 1 && (guess(e, profile, 8, 10) ?: return false) < bar * BAR
+    }
+
+    private const val BAR = 0.8
+
+    private fun guess(e: Exercise, profile: UserProfile, repsMin: Int, repsMax: Int): Double? {
         val r = ratio[e.id] ?: return null
         var kg = profile.weightKg * r
         kg *= when (profile.experience) {
@@ -71,12 +90,7 @@ object StartingWeights {
             repsMin >= 12 -> 0.85
             else -> 1.0
         }
-        val step = e.weightStep.takeIf { it > 0 } ?: 2.5
-        val minimum = minimum(e.equipment)
-        // Даже пустой гриф тяжеловат: ориентира «по вашему весу» нет, человек подберёт вес сам.
-        if (kg < minimum * 0.8) return null
-        // Округляем вниз: начинать легче безопаснее.
-        return (floor(kg / step) * step).coerceAtLeast(minimum)
+        return kg
     }
 
     /** Легче снаряда не бывает: пустой гриф. */

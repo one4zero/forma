@@ -157,7 +157,10 @@ private fun MainScaffold() {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.LaunchedEffect(lifecycle) {
         // Облегчённые недели могли закончиться, пока приложение было свёрнуто.
-        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { container.programs.finishReentry() }
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            container.programs.finishReentry()
+            container.programs.restorePlace()
+        }
     }
     val openWorkout by com.trenapp.MainActivity.openWorkout.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openWorkout) {
@@ -371,6 +374,7 @@ private fun MainScaffold() {
                         else -> null
                     },
                     insteadOf = entry.arguments?.getString("from"),
+                    inWorkout = mode == PickMode.REPLACE_WORKOUT,
                     present = { now ->
                         when (mode) {
                             PickMode.REPLACE_WORKOUT -> now.workout?.exercises.orEmpty().map { it.exercise.id }.toSet()

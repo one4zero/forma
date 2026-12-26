@@ -32,7 +32,9 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val profileStore = ProfileStore(app)
     val exerciseImages = ExerciseImages(app)
     val exercises = ExerciseRepository(app, database.exerciseDao(), profileStore)
-    val programs = ProgramRepository(database.programDao(), database.exerciseDao(), profileStore, database.plateauDao())
+    /** Встроенные упражнения загружены: из них собирают программу. */
+    val exercisesSeeded: Job = scope.launch { exercises.seedIfNeeded() }
+    val programs = ProgramRepository(database.programDao(), database.exerciseDao(), profileStore, database.plateauDao()) { exercisesSeeded.join() }
     val workouts = WorkoutRepository(database, database.workoutDao(), database.programDao(), database.exerciseDao(), programs, profileStore, database.plateauDao())
     val plateau = com.trenapp.data.repo.PlateauRepository(
         database.workoutDao(), database.plateauDao(), database.programDao(), database.exerciseDao(), programs, profileStore,
@@ -115,7 +117,7 @@ class TrenApp : Application() {
         com.trenapp.ui.theme.Look.load(this)
         container = AppContainer(this, appScope)
         appScope.launch {
-            container.exercises.seedIfNeeded()
+            container.exercisesSeeded.join()
             if (BuildConfig.ACHIEVEMENTS) container.motivation.baselineAchievements()
         }
     }

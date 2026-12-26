@@ -319,6 +319,8 @@ fun AmountDialog(
     initialGrams: Double? = null,
     confirm: String = "Добавить",
     note: String? = null,
+    /** Выбор приёма пищи, если он ещё не известен. */
+    meal: (@Composable () -> Unit)? = null,
 ) {
     val start = initialGrams ?: if (food.servingGrams > 0) food.servingGrams else 100.0
     // Есть штуки — начинаем с одной штуки, граммы пересчитаются сами.
@@ -378,6 +380,7 @@ fun AmountDialog(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            meal?.invoke()
             TimeRow(time, onChange = { time = it; timeTouched = true })
             if (editing) {
                 Spacer(Modifier.height(8.dp))

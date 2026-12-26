@@ -29,6 +29,7 @@ object SettingsMerge {
         val settled = LinkedHashMap<String, WireRow>()
         var push = false
         val first = agreed[ONBOARDED] == null
+        val account = first && server[ONBOARDED]?.value != null
         (local.keys + agreed.keys + server.keys).sorted().forEach { key ->
             if (key in LISTS) {
                 val theirs = server[key]
@@ -58,6 +59,9 @@ object SettingsMerge {
                 settled[key] = theirs
                 val v = decode(theirs.value)
                 if (v != value) apply[key] = v
+            } else if (mine != null && account && theirs == null && key in SILENT) {
+                // В аккаунте это не записано, потому что там обычное значение: главнее оно, а не ответ новой анкеты.
+                apply[key] = null
             } else if (mine != null) {
                 rows[key] = if (mine.at == 0L) mine.copy(at = now) else mine
                 push = true
@@ -95,6 +99,9 @@ object SettingsMerge {
 
     private const val ONBOARDED = "onboarded"
     private const val PLAN = "plan_history"
+
+    /** Записываются, только когда отличаются от обычного: зал, без снаряжения, без акцента. */
+    private val SILENT = setOf("train_place", "home_gear", "train_accent")
     private val OPPOSITE = mapOf("fast_days_on" to "fast_days_off", "fast_days_off" to "fast_days_on")
     private val LISTS = OPPOSITE.keys + setOf("fast_periods", "hidden_tips", PLAN)
 

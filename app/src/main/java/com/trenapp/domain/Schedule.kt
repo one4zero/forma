@@ -2,9 +2,12 @@ package com.trenapp.domain
 
 import com.trenapp.data.db.ProgramEntity
 import com.trenapp.data.db.WorkoutSetEntity
+import com.trenapp.data.model.Accent
 import com.trenapp.data.model.Experience
 import com.trenapp.data.model.Goal
+import com.trenapp.data.model.HomeGear
 import com.trenapp.data.model.TrackType
+import com.trenapp.data.model.TrainPlace
 import com.trenapp.data.model.TrainingBreak
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.WorkoutExercise
@@ -86,14 +89,15 @@ fun ruPlural(n: Int, one: String, few: String, many: String): String {
 object WorkoutEstimate {
     private const val TRANSITION_MS = 60_000L
 
-    fun setMs(track: TrackType, set: WorkoutSetEntity, repsMin: Int): Long = when (track) {
+    /** @param sided подход делают на каждую сторону по очереди */
+    fun setMs(track: TrackType, set: WorkoutSetEntity, repsMin: Int, sided: Boolean = false): Long = when (track) {
         TrackType.TIME, TrackType.CARDIO -> (if (set.durationSec > 0) set.durationSec else repsMin).toLong() * 1000
         else -> ((if (set.reps > 0) set.reps else repsMin) * 4_000L).coerceIn(25_000L, 60_000L)
-    }
+    } * if (sided) 2 else 1
 
     private fun cycleMs(we: WorkoutExercise, set: WorkoutSetEntity): Long {
         val rest = if (we.exercise.trackType == TrackType.CARDIO) 0L else we.restSec * 1000L
-        return setMs(we.exercise.trackType, set, we.repsMin) + rest
+        return setMs(we.exercise.trackType, set, we.repsMin, we.exercise.id in HomeKit.sided) + rest
     }
 
     /**
@@ -145,7 +149,48 @@ object WorkoutEstimate {
 
 /** Программа собрана под старые данные профиля: что именно поменялось. */
 object ProgramFit {
-    fun changes(program: ProgramEntity, profile: UserProfile): List<String> = buildList {
+    /** Место, под которое собрана программа. До 1.7.0 его не записывали, а все программы были для зала. */
+    fun placeOf(program: ProgramEntity): TrainPlace = TrainPlace.entries.firstOrNull { it.name == program.place } ?: TrainPlace.GYM
+
+    fun gearText(gear: Set<HomeGear>): String =
+        if (gear.isEmpty()) "без снаряжения" else HomeGear.entries.filter { it in gear }.joinToString(", ") { it.title.lowercase() }
+
+    fun gearKey(gear: Set<HomeGear>): String = HomeGear.entries.filter { it in gear }.joinToString(",") { it.name }
+
+    fun accentOf(program: ProgramEntity): Accent = Accent.entries.firstOrNull { it.name == program.accent } ?: Accent.EVEN
+
+    fun gearOf(program: ProgramEntity) = HomeGear.entries.filter { it.name in program.gear.split(",") }.toSet()
+
+    /**
+     * Место могло потеряться, если программу правил телефон со старой версией. Домашнюю тогда узнаём так: в профиле дом,
+     * и всё в ней можно сделать тем, что там отмечено.
+     */
+    fun placeLost(program: ProgramEntity, profile: UserProfile, exercises: Collection<String>): Boolean =
+        program.place.isEmpty() && profile.place == TrainPlace.HOME && exercises.isNotEmpty() && exercises.all { HomeKit.has(it, profile.gear) }
+
+    /**
+     * Где и с чем занимаются по этой программе. В профиле место уже могли сменить, а программу оставить прежней:
+     * упражнения и веса в ней от этого не поменялись.
+     */
+    fun setupOf(program: ProgramEntity, profile: UserProfile, exercises: Collection<String>): Setup =
+        if (placeOf(program) == profile.place || placeLost(program, profile, exercises)) {
+            Setup.of(profile)
+        } else {
+            Setup(placeOf(program), gearOf(program), accentOf(program))
+        }
+
+    /** @param exercises что в программе: см. [placeLost] */
+    fun changes(program: ProgramEntity, profile: UserProfile, exercises: Collection<String> = emptyList()): List<String> = buildList {
+        if (!placeLost(program, profile, exercises)) {
+            val place = placeOf(program)
+            if (place != profile.place) {
+                add("место: ${place.title.lowercase()} → ${profile.place.title.lowercase()}")
+            } else if (place == TrainPlace.HOME && gearOf(program) != profile.gear) {
+                add("снаряжение: ${gearText(gearOf(program))} → ${gearText(profile.gear)}")
+            }
+            val accent = accentOf(program)
+            if (accent != profile.accent) add("акцент: ${accent.title} → ${profile.accent.title}")
+        }
         val goal = Goal.entries.firstOrNull { it.name == program.goal }
         if (goal != null && goal != profile.goal) add("цель: «${goal.short}» → «${profile.goal.short}»")
         val level = Experience.entries.firstOrNull { it.name == program.level }
@@ -157,7 +202,9 @@ object ProgramFit {
     }
 
     fun fingerprint(program: ProgramEntity, profile: UserProfile): String =
-        "${program.id}:${profile.goal}:${profile.experience}:${profile.daysPerWeek}:${profile.trainingBreak}"
+        "${program.id}:${profile.goal}:${profile.experience}:${profile.daysPerWeek}:${profile.trainingBreak}" +
+            // У тех, кто ничего из этого не выбирал, прежний ответ «оставить» остаётся в силе.
+            if (Setup.of(profile) == Setup()) "" else ":${profile.place}:${gearKey(profile.gear)}:${profile.accent}"
 }
 
 /** Что записывать в кардио кроме минут. */
@@ -172,6 +219,7 @@ object CardioFields {
     fun of(exerciseId: String): List<CardioField> = when (exerciseId) {
         "stationary_bike", "rowing_machine" -> listOf(CardioField.LEVEL, CardioField.DISTANCE)
         "elliptical" -> listOf(CardioField.LEVEL, CardioField.INCLINE)
+        "brisk_walk" -> listOf(CardioField.SPEED, CardioField.DISTANCE)
         else -> listOf(CardioField.SPEED, CardioField.INCLINE)
     }
 

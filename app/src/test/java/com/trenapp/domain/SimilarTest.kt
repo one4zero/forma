@@ -37,7 +37,7 @@ class SimilarTest {
         }
     }
 
-    private fun ids(id: String) = Similar.of(all.first { it.id == id }, all).map { it.exercise.id }
+    private fun ids(id: String) = all.first { it.id == id }.let { e -> Similar.of(e, HomeKit.swaps(e, all, Setup())).map { it.exercise.id } }
 
     @Test
     fun `bench press is replaced by other presses first`() {
