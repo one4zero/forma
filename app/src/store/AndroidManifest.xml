@@ -17,5 +17,7 @@
             android:name="ViewPermissionUsageActivity"
             android:targetActivity=".HealthRationaleActivity"
             tools:node="remove" />
+        <!-- Приносит библиотека Health Connect. -->
+        <service android:name="androidx.health.platform.client.impl.sdkservice.HealthDataSdkService" tools:node="remove" />
     </application>
 </manifest>
