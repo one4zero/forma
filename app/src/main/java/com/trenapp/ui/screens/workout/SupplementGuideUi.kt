@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.db.DayTotals
 import com.trenapp.domain.IntakeGuide
+import com.trenapp.domain.BodyAssessor
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.Supplement
 import com.trenapp.domain.SupplementAdvice
@@ -44,15 +45,18 @@ import kotlin.math.roundToInt
 /** Добавки, которые пьют каждый день, а сегодня ещё не отметили. */
 @Composable
 fun rememberDueSupplements(): List<Supplement> {
-    val repo = appContainer().nutrition
+    val container = appContainer()
+    val repo = container.nutrition
     val today = LocalDate.now().toEpochDay()
+    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
+    val adult = (profile?.age ?: 0) >= BodyAssessor.ADULT
     val entries by remember(today) { repo.supplementsBetween(today - 7, today) }.collectAsStateWithLifecycle(initialValue = emptyList())
-    return remember(entries, today) {
+    return remember(entries, today, adult) {
         val taken = entries
             .mapNotNull { e -> Supplement.byName(e.supplement)?.let { it to e.epochDay } }
             .groupBy({ it.first }, { it.second })
             .mapValues { it.value.toSet() }
-        SupplementGuide.due(taken, today)
+        SupplementGuide.due(taken, today, adult)
     }
 }
 

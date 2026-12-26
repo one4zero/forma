@@ -198,7 +198,7 @@ fun LevelScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             item(key = "how") {
                 Text(
                     t("Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. " +
-                        "Ступени посчитаны по открытым результатам соревнований OpenPowerlifting, для тренажёров их нет."),
+                        "Ступени посчитаны по открытым результатам соревнований OpenPowerlifting среди людей 18–39 лет, для тренажёров их нет."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 16.dp),

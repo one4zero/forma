@@ -4,19 +4,19 @@ KuwatUp gizlilik politikası
 
 # Kısaca
 
-Hesap açmazsanız kayıtlarınız telefonunuzda kalır. Google ile giriş yapmayı seçerseniz, kayıtlarınız tüm telefonlarınızda görünsün diye bir kopyası sunucuda saklanır. Uygulamada reklam, analiz aracı ve izleyici yoktur. Verileriniz satılmaz ve başkalarının amaçları için paylaşılmaz.
+Hesap açmazsanız kayıtlarınız telefonunuzda kalır, uygulama onları hiçbir yere göndermez. Google ile giriş yapmayı seçerseniz, kayıtlarınız tüm telefonlarınızda görünsün diye bir kopyası sunucuda saklanır. Uygulamada reklam, analiz aracı ve izleyici yoktur. Verileriniz satılmaz ve başkalarının amaçları için paylaşılmaz.
 
 # Kim sorumlu
 
-KuwatUp bağımsız bir geliştirici tarafından yapılır. Geliştiricinin adı uygulamanın Google Play sayfasında yer alır. Verilerinizle ilgili soru ve talepler için: {contact}
+KuwatUp, Google Play'de Ilm Apps adıyla yer alan bağımsız bir geliştirici tarafından yapılır. Verilerinizle ilgili soru ve talepler için: {contact}
 
 # Neleri kaydedersiniz
 
-Profil: ad, cinsiyet, doğum yılı, boy, hedef ve ekipman. Antrenmanlar: egzersizler, ağırlıklar, tekrarlar, süre, notlar ve nasıl hissettiğiniz. Beslenme: besinler, su ve takviyeler. Vücut ağırlığı ve ölçüler. Oruç günleri. Bunların hepsini siz girersiniz; her kaydı değiştirebilir veya silebilirsiniz.
+Profil: ad, cinsiyet, doğum yılı, boy, hedef, aylık hedef, deneyim, antrenmana verilen ara, aktivite, program günleri, yer ve ekipman. 18 yaşından küçükseniz uygulama yaşınızdan yaklaşık bir doğum tarihi hesaplar. Antrenmanlar: egzersizler, ağırlıklar, tekrarlar, süre, notlar ve nasıl hissettiğiniz. Beslenme: besinler, su ve takviyeler. Vücut ağırlığı ve ölçüler. Oruç günleri ve oruç vakitlerinin nasıl hesaplandığı. Geri kalanını siz girersiniz; her kaydı değiştirebilir veya silebilirsiniz.
 
 # Nabız
 
-Bluetooth göğüs bandı bağlarsanız uygulama antrenman sırasında nabzı ondan okur. Bandı ararken konumunuz belirlenmez. GitHub üzerinden dağıtılan sürümde nabız Health Connect'ten de alınabilir: uygulama yalnızca nabzı, yalnızca kardiyo süresi için okur ve oraya hiçbir şey yazmaz. Ortalama ve en yüksek nabız antrenmanla birlikte kaydedilir. Bu veriler reklam, sigorta, kredi veya kişi değerlendirmesi için kullanılmaz. Health Connect'ten alınan bilgiler, sınırlı kullanım şartları dahil olmak üzere Health Connect izin politikasına uygun kullanılır.
+Bluetooth göğüs bandı bağlarsanız uygulama antrenman sırasında nabzı ondan okur. Bandı ararken konumunuz belirlenmez. GitHub üzerinden dağıtılan sürümde nabız Health Connect'ten de alınabilir: uygulama yalnızca nabzı okur, onu yalnızca kardiyo süresi için kullanır ve oraya hiçbir şey yazmaz. Ortalama ve en yüksek nabız antrenmanla birlikte kaydedilir. Bu veriler reklam, sigorta, kredi veya kişi değerlendirmesi için kullanılmaz. Health Connect'ten alınan bilgiler, sınırlı kullanım şartları dahil olmak üzere Health Connect izin politikasına uygun kullanılır.
 
 # Konum
 
@@ -24,13 +24,13 @@ Bluetooth göğüs bandı bağlarsanız uygulama antrenman sırasında nabzı on
 
 # Hesap
 
-Giriş yapmak isteğe bağlıdır; uygulamanın bazı sürümlerinde hiç yoktur. Giriş yaptıktan sonra yukarıda sayılan kayıtlar, nabız, oruç günleri ve yaklaşık koordinatlarıyla şehir sunucuya gönderilir. Bunlar yalnızca telefonlarınızı eşitlemek için gereklidir. Ses ayarları, nabız bandı ve izinler her telefonun kendisinde kalır.
+Giriş yapmak isteğe bağlıdır. Giriş yaptıktan sonra yukarıda sayılan kayıtlar, antrenman programı, nabız, oruç günleri ve yaklaşık koordinatlarıyla şehir sunucuya gönderilir. Bunlar yalnızca telefonlarınızı eşitlemek için gereklidir. Ses ayarları, nabız bandı ve izinler her telefonun kendisinde kalır.
 
-Kayıtlar, bir Google hizmeti olan Cloud Firestore'da, Avrupa Birliği'nde saklanır. Girişi, ABD'deki bir Google hizmeti olan Firebase Authentication yönetir: adınızı, e-postanızı ve hesap numaranızı saklar; güvenlik için IP adresini ve uygulama bilgilerini geçici olarak kaydeder. Google bu verileri geliştirici adına işler. Bağlantı şifrelidir, veriler sunucularda da şifreli saklanır. Diğer kullanıcılar kayıtlarınızı göremez. Geliştirici kayıtları yalnızca sizin isteğinizle veya bir arızayı gidermek için açar.
+Kayıtlar, bir Google hizmeti olan Cloud Firestore'da, Avrupa Birliği'nde saklanır. Girişi, ABD'deki bir Google hizmeti olan Firebase Authentication yönetir: adınızı, e-postanızı, Google profil fotoğrafınızın bağlantısını, hesap numaranızı ve son giriş zamanını saklar; güvenlik için IP adresini ve uygulama bilgilerini geçici olarak kaydeder. Google bu verileri geliştirici adına işler. Bağlantı şifrelidir, veriler sunucularda da şifreli saklanır. Diğer kullanıcılar kayıtlarınızı göremez. Geliştirici kayıtları yalnızca sizin isteğinizle veya bir arızayı gidermek için açar.
 
 # Android yedeği
 
-Telefonunuzda yedekleme açıksa Android, kayıtlarınızın bir kopyasını Google hesabınızda kendisi saklar. Bu kopya şifrelidir ve yalnızca siz kullanabilirsiniz. Telefon ayarlarında Google, Yedekleme bölümünden kapatabilirsiniz.
+Telefonunuzda yedekleme açıksa Android, kayıtlarınızın bir kopyasını Google hesabınızda kendisi saklar. Bu kopya şifrelidir; Android 9 ve üzerinde ekran kilidi varsa onu yalnızca siz okuyabilirsiniz. Android 12 ve üzerinde ekran kilidi yoksa kopya oluşturulmaz. Telefon ayarlarında Google, Yedekleme bölümünden kapatabilirsiniz.
 
 # Dosyalar ve resimler
 
@@ -42,17 +42,17 @@ Telefonda: siz kaydı veya uygulamayı silene kadar. Sunucuda: siz hesabı silen
 
 # Nasıl silinir
 
-Uygulamada: Profil, Hesap, Hesabı sil. Kayıtlar, ad ve e-posta hemen silinir. Sunucuda teknik bir işaret kalır: iç numara ve silme zamanı; içinde kayıt, ad veya e-posta yoktur. Bu işaret, başka bir telefondaki eski girişin silinen verileri yeniden yazmasını önler. Giriş hizmetinin yedeklerindeki kopyalar 180 gün içinde silinir.
+Uygulamada: Profil, Ayarlar, Hesap, Hesabı sil. Kayıtlar, ad ve e-posta hemen silinir. Sunucuda süresiz olarak teknik bir işaret kalır: hesap numarası ve silme zamanı; içinde kayıt, ad veya e-posta yoktur. Bu işaret, başka bir telefondaki eski girişin silinen verileri yeniden yazmasını önler. Google yedeklerindeki kopyalar 180 gün içinde silinir.
 
 Uygulama olmadan: “Kim sorumlu” bölümündeki adrese yazın, verileri 30 gün içinde sileriz. Telefondaki kayıtlar uygulamayla birlikte silinir.
 
 # Haklarınız
 
-Verilerinizi uygulamada görebilir, dosya olarak dışa aktarabilir, düzeltebilir, silebilir ve hesaptan çıkarak ya da hesabı silerek onayınızı istediğiniz an geri alabilirsiniz. Uygulama eskisi gibi çalışmaya devam eder.
+Verilerinizi uygulamada görebilir, dosya olarak dışa aktarabilir, düzeltebilir ve silebilirsiniz. Onayınızı istediğiniz an geri alabilirsiniz: hesabı sildiğinizde kayıtlar sunucudan silinir. Yalnızca hesaptan çıkarsanız yeni kayıtlar sunucuya gönderilmez, ancak daha önce kaydedilenler orada kalır. Her iki durumda da uygulama eskisi gibi çalışmaya devam eder.
 
 # Yaş
 
-Uygulama 18 yaş ve üzeri kişiler içindir.
+Uygulama 16 yaş ve üzeri kişiler içindir; daha küçüklere hesap sunmuyoruz. 16 yaşından küçük birinin kayıtlarının sunucuya ulaştığını öğrenirsek sileriz. Bunu “Kim sorumlu” bölümündeki adrese bildirebilirsiniz. Uygulama, 18 yaşından küçüklere kilo vermek için daha az yemeyi önermez ve vücut değerlendirmesi yapmaz.
 
 # Sağlık
 

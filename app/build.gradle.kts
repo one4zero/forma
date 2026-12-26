@@ -48,8 +48,8 @@ android {
         applicationId = "com.kuwatup.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 40
-        versionName = "1.8.0"
+        versionCode = 41
+        versionName = "1.8.1"
         buildConfigField("boolean", "ACHIEVEMENTS", "$achievements")
         // Вкладка «Советы» в «Прогрессе» выключена, пока её не переделают. Код и тексты на месте. Прежде чем включать:
         // страницу о беременности человек должен открывать сам, а не получать из-за пола в анкете.

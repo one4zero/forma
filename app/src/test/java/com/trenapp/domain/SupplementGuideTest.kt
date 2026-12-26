@@ -22,6 +22,9 @@ class SupplementGuideTest {
         assertTrue("уже принят", SupplementGuide.due(mapOf(c to setOf(97L, 98L, 99L, 100L)), today).isEmpty())
         assertTrue("два раза ещё не привычка", SupplementGuide.due(mapOf(c to setOf(98L, 99L)), today).isEmpty())
         assertTrue("давно бросили", SupplementGuide.due(mapOf(c to setOf(80L, 81L, 82L, 92L)), today).isEmpty())
+        assertTrue("до 18 лет про креатин молчим", SupplementGuide.due(mapOf(c to setOf(93L, 96L, 99L)), today, adult = false).isEmpty())
+        val d = Supplement.VITAMIN_D
+        assertEquals("витамин мог назначить врач", listOf(d), SupplementGuide.due(mapOf(d to setOf(93L, 96L, 99L)), today, adult = false))
         assertTrue("предтреник не каждый день", SupplementGuide.due(mapOf(Supplement.PREWORKOUT to setOf(97L, 98L, 99L)), today).isEmpty())
     }
 

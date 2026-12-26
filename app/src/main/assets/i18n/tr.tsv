@@ -1,5 +1,5 @@
 Зачем KuwatUp пульс	KuwatUp nabzı neden kullanır
-KuwatUp читает только пульс и только за время кардио: ходьбы, бега, велотренажёра. По нему у подхода появляются средний и максимальный пульс, они видны в истории тренировок и в выгрузке.	KuwatUp yalnızca nabzı ve yalnızca kardiyo sırasında okur: yürüyüş, koşu, kondisyon bisikleti. Böylece sette ortalama ve en yüksek nabız görünür, bunlar antrenman geçmişinde ve dışa aktarılan dosyada da yer alır.
+KuwatUp читает только пульс и использует его только за время кардио: ходьбы, бега, велотренажёра. По нему у подхода появляются средний и максимальный пульс, они видны в истории тренировок и в выгрузке.	KuwatUp yalnızca nabzı okur ve onu yalnızca kardiyo süresi için kullanır: yürüyüş, koşu, kondisyon bisikleti. Böylece sette ortalama ve en yüksek nabız görünür, bunlar antrenman geçmişinde ve dışa aktarılan dosyada da yer alır.
 Пульс хранится вместе с тренировками на этом телефоне. Если вы вошли в аккаунт KuwatUp, он вместе с ними уходит на сервер Google в Европе, чтобы записи были на всех ваших телефонах. Другим людям и компаниям приложение его не передаёт. В Health Connect приложение ничего не пишет. Если в телефоне включено резервное копирование, он попадёт и в копию вашего аккаунта Google. Доступ можно отозвать в любой момент в настройках Health Connect.	Nabız, bu telefonda antrenmanlarınızla birlikte saklanır. KuwatUp hesabına giriş yaptıysanız, kayıtlarınız tüm telefonlarınızda olsun diye antrenmanlarla birlikte Avrupa'daki bir Google sunucusuna gönderilir. Uygulama onu başka kişilere veya şirketlere aktarmaz. Health Connect'e hiçbir şey yazmaz. Telefonda yedekleme açıksa nabız, Google hesabınızdaki kopyaya da girer. Erişimi istediğiniz zaman Health Connect ayarlarından geri alabilirsiniz.
 Понятно	Anladım
 Политика конфиденциальности	Gizlilik politikası
@@ -20,7 +20,7 @@ KuwatUp читает только пульс и только за время к�
 - «Дома» — тренировка дома со своим снаряжением: веса и повторы с тренировками в зале напрямую не сравнивай.	- “Evde”: evde kendi ekipmanımla yapılan antrenman; ağırlık ve tekrarlar salondakilerle doğrudan kıyaslanamaz.
 - «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката.	- “Oruçluyken”: oruç gününde imsak ile gün batımı arasında, yemeden ve içmeden yapılan antrenman. Oruç günlerinde öğünler imsaktan önceki sahur ve gün batımından sonraki iftardır.
 - Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом.	- Öğün saati, kaydın girildiği ya da benim belirttiğim saattir. “Saat belirtilmedi”: kayıt sonradan girildi.
-- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель.	- Günlük kalori ve makro hedefini uygulama, Mifflin-St Jeor formülüyle ve amacıma göre ayarlayarak hesapladı.
+- Норма калорий и БЖУ рассчитана приложением по полу, возрасту, росту, весу и активности с поправкой на цель.	- Günlük kalori ve makro hedefini uygulama cinsiyet, yaş, boy, kilo ve aktiviteye göre hesaplar, amaca göre düzeltir.
 ## Профиль	## Profil
 - Пол: {0}, возраст {1}, рост {2} см, вес {3} кг	- Cinsiyet: {0}, yaş {1}, boy {2} cm, kilo {3} kg
 мужской	erkek
@@ -360,6 +360,9 @@ Google не передал вход. Попробуйте ещё раз	Google g
 Вес на обеих ногах. Самое широкое место, всегда одна и та же нога.	Ağırlık iki ayakta. En geniş yerden, her zaman aynı bacaktan ölçün.
 Лента сразу под кадыком. Плечи опущены, взгляд прямо.	Mezura âdemelmasının hemen altında. Omuzlar aşağıda, bakış karşıda.
 Лента посередине шеи. Плечи опущены, взгляд прямо.	Mezura boynun ortasında. Omuzlar aşağıda, bakış karşıda.
+Без дефицита: до 18 лет есть меньше ради веса не стоит	Kalori açığı yok: 18 yaşından önce kilo vermek için daha az yemek doğru değil
+Без дефицита: вес и так ниже обычного для вашего роста	Kalori açığı yok: kilonuz zaten boyunuza göre normalin altında
+Без дефицита: после 65 лет худеть при таком весе не стоит	Kalori açığı yok: 65 yaşından sonra bu kiloda zayıflamak önerilmez
 До 18 лет оценку не показываем	18 yaşından önce değerlendirme göstermiyoruz
 Тело ещё растёт, и взрослые мерки ему не подходят. Записывать замеры можно: будет видно, как меняются ваши числа.	Vücut hâlâ büyüyor ve yetişkin ölçütleri ona uymuyor. Ölçülerinizi yine de kaydedebilirsiniz: sayılarınızın nasıl değiştiğini görürsünüz.
 {0} см	{0} cm
@@ -661,7 +664,7 @@ Diyanet, Турция	Diyanet, Türkiye
 Овощи и фрукты	Sebze ve meyve
 Полезные жиры	Sağlıklı yağlar
 Калории на сегодня набраны, а белка не хватает {0} г. Если голодно, подойдёт нежирный белок: творог, рыба, яичные белки.	Bugünün kalorisi tamam, ama {0} g protein eksik. Açsanız yağsız protein uygun olur: lor peyniri, balık, yumurta akı.
-Норма на сегодня набрана. Если захочется есть, выбирайте овощи.	Bugünün hedefi tamam. Canınız yine yemek isterse sebze seçin.
+Норма на сегодня набрана. Если голодны, поешьте ещё: подойдут овощи и белок.	Bugünün hedefi tamam. Açsanız biraz daha yiyin: sebze ve protein uygun olur.
 Белка не хватает сильнее всего: {0} г. Упор на нежирное мясо, рыбу, творог.	En çok protein eksik: {0} g. Önceliği yağsız ete, balığa ve lor peynirine verin.
 Белка осталось добрать {0} г.	Tamamlanacak protein: {0} g.
 Белок почти добран, можно есть по вкусу в пределах калорий.	Protein neredeyse tamam, kalori sınırı içinde dilediğinizi yiyebilirsiniz.
@@ -775,7 +778,7 @@ JSON не читается: проверьте скобки, кавычки и �
 На {0} — около {1} ккал	Sırada {0}: yaklaşık {1} kcal
 В том числе {0} г белка. 	Bunun {0} g kadarı protein olsun. 
 Вчера плюс {0} ккал	Dün {0} kcal fazla
-Голодать сегодня не нужно: уложитесь в норму, можно на 100–200 ккал меньше. Один перебор результат не портит, вредят только регулярные.	Bugün aç kalmanız gerekmez: hedefinize uyun, isterseniz 100–200 kcal az yiyin. Tek seferlik fazlalık sonucu bozmaz, yalnızca sürekli olanı zarar verir.
+Голодать сегодня не нужно: просто держитесь нормы. Один перебор результат не портит, вредят только регулярные.	Bugün aç kalmanız gerekmez: hedefinize uymanız yeter. Tek seferlik fazlalık sonucu bozmaz, yalnızca sürekli olanı zarar verir.
 Вчера минус {0} ккал	Dün {0} kcal eksik
 Для набора это слишком мало: мышцам не из чего расти. Сегодня доешьте норму полностью.	Kas kazanmak için bu çok az: kasların büyümesi için yeterli malzeme olmaz. Bugün hedefinizi tamamen doldurun.
 Слишком большой дефицит мешает мышцам и сну, а потом тянет сорваться. Сегодня ешьте по норме.	Çok büyük kalori açığı kaslara ve uykuya zarar verir, sonra da kendinizi tutmak zorlaşır. Bugün hedefiniz kadar yiyin.
@@ -1739,7 +1742,7 @@ KuwatUp-итоги-{0}	KuwatUp-özet-{0}
 Рост	Boy
 см	cm
 кг	kg
-Возраст от 18 до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.	Yaş 18–90, boy 120–230 cm, kilo 35–250 kg arasında olmalı.
+Возраст от {0} до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.	Yaş {0}–90, boy 120–230 cm, kilo 35–250 kg arasında olmalı.
 Какая у вас цель?	Hedefiniz nedir?
 От цели зависят калории, белок и схема повторений.	Kalori, protein ve tekrar düzeni hedefe bağlıdır.
 Какой у вас опыт?	Deneyiminiz ne düzeyde?
@@ -1777,11 +1780,12 @@ KuwatUp-итоги-{0}	KuwatUp-özet-{0}
 Одни записи на всех телефонах	Tüm telefonlarda aynı kayıtlar
 Войдите через Google, и тренировки, программа, питание, вес и профиль появятся на каждом вашем телефоне. Записи с этого телефона добавятся к аккаунту.	Google ile giriş yapın: antrenmanlar, program, beslenme, kilo ve profil her telefonunuzda görünsün. Bu telefondaki kayıtlar hesaba eklenir.
 Без интернета всё работает как раньше: изменения уйдут, когда вы откроете приложение со связью.	İnternet olmadan her şey eskisi gibi çalışır: değişiklikler, uygulamayı bağlantı varken açtığınızda gönderilir.
+Войти можно с {0} лет. Без аккаунта всё работает так же, записи остаются на этом телефоне.	{0} yaşından itibaren giriş yapabilirsiniz. Hesap olmadan da her şey aynı şekilde çalışır, kayıtlarınız bu telefonda kalır.
 Вхожу…	Giriş yapılıyor…
 Войти через Google	Google ile giriş yap
 Синхронизировать	Eşitle
 Что хранится в аккаунте	Hesapta neler saklanır
-Тренировки с пульсом и заметками, программа, дневник питания, вода, добавки, вес и замеры, профиль, дни поста и город с примерными координатами, точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Почту и имя хранит служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои.	Nabız ve notlarla antrenmanlar, program, beslenme günlüğü, su, takviyeler, kilo ve ölçüler, profil, oruç günleri ve yaklaşık 5 km hassasiyetli koordinatlarıyla şehir. Kayıtlar Avrupa'daki bir Google sunucusunda durur, diğer kullanıcılar göremez. E-posta ve adı Google giriş hizmeti saklar. Ses, nabız bandı ve izinler her telefonda ayrıdır.
+Тренировки с пульсом и заметками, программа, дневник питания, вода, добавки, вес и замеры, профиль, дни поста и город с примерными координатами, точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Имя, почту и ссылку на фото профиля хранит служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои.	Nabız ve notlarla antrenmanlar, program, beslenme günlüğü, su, takviyeler, kilo ve ölçüler, profil, oruç günleri ve yaklaşık 5 km hassasiyetli koordinatlarıyla şehir. Kayıtlar Avrupa'daki bir Google sunucusunda durur, diğer kullanıcılar göremez. Adınızı, e-postanızı ve profil fotoğrafınızın bağlantısını Google giriş hizmeti saklar. Ses, nabız bandı ve izinler her telefonda ayrıdır.
 Выйти	Çıkış yap
 Удалить аккаунт	Hesabı sil
 Выйти из аккаунта?	Hesaptan çıkılsın mı?
@@ -1866,10 +1870,10 @@ KuwatUp-тренировки-{0}.csv	KuwatUp-antrenmanlar-{0}.csv
 KuwatUp не медицинское изделие: не ставит диагнозов и не лечит. При болезнях, беременности и постоянных лекарствах до тренировок, диеты, поста и добавок посоветуйтесь с врачом.	KuwatUp tıbbi cihaz değildir: teşhis koymaz ve tedavi etmez. Bir hastalığınız varsa, hamileyseniz veya düzenli ilaç kullanıyorsanız antrenman, diyet, oruç ve takviyelerden önce doktorunuza danışın.
 Не сейчас	Şimdi değil
 Что уйдёт в аккаунт	Hesaba neler gider
-KuwatUp будет хранить на сервере Google в Европе ваши записи: тренировки с пульсом и заметками, питание, воду, добавки, вес и замеры, профиль (имя, пол, год рождения, рост), дни поста и город с примерными координатами.	KuwatUp kayıtlarınızı Avrupa'daki bir Google sunucusunda saklar: nabız ve notlarla antrenmanlar, beslenme, su, takviyeler, kilo ve ölçüler, profil (ad, cinsiyet, doğum yılı, boy), oruç günleri ve yaklaşık koordinatlarıyla şehir.
+KuwatUp будет хранить на сервере Google в Европе ваши записи: тренировки с пульсом и заметками, программу, питание, воду, добавки, вес и замеры, профиль (имя, пол, год рождения, рост, цель, опыт, активность, место и снаряжение), дни поста и город с примерными координатами.	KuwatUp kayıtlarınızı Avrupa'daki bir Google sunucusunda saklar: nabız ve notlarla antrenmanlar, program, beslenme, su, takviyeler, kilo ve ölçüler, profil (ad, cinsiyet, doğum yılı, boy, hedef, deneyim, aktivite, yer ve ekipman), oruç günleri ve yaklaşık koordinatlarıyla şehir.
 Это нужно только для того, чтобы записи были на всех ваших телефонах. Они уходят после входа и при каждом изменении. Рекламы нет, данные не продаются и не передаются.	Bu yalnızca kayıtlarınızın tüm telefonlarınızda olması için gereklidir. Giriş yaptıktan sonra ve her değişiklikte gönderilir. Reklam yoktur, veriler satılmaz ve aktarılmaz.
-Имя и почту хранит служба входа Google в США. Удалить всё можно в любой момент: «Профиль», «Аккаунт», «Удалить аккаунт».	Adınızı ve e-postanızı ABD'deki Google giriş hizmeti saklar. Her şeyi istediğiniz zaman silebilirsiniz: Profil, Hesap, Hesabı sil.
-Входя, вы соглашаетесь на это.	Giriş yaparak bunu kabul edersiniz.
+Имя, почту и ссылку на фото профиля хранит служба входа Google в США. Удалить всё можно в любой момент: «Профиль», «Настройки», «Аккаунт», «Удалить аккаунт».	Adınızı, e-postanızı ve profil fotoğrafınızın bağlantısını ABD'deki Google giriş hizmeti saklar. Her şeyi istediğiniz zaman silebilirsiniz: Profil, Ayarlar, Hesap, Hesabı sil.
+Входя, вы соглашаетесь на это и подтверждаете, что вам есть {0} лет.	Giriş yaparak bunu kabul eder ve en az {0} yaşında olduğunuzu onaylarsınız.
 Проверьте число: {0}	Sayıyı kontrol edin: {0}
 {0}: было {1}, теперь {2} см.	{0}: önce {1}, şimdi {2} cm.
 Всё верно?	Her şey doğru mu?
@@ -1891,9 +1895,6 @@ KuwatUp будет хранить на сервере Google в Европе в�
 Изменить	Düzenle
 Норма на день	Günlük hedef
 Вода {0} л, клетчатка {1} г	Su {0} l, lif {1} g
-Без дефицита: до 18 лет есть меньше ради веса не стоит	Kalori açığı yok: 18 yaşına kadar kilo için az yemek doğru değil
-Без дефицита: вес и так ниже обычного для вашего роста	Kalori açığı yok: kilonuz zaten boyunuza göre normalin altında
-Без дефицита: после 65 лет худеть при таком весе не стоит	Kalori açığı yok: 65 yaşından sonra bu kiloda zayıflamak önerilmez
 План	Plan
 Цель	Hedef
 График	Takvim
@@ -1964,6 +1965,8 @@ Bluetooth выключен	Bluetooth kapalı
 Работает без интернета и без аккаунта: записи хранятся на этом телефоне.	İnternetsiz ve hesapsız çalışır: kayıtlar bu telefonda saklanır.
 Если войти через Google, они синхронизируются между вашими телефонами.	Google ile giriş yaparsanız telefonlarınız arasında eşitlenirler.
 Если в телефоне включено резервное копирование, Android хранит копию в вашем аккаунте Google.	Telefonda yedekleme açıksa Android, Google hesabınızda bir kopya saklar.
+Написать разработчику	Geliştiriciye yaz
+Почтового приложения нет. Адрес скопирован	E-posta uygulaması yok. Adres kopyalandı
 Новые версии	Yeni sürümler
 APK и что изменилось, на GitHub	APK ve değişiklikler GitHub'da
 Фигура с мышцами	Kaslı figür
@@ -2090,7 +2093,7 @@ Android при этом пишет «KuwatUp поверх других прил�
 нет данных	veri yok
 , до «{0}» ещё {1}	, “{0}” için {1} daha
 вы здесь	buradasınız
-Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. Ступени посчитаны по открытым результатам соревнований OpenPowerlifting, для тренажёров их нет.	Bu ekrandaki kilogramlar tek tekrar maksimumunuzdur. Uygulama bunu 15 tekrara kadar olan setlerinizden hesaplar. Seviyeler OpenPowerlifting'in açık yarışma sonuçlarından hesaplanmıştır, makineler için yoktur.
+Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. Ступени посчитаны по открытым результатам соревнований OpenPowerlifting среди людей 18–39 лет, для тренажёров их нет.	Bu ekrandaki kilogramlar tek tekrar maksimumunuzdur. Uygulama bunu 15 tekrara kadar olan setlerinizden hesaplar. Seviyeler OpenPowerlifting'in 18–39 yaş arası kişilere ait açık yarışma sonuçlarından hesaplanmıştır, makineler için yoktur.
 Сколько нужно при вашем весе {0} кг, за один раз. У гантелей вес одной.	{0} kg vücut ağırlığınız için tek tekrarda gereken ağırlık. Dambılda tek dambılın ağırlığıdır.
 Подходов пока нет	Henüz set yok
 Есть, у вас {0}	Tamam, sizde {0}

@@ -85,6 +85,7 @@ class AppContainer(app: Application, scope: CoroutineScope) {
             }
         }
         scope.launch { profileStore.bindPhone() }
+        scope.launch { profileStore.dateMinor() }
         scope.launch {
             profileStore.signals.collect { (sound, vibration) ->
                 signals.soundOn = sound

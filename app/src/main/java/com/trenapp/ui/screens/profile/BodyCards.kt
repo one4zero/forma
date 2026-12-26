@@ -232,7 +232,7 @@ internal fun MeasuresCard(data: BodyData, lime: Boolean, onOpen: (BodySite) -> U
         // Меряют не всё сразу: общая дата верна, только если все числа одного дня.
         val same = day != null && data.last.keys.all { s -> measures.last { s in it.cm }.day == day }
         HeadLine(t("Замеры"), if (day == null) "" else if (same) t("{0}, см", measureDay(day, data.today)) else t("последние, см"), MaterialTheme.typography.titleLarge)
-        val note = if (measures.isEmpty()) t("Хватит и одной талии: по ней оценка станет точнее. Остальное покажет, где тело меняется.") else data.conclusion
+        val note = if (measures.isEmpty()) t("Хватит и одной талии: по ней оценка станет точнее. Остальное покажет, где тело меняется.").takeIf { data.view.bmi != null } else data.conclusion
         if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp))
         if (data.last.isNotEmpty()) SiteGrid(data, onOpen, Modifier.padding(top = 8.dp))
         // Если с разных дней, срок виден у самого места.

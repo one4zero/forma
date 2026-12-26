@@ -19,13 +19,18 @@ data class NutritionTargets(
 
 /**
  * Норма калорий и БЖУ.
- * Базовый обмен считается по формуле Миффлина — Сан Жеора. К коэффициенту бытовой
+ * Базовый обмен считается по формуле Миффлина — Сан Жеора, до 18 лет по уравнению Henry (2005) для 10–18 лет:
+ * Миффлин выведен на взрослых и растущему человеку занижает норму. К коэффициенту бытовой
  * активности добавляется 0,04 за каждую тренировку в неделю. Затем применяется
  * поправка на цель.
  */
 object NutritionCalculator {
 
     fun bmr(sex: Sex, weightKg: Double, heightCm: Int, age: Int): Double {
+        if (age < BodyAssessor.ADULT) {
+            val m = heightCm / 100.0
+            return if (sex == Sex.MALE) 15.6 * weightKg + 266 * m + 299 else 9.4 * weightKg + 249 * m + 462
+        }
         val base = 10 * weightKg + 6.25 * heightCm - 5 * age
         return if (sex == Sex.MALE) base + 5 else base - 161
     }

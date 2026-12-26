@@ -1,5 +1,5 @@
 Зачем KuwatUp пульс	Why KuwatUp uses your heart rate
-KuwatUp читает только пульс и только за время кардио: ходьбы, бега, велотренажёра. По нему у подхода появляются средний и максимальный пульс, они видны в истории тренировок и в выгрузке.	KuwatUp reads only your heart rate, and only during cardio: walking, running, stationary bike. It gives a set its average and maximum heart rate, which you see in the workout history and in exports.
+KuwatUp читает только пульс и использует его только за время кардио: ходьбы, бега, велотренажёра. По нему у подхода появляются средний и максимальный пульс, они видны в истории тренировок и в выгрузке.	KuwatUp reads only your heart rate, and uses it only during cardio: walking, running, stationary bike. It gives a set its average and maximum heart rate, which you see in the workout history and in exports.
 Пульс хранится вместе с тренировками на этом телефоне. Если вы вошли в аккаунт KuwatUp, он вместе с ними уходит на сервер Google в Европе, чтобы записи были на всех ваших телефонах. Другим людям и компаниям приложение его не передаёт. В Health Connect приложение ничего не пишет. Если в телефоне включено резервное копирование, он попадёт и в копию вашего аккаунта Google. Доступ можно отозвать в любой момент в настройках Health Connect.	Heart rate is kept with your workouts on this phone. If you are signed in to a KuwatUp account, it goes with them to a Google server in Europe so that your records are on all your phones. The app does not pass it to other people or companies. It writes nothing to Health Connect. If backup is turned on in the phone, heart rate is also included in the copy in your Google account. You can revoke access at any time in the Health Connect settings.
 Понятно	Got it
 Политика конфиденциальности	Privacy policy
@@ -20,7 +20,7 @@ KuwatUp читает только пульс и только за время к�
 - «Дома» — тренировка дома со своим снаряжением: веса и повторы с тренировками в зале напрямую не сравнивай.	- “At home” is a workout at home with my own equipment: do not compare its weights and reps directly with gym workouts.
 - «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката.	- “Fasting” is a workout between dawn and sunset on a fasting day, without food or water. On fasting days the meals are suhoor before dawn and iftar after sunset.
 - Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом.	- Meal time is when the entry was made or the time I set myself. “Time not specified” means the entry was added later.
-- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель.	- The calorie and macro target is calculated by the app with the Mifflin-St Jeor formula, adjusted for the goal.
+- Норма калорий и БЖУ рассчитана приложением по полу, возрасту, росту, весу и активности с поправкой на цель.	- The calorie and macro target is calculated by the app from sex, age, height, weight and activity, adjusted for the goal.
 ## Профиль	## Profile
 - Пол: {0}, возраст {1}, рост {2} см, вес {3} кг	- Sex: {0}, age {1}, height {2} cm, weight {3} kg
 мужской	male
@@ -360,6 +360,9 @@ Google не передал вход. Попробуйте ещё раз	Google d
 Вес на обеих ногах. Самое широкое место, всегда одна и та же нога.	Weight on both legs. The widest spot, always on the same leg.
 Лента сразу под кадыком. Плечи опущены, взгляд прямо.	Tape right below the Adam's apple. Shoulders down, look straight ahead.
 Лента посередине шеи. Плечи опущены, взгляд прямо.	Tape around the middle of the neck. Shoulders down, look straight ahead.
+Без дефицита: до 18 лет есть меньше ради веса не стоит	No deficit: under 18, eating less to lose weight is not a good idea
+Без дефицита: вес и так ниже обычного для вашего роста	No deficit: your weight is already below the usual range for your height
+Без дефицита: после 65 лет худеть при таком весе не стоит	No deficit: after 65, losing weight is not advised at your weight
 До 18 лет оценку не показываем	No assessment under 18
 Тело ещё растёт, и взрослые мерки ему не подходят. Записывать замеры можно: будет видно, как меняются ваши числа.	Your body is still growing, and adult standards don't fit it. You can still log measurements and see how your own numbers change.
 {0} см	{0} cm
@@ -661,7 +664,7 @@ Diyanet, Турция	Diyanet, Turkey
 Овощи и фрукты	Vegetables and fruit
 Полезные жиры	Healthy fats
 Калории на сегодня набраны, а белка не хватает {0} г. Если голодно, подойдёт нежирный белок: творог, рыба, яичные белки.	You've reached today's calories, but you are {0} g short on protein. If you're hungry, go for lean protein: cottage cheese, fish, egg whites.
-Норма на сегодня набрана. Если захочется есть, выбирайте овощи.	You've reached today's target. If you get hungry, choose vegetables.
+Норма на сегодня набрана. Если голодны, поешьте ещё: подойдут овощи и белок.	You've reached today's target. If you're hungry, have a bit more: vegetables and protein work well.
 Белка не хватает сильнее всего: {0} г. Упор на нежирное мясо, рыбу, творог.	Protein is what you're missing most: {0} g. Focus on lean meat, fish and cottage cheese.
 Белка осталось добрать {0} г.	{0} g of protein left to go.
 Белок почти добран, можно есть по вкусу в пределах калорий.	Protein is almost there, eat what you like within your calories.
@@ -775,7 +778,7 @@ JSON не читается: проверьте скобки, кавычки и �
 На {0} — около {1} ккал	About {1} kcal for {0}
 В том числе {0} г белка. 	That includes {0} g of protein. 
 Вчера плюс {0} ккал	Yesterday: {0} kcal over target
-Голодать сегодня не нужно: уложитесь в норму, можно на 100–200 ккал меньше. Один перебор результат не портит, вредят только регулярные.	No need to starve today: stay within your target, or 100–200 kcal below it. One day over doesn't spoil your results, only a habit of it does.
+Голодать сегодня не нужно: просто держитесь нормы. Один перебор результат не портит, вредят только регулярные.	No need to starve today: just stick to your target. One day over doesn't spoil your results, only a habit of it does.
 Вчера минус {0} ккал	Yesterday: {0} kcal under target
 Для набора это слишком мало: мышцам не из чего расти. Сегодня доешьте норму полностью.	That is too little for gaining: your muscles have nothing to grow from. Eat your full target today.
 Слишком большой дефицит мешает мышцам и сну, а потом тянет сорваться. Сегодня ешьте по норме.	Too big a deficit is bad for muscle and sleep, and later it pushes you to overeat. Eat to your target today.
@@ -1739,7 +1742,7 @@ KuwatUp-итоги-{0}	KuwatUp-recap-{0}
 Рост	Height
 см	cm
 кг	kg
-Возраст от 18 до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.	Age from 18 to 90, height from 120 to 230 cm, weight from 35 to 250 kg.
+Возраст от {0} до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.	Age from {0} to 90, height from 120 to 230 cm, weight from 35 to 250 kg.
 Какая у вас цель?	What is your goal?
 От цели зависят калории, белок и схема повторений.	Your goal sets the calories, protein and rep scheme.
 Какой у вас опыт?	How experienced are you?
@@ -1777,11 +1780,12 @@ KuwatUp-итоги-{0}	KuwatUp-recap-{0}
 Одни записи на всех телефонах	The same data on all your phones
 Войдите через Google, и тренировки, программа, питание, вес и профиль появятся на каждом вашем телефоне. Записи с этого телефона добавятся к аккаунту.	Sign in with Google, and your workouts, program, nutrition, weight and profile will appear on each of your phones. The data from this phone will be added to the account.
 Без интернета всё работает как раньше: изменения уйдут, когда вы откроете приложение со связью.	Without internet everything works as before: changes are sent when you open the app with a connection.
+Войти можно с {0} лет. Без аккаунта всё работает так же, записи остаются на этом телефоне.	You can sign in from age {0}. Without an account everything works the same, and your records stay on this phone.
 Вхожу…	Signing in…
 Войти через Google	Sign in with Google
 Синхронизировать	Sync
 Что хранится в аккаунте	What the account stores
-Тренировки с пульсом и заметками, программа, дневник питания, вода, добавки, вес и замеры, профиль, дни поста и город с примерными координатами, точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Почту и имя хранит служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои.	Workouts with heart rate and notes, your program, food diary, water, supplements, body weight and measurements, profile, fasting days and your city with approximate coordinates, accurate to about 5 km. Records are kept on a Google server in Europe, and other users cannot see them. Your email and name are kept by the Google sign-in service. Sound, the heart rate strap and permissions are separate on each phone.
+Тренировки с пульсом и заметками, программа, дневник питания, вода, добавки, вес и замеры, профиль, дни поста и город с примерными координатами, точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Имя, почту и ссылку на фото профиля хранит служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои.	Workouts with heart rate and notes, your program, food diary, water, supplements, body weight and measurements, profile, fasting days and your city with approximate coordinates, accurate to about 5 km. Records are kept on a Google server in Europe, and other users cannot see them. Your name, email and the link to your profile picture are kept by the Google sign-in service. Sound, the heart rate strap and permissions are separate on each phone.
 Выйти	Sign out
 Удалить аккаунт	Delete account
 Выйти из аккаунта?	Sign out of the account?
@@ -1866,10 +1870,10 @@ KuwatUp-тренировки-{0}.csv	KuwatUp-workouts-{0}.csv
 KuwatUp не медицинское изделие: не ставит диагнозов и не лечит. При болезнях, беременности и постоянных лекарствах до тренировок, диеты, поста и добавок посоветуйтесь с врачом.	KuwatUp is not a medical device and does not diagnose or treat. If you have a medical condition, are pregnant or take regular medication, talk to a doctor before training, dieting, fasting or taking supplements.
 Не сейчас	Not now
 Что уйдёт в аккаунт	What goes to your account
-KuwatUp будет хранить на сервере Google в Европе ваши записи: тренировки с пульсом и заметками, питание, воду, добавки, вес и замеры, профиль (имя, пол, год рождения, рост), дни поста и город с примерными координатами.	KuwatUp will keep your records on a Google server in Europe: workouts with heart rate and notes, nutrition, water, supplements, body weight and measurements, profile (name, sex, year of birth, height), fasting days and your city with approximate coordinates.
+KuwatUp будет хранить на сервере Google в Европе ваши записи: тренировки с пульсом и заметками, программу, питание, воду, добавки, вес и замеры, профиль (имя, пол, год рождения, рост, цель, опыт, активность, место и снаряжение), дни поста и город с примерными координатами.	KuwatUp will keep your records on a Google server in Europe: workouts with heart rate and notes, your program, nutrition, water, supplements, body weight and measurements, profile (name, sex, year of birth, height, goal, experience, activity, place and equipment), fasting days and your city with approximate coordinates.
 Это нужно только для того, чтобы записи были на всех ваших телефонах. Они уходят после входа и при каждом изменении. Рекламы нет, данные не продаются и не передаются.	This is needed only so that your records are on all your phones. They are sent after you sign in and with every change. There are no ads, and the data is not sold or passed on.
-Имя и почту хранит служба входа Google в США. Удалить всё можно в любой момент: «Профиль», «Аккаунт», «Удалить аккаунт».	Your name and email are kept by the Google sign-in service in the US. You can delete everything at any time: Profile, Account, Delete account.
-Входя, вы соглашаетесь на это.	By signing in you agree to this.
+Имя, почту и ссылку на фото профиля хранит служба входа Google в США. Удалить всё можно в любой момент: «Профиль», «Настройки», «Аккаунт», «Удалить аккаунт».	Your name, email and the link to your profile picture are kept by the Google sign-in service in the US. You can delete everything at any time: Profile, Settings, Account, Delete account.
+Входя, вы соглашаетесь на это и подтверждаете, что вам есть {0} лет.	By signing in you agree to this and confirm that you are {0} or older.
 Проверьте число: {0}	Check the number: {0}
 {0}: было {1}, теперь {2} см.	{0}: was {1}, now {2} cm.
 Всё верно?	Is this right?
@@ -1891,9 +1895,6 @@ KuwatUp будет хранить на сервере Google в Европе в�
 Изменить	Edit
 Норма на день	Daily target
 Вода {0} л, клетчатка {1} г	Water {0} l, fiber {1} g
-Без дефицита: до 18 лет есть меньше ради веса не стоит	No deficit: under 18, eating less to lose weight is not a good idea
-Без дефицита: вес и так ниже обычного для вашего роста	No deficit: your weight is already below the usual range for your height
-Без дефицита: после 65 лет худеть при таком весе не стоит	No deficit: after 65, losing weight is not advised at your weight
 План	Plan
 Цель	Goal
 График	Schedule
@@ -1964,6 +1965,8 @@ Bluetooth выключен	Bluetooth is off
 Работает без интернета и без аккаунта: записи хранятся на этом телефоне.	Works without internet and without an account: your records are stored on this phone.
 Если войти через Google, они синхронизируются между вашими телефонами.	If you sign in with Google, they sync between your phones.
 Если в телефоне включено резервное копирование, Android хранит копию в вашем аккаунте Google.	If backup is turned on in the phone, Android keeps a copy in your Google account.
+Написать разработчику	Write to the developer
+Почтового приложения нет. Адрес скопирован	No mail app found. The address is copied
 Новые версии	New versions
 APK и что изменилось, на GitHub	APK and what has changed, on GitHub
 Фигура с мышцами	Muscle figure
@@ -2090,7 +2093,7 @@ Android при этом пишет «KuwatUp поверх других прил�
 нет данных	no data
 , до «{0}» ещё {1}	, {1} to “{0}”
 вы здесь	you are here
-Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. Ступени посчитаны по открытым результатам соревнований OpenPowerlifting, для тренажёров их нет.	The kilograms on this screen are your one-rep max. The app works it out from your sets of up to 15 reps. Levels are calculated from open OpenPowerlifting competition results; there are none for machines.
+Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. Ступени посчитаны по открытым результатам соревнований OpenPowerlifting среди людей 18–39 лет, для тренажёров их нет.	The kilograms on this screen are your one-rep max. The app works it out from your sets of up to 15 reps. Levels are calculated from open OpenPowerlifting competition results of people aged 18–39; there are none for machines.
 Сколько нужно при вашем весе {0} кг, за один раз. У гантелей вес одной.	How much you need for one rep at your body weight of {0} kg. For dumbbells, it is the weight of one dumbbell.
 Подходов пока нет	No sets yet
 Есть, у вас {0}	Reached, you have {0}

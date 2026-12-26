@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.profile
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import com.trenapp.i18n.I18n
 import com.trenapp.i18n.Lang
 import com.trenapp.i18n.t
@@ -98,6 +101,8 @@ internal fun SettingsBlock(title: String, note: String?, band: Boolean = false, 
 fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit, onOpenPrivacy: () -> Unit) {
     val version = rememberVersionName()
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
+    val email = remember { contact(context) }
 
     SubScreen(t("О приложении"), onBack) {
         item {
@@ -130,6 +135,17 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit, onOpenPrivacy: (
         item {
             Slab(top = 8.dp, bottom = 8.dp) {
                 ListRow(title = t("Политика конфиденциальности"), onClick = onOpenPrivacy)
+                Hairline()
+                ListRow(
+                    title = t("Написать разработчику"),
+                    subtitle = email,
+                    onClick = {
+                        runCatching { uri.openUri("mailto:$email?subject=KuwatUp%20$version") }.onFailure {
+                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("KuwatUp", email))
+                            Toast.makeText(context, t("Почтового приложения нет. Адрес скопирован"), Toast.LENGTH_LONG).show()
+                        }
+                    },
+                )
                 // В Google Play обновления приходят из самого магазина, и ссылка на APK там запрещена.
                 if (!BuildConfig.STORE) {
                     Hairline()

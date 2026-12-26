@@ -22,10 +22,11 @@ ORUÇ GÜNLERİ
 Şehrinize göre imsak ve gün batımı, normal öğünlerin yerine sahur ve iftar, o gün için daha hafif antrenman.
 
 VERİLERİNİZ
-Kayıtlar telefonunuzda kalır. Dosyaya kaydedebilir, başka telefona taşıyabilir veya tablo olarak dışa aktarabilirsiniz.
+Hesap açmazsanız kayıtlarınız telefonunuzda kalır, uygulama onları hiçbir yere göndermez. Dosyaya kaydedebilir, başka telefona taşıyabilir veya tablo olarak dışa aktarabilirsiniz.
+Google ile giriş isteğe bağlıdır. Giriş yaparsanız kayıtlarınızın bir kopyası sunucuda saklanır ve telefonlarınız arasında eşitlenir; hesabı doğrudan uygulamadan silebilirsiniz.
 
 Açık ve koyu tema. Türkçe, İngilizce ve Rusça.
 
-Uygulama 18 yaş ve üzeri kişiler içindir. KuwatUp tıbbi cihaz değildir; hastalıkları teşhis etmez, tedavi etmez ve önlemez. Tüm hesaplar tahminidir. Antrenmana, diyete, oruca veya takviyelere başlamadan önce doktorunuza danışın.
+Uygulama 16 yaş ve üzeri kişiler içindir. KuwatUp tıbbi cihaz değildir; hastalıkları teşhis etmez, tedavi etmez ve önlemez. Tüm hesaplar tahminidir. Antrenmana, diyete, oruca veya takviyelere başlamadan önce doktorunuza danışın.
 
 Kas figürü: Écorché (Charleeh), BodyParts3D © The Database Center for Life Science ve Z-Anatomy temel alınarak, değiştirilmiştir. Lisans CC BY-SA 4.0: creativecommons.org/licenses/by-sa/4.0

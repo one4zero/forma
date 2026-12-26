@@ -42,7 +42,7 @@ class HealthRationaleActivity : ComponentActivity() {
                 ) {
                     Text(t("Зачем KuwatUp пульс"), style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
                     Text(
-                        t("KuwatUp читает только пульс и только за время кардио: ходьбы, бега, велотренажёра. " +
+                        t("KuwatUp читает только пульс и использует его только за время кардио: ходьбы, бега, велотренажёра. " +
                             "По нему у подхода появляются средний и максимальный пульс, они видны в истории тренировок и в выгрузке."),
                         style = MaterialTheme.typography.bodyLarge,
                         color = Palette.TextSecondary,

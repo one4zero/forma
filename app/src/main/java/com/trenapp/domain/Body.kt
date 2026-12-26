@@ -80,6 +80,13 @@ object Bmi {
 /** Почему человеку сейчас худеть не на пользу: растёт, слишком лёгкий или старше 65 и без запаса веса. */
 enum class NoDeficit { TEEN, LIGHT, OLDER }
 
+val NoDeficit.text: String
+    get() = when (this) {
+        NoDeficit.TEEN -> t("Без дефицита: до 18 лет есть меньше ради веса не стоит")
+        NoDeficit.LIGHT -> t("Без дефицита: вес и так ниже обычного для вашего роста")
+        NoDeficit.OLDER -> t("Без дефицита: после 65 лет худеть при таком весе не стоит")
+    }
+
 /** Оценка тела: словами и числами. Чего посчитать нельзя, того нет. */
 data class BodyAssessment(
     val title: String,
@@ -106,6 +113,8 @@ data class BodyAssessment(
  */
 object BodyAssessor {
     const val ADULT = 18
+    /** Младше приложение не заводим: с 16 лет человек почти везде сам решает, что делать со своими данными. До [ADULT] нет дефицита и оценки тела. */
+    const val YOUNGEST = 16
     const val OLDER = 65
     /** После 65 лет худеть с таким ИМТ и ниже уже вредно. */
     const val OLDER_LEAN = 23.0

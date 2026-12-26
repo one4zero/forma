@@ -22,10 +22,11 @@ FASTING DAYS
 Dawn and sunset for your city, suhoor and iftar instead of the usual meals, and a lighter workout on that day.
 
 YOUR DATA
-Records stay on your phone. Save them to a file, move them to another phone or export a spreadsheet.
+Without an account your records stay on your phone and the app sends them nowhere. Save them to a file, move them to another phone or export a spreadsheet.
+Signing in with Google is optional. If you do, a copy of your records is kept on a server and syncs between your phones, and you can delete the account right in the app.
 
 Light and dark theme. English, Russian and Turkish.
 
-The app is meant for people aged 18 and over. KuwatUp is not a medical device and does not diagnose, treat, cure or prevent any medical condition. All calculations are estimates. Talk to a doctor before you start training, dieting, fasting or taking supplements.
+The app is meant for people aged 16 and over. KuwatUp is not a medical device and does not diagnose, treat, cure or prevent any medical condition. All calculations are estimates. Talk to a doctor before you start training, dieting, fasting or taking supplements.
 
 Muscle figure: Écorché (Charleeh), based on BodyParts3D © The Database Center for Life Science and Z-Anatomy, modified. License CC BY-SA 4.0: creativecommons.org/licenses/by-sa/4.0

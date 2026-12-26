@@ -35,6 +35,7 @@ import com.trenapp.data.model.Sex
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.FastSettings
 import com.trenapp.domain.NoDeficit
+import com.trenapp.domain.text
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.NutritionTargets
 import com.trenapp.data.model.Accent
@@ -174,11 +175,7 @@ private fun Norm(t: NutritionTargets, why: NoDeficit?) {
         )
         if (why != null) {
             Text(
-                when (why) {
-                    NoDeficit.TEEN -> t("Без дефицита: до 18 лет есть меньше ради веса не стоит")
-                    NoDeficit.LIGHT -> t("Без дефицита: вес и так ниже обычного для вашего роста")
-                    NoDeficit.OLDER -> t("Без дефицита: после 65 лет худеть при таком весе не стоит")
-                },
+                why.text,
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(top = 6.dp),

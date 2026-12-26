@@ -6,6 +6,7 @@ import com.trenapp.data.model.Goal
 import com.trenapp.data.model.HomeGear
 import com.trenapp.data.model.Muscle
 import com.trenapp.data.model.TrainPlace
+import com.trenapp.domain.BodyAssessor
 import com.trenapp.domain.Catalog
 import com.trenapp.domain.ConditioningLimits
 import com.trenapp.domain.Liquid
@@ -198,8 +199,10 @@ class I18nTest {
             val text = File(main, "assets/legal/privacy.${l.tag}.txt").readText()
             assertTrue("$l", "{contact}" in text)
             assertEquals("$l: разделы", File(main, "assets/legal/privacy.ru.txt").readLines().count { it.startsWith("# ") }, text.lines().count { it.startsWith("# ") })
+            assertTrue("$l: возраст", Regex("\\b${BodyAssessor.YOUNGEST}\\b") in text)
             if (l != Lang.RU) assertTranslated("$l", text)
         }
+        assertTrue("почта для связи", Regex("[\\w.]+@[\\w.]+\\w") matches File(main, "assets/legal/contact.txt").readText().trim())
         listOf("figure", "usda", "libraries").forEach { assertTranslated(it, File(main, "assets/licenses/$it.en.txt").readText()) }
     }
 

@@ -28,11 +28,13 @@ import com.trenapp.data.model.HomeGear
 import com.trenapp.data.model.Sex
 import com.trenapp.data.model.TrainPlace
 import com.trenapp.data.model.TrainingBreak
+import com.trenapp.domain.BodyAssessor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.Period
 
 data class UserProfile(
     val name: String = "",
@@ -51,8 +53,19 @@ data class UserProfile(
     /** Что есть дома. В зале не действует, но помнится. */
     val gear: Set<HomeGear> = emptySet(),
     val accent: Accent = Accent.EVEN,
+    /**
+     * Самая поздняя возможная дата рождения (epoch day), 0 — не нужна. Ставится тем, кто при вводе был младше 18: по одному
+     * году рождения семнадцатилетний стал бы взрослым 1 января, а от этого зависят дефицит калорий, оценка тела и добавки.
+     */
+    val bornBy: Int = 0,
 ) {
-    val age: Int get() = (LocalDate.now().year - birthYear).coerceIn(10, 100)
+    val age: Int get() = ageOn(LocalDate.now())
+
+    fun ageOn(day: LocalDate): Int {
+        val born = LocalDate.ofEpochDay(bornBy.toLong())
+        // Год поменяли в старой версии, где даты нет: тогда верим году.
+        return (if (bornBy != 0 && born.year == birthYear) Period.between(born, day).years else day.year - birthYear).coerceIn(10, 100)
+    }
 }
 
 // Повреждённый файл настроек не должен ронять приложение при каждом запуске: вместо этого снова откроется
@@ -68,6 +81,7 @@ class ProfileStore(private val context: Context) {
         val name = stringPreferencesKey("name")
         val sex = stringPreferencesKey("sex")
         val birthYear = intPreferencesKey("birth_year")
+        val bornBy = intPreferencesKey("born_by")
         val height = intPreferencesKey("height_cm")
         val weight = doublePreferencesKey("weight_kg")
         val goal = stringPreferencesKey("goal")
@@ -120,12 +134,12 @@ class ProfileStore(private val context: Context) {
      */
     private val shared: Map<String, Preferences.Key<*>> = with(Keys) {
         listOf(
-            name, sex, birthYear, height, weight, goal, experience, trainingBreak, days, activity, restTimer, onboarded, place, gear, accent,
+            name, sex, birthYear, bornBy, height, weight, goal, experience, trainingBreak, days, activity, restTimer, onboarded, place, gear, accent,
             fastCity, fastLat, fastLon, fastMethod, fastSuhoorOffset, fastIftarOffset, fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff,
             hiddenTips, monthGoal, planHistory,
         ).associateBy { it.name }
     }
-    private val sharedInts = with(Keys) { setOf(birthYear, height, days, restTimer, fastSuhoorOffset, fastIftarOffset) }
+    private val sharedInts = with(Keys) { setOf(birthYear, bornBy, height, days, restTimer, fastSuhoorOffset, fastIftarOffset) }
     private val sharedDoubles = with(Keys) { setOf(weight, fastLat, fastLon) }
     private val sharedSets = with(Keys) { setOf(fastWeekdays, fastWeekPlans, fastPeriods, fastOn, fastOff, hiddenTips, planHistory, gear) }
 
@@ -440,6 +454,7 @@ class ProfileStore(private val context: Context) {
             place = enumOr(p[Keys.place], d.place),
             gear = HomeGear.entries.filter { it.name in p[Keys.gear].orEmpty() }.toSet(),
             accent = enumOr(p[Keys.accent], d.accent),
+            bornBy = p[Keys.bornBy] ?: d.bornBy,
         )
     }
 
@@ -461,10 +476,19 @@ class ProfileStore(private val context: Context) {
         val now = read(p)
         if (profile.place != now.place) p[Keys.place] = profile.place.name
         if (profile.accent != now.accent) p[Keys.accent] = profile.accent.name
+        if (profile.bornBy != now.bornBy) p[Keys.bornBy] = profile.bornBy
         if (profile.gear != now.gear) {
             // Снаряжение, о котором знает только более новая версия, остаётся.
             val foreign = p[Keys.gear].orEmpty() - HomeGear.entries.map { it.name }.toSet()
             p[Keys.gear] = foreign + profile.gear.map { it.name }
+        }
+    }
+
+    /** Анкету заполнили до 1.8.1, где даты ещё не было: ставим её, пока человеку нет 18. */
+    suspend fun dateMinor() {
+        context.dataStore.edit { p ->
+            val u = read(p)
+            if (u.onboarded && u.bornBy == 0 && u.age < BodyAssessor.ADULT) p[Keys.bornBy] = LocalDate.now().minusYears(u.age.toLong()).toEpochDay().toInt()
         }
     }
 

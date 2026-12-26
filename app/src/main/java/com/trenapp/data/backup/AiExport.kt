@@ -11,6 +11,7 @@ import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.BodyMetricEntity
 import com.trenapp.data.repo.toModel
 import com.trenapp.domain.repsText
+import com.trenapp.domain.text
 import com.trenapp.domain.BodyMeasure
 import com.trenapp.domain.BodySite
 import com.trenapp.data.db.MealEntryEntity
@@ -137,7 +138,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         out.appendLine(t("- «Дома» — тренировка дома со своим снаряжением: веса и повторы с тренировками в зале напрямую не сравнивай."))
         out.appendLine(t("- «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката."))
         out.appendLine(t("- Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом."))
-        out.appendLine(t("- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель."))
+        out.appendLine(t("- Норма калорий и БЖУ рассчитана приложением по полу, возрасту, росту, весу и активности с поправкой на цель."))
         out.appendLine()
     }
 
@@ -155,6 +156,8 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             t("- Норма в день: {0} ккал (поддержание {1}, базовый обмен {2}), " +
                 "Б {3}, Ж {4}, У {5}, клетчатка {6} г, вода {7} мл", t.kcal, t.maintenance, t.bmr, t.protein, t.fat, t.carbs, t.fiber, t.waterMl),
         )
+        // Иначе помощник увидит цель «похудеть» при норме без дефицита и посоветует его добавить.
+        NutritionCalculator.noDeficit(p)?.let { out.appendLine("- " + it.text) }
         out.appendLine(t("- Отдых между подходами по умолчанию: {0} с", p.restTimerSec))
         if (body.none { it.weight != null }) out.appendLine(t("- Взвешиваний за период нет, вес взят из профиля"))
         out.appendLine()

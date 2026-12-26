@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.onboarding
 
+import com.trenapp.domain.BodyAssessor
 import com.trenapp.i18n.I18n
 import com.trenapp.i18n.plural
 import com.trenapp.i18n.t
@@ -105,6 +106,7 @@ import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.ProgramAdvisor
 import com.trenapp.domain.Setup
+import com.trenapp.domain.text
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.BrandMark
 import com.trenapp.ui.components.ChoiceCard
@@ -141,8 +143,8 @@ class OnboardingViewModel(
         draft = change(draft)
     }
 
-    /** Приложение для взрослых. Тем, кто заполнил анкету раньше, менять профиль это не мешает. */
-    private val youngest = if (initial.onboarded) minOf(ADULT_AGE, initial.age) else ADULT_AGE
+    /** Тем, кто заполнил анкету раньше, менять профиль это не мешает. */
+    private val youngest = if (initial.onboarded) minOf(BodyAssessor.YOUNGEST, initial.age) else BodyAssessor.YOUNGEST
     val age: Int? get() = ageText.toIntOrNull()?.takeIf { it in youngest..90 }
     val height: Int? get() = heightText.toIntOrNull()?.takeIf { it in 120..230 }
     val weight: Double? get() = weightText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 35.0..250.0 }
@@ -154,9 +156,13 @@ class OnboardingViewModel(
         val a = age ?: return
         val h = height ?: return
         val w = weight ?: return
+        val today = LocalDate.now()
+        // Возраст не трогали — дату не сдвигаем: иначе правка веса в январе прибавила бы год.
+        val typed = !initial.onboarded || a != initial.age || (a < BodyAssessor.ADULT && initial.bornBy == 0)
         draft = draft.copy(
+            birthYear = if (typed) today.year - a else initial.birthYear,
+            bornBy = if (!typed) initial.bornBy else if (a < BodyAssessor.ADULT) today.minusYears(a.toLong()).toEpochDay().toInt() else 0,
             name = nameText.trim(),
-            birthYear = LocalDate.now().year - a,
             heightCm = h,
             weightKg = w,
         )
@@ -166,7 +172,7 @@ class OnboardingViewModel(
     private fun edited(now: UserProfile): UserProfile {
         fun <T> pick(field: (UserProfile) -> T): T = field(if (field(draft) != field(initial)) draft else now)
         return now.copy(
-            name = pick { it.name }, sex = pick { it.sex }, birthYear = pick { it.birthYear }, heightCm = pick { it.heightCm },
+            name = pick { it.name }, sex = pick { it.sex }, birthYear = pick { it.birthYear }, bornBy = pick { it.bornBy }, heightCm = pick { it.heightCm },
             weightKg = pick { it.weightKg }, goal = pick { it.goal }, experience = pick { it.experience }, trainingBreak = pick { it.trainingBreak },
             daysPerWeek = pick { it.daysPerWeek }, activity = pick { it.activity },
             place = pick { it.place }, gear = pick { it.gear }, accent = pick { it.accent },
@@ -259,8 +265,6 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
         }
     }
 }
-
-private const val ADULT_AGE = 18
 
 @Composable
 private fun IntroStep(onStart: () -> Unit, signIn: SignInFlow?) {
@@ -475,7 +479,7 @@ private fun AboutStep(vm: OnboardingViewModel) {
     if (!vm.aboutValid) {
         Spacer(Modifier.height(16.dp))
         Text(
-            t("Возраст от 18 до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг."),
+            t("Возраст от {0} до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.", BodyAssessor.YOUNGEST),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
@@ -541,7 +545,8 @@ private fun GoalStep(vm: OnboardingViewModel) {
             ChoiceCard(
                 selected = vm.draft.goal == goal,
                 title = goal.title,
-                subtitle = goal.subtitle,
+                // Кому худеть не на пользу, дефицит и не обещаем.
+                subtitle = (if (goal == Goal.FAT_LOSS) NutritionCalculator.noDeficit(vm.draft.copy(goal = goal))?.text else null) ?: goal.subtitle,
                 icon = goalIcon(goal),
                 onClick = { vm.update { it.copy(goal = goal) } },
             )
@@ -671,6 +676,9 @@ private fun SummaryStep(p: UserProfile) {
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
+        NutritionCalculator.noDeficit(p)?.let {
+            Text(it.text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 6.dp))
+        }
         Spacer(Modifier.height(20.dp))
         Row {
             ValueLabel(t("{0} г", t.protein), t("белок~~в граммах на день"), Modifier.weight(1f), valueColor = Palette.Ivory)

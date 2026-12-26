@@ -71,6 +71,28 @@ class BodyTest {
     }
 
     @Test
+    fun `семнадцатилетний не взрослеет первого января`() {
+        val typed = LocalDate.of(2026, 12, 26)
+        val p = UserProfile(birthYear = 2009, bornBy = typed.minusYears(17).toEpochDay().toInt())
+        assertEquals(17, p.ageOn(typed))
+        assertEquals("новый год ещё не день рождения", 17, p.ageOn(LocalDate.of(2027, 1, 1)))
+        assertEquals(17, p.ageOn(LocalDate.of(2027, 12, 25)))
+        assertEquals(18, p.ageOn(LocalDate.of(2027, 12, 26)))
+        assertEquals("год поменяли в старой версии", 27, p.copy(birthYear = 2000).ageOn(LocalDate.of(2027, 1, 1)))
+        assertEquals("взрослым хватает года", 30, UserProfile(birthYear = 1997).ageOn(LocalDate.of(2027, 1, 1)))
+    }
+
+    @Test
+    fun `до 18 лет обмен считаем по подростковой формуле`() {
+        // Henry 2005, 10–18 лет, вес и рост.
+        assertEquals(1778.5, NutritionCalculator.bmr(Sex.MALE, 65.0, 175, 16), 0.1)
+        assertEquals(1389.9, NutritionCalculator.bmr(Sex.FEMALE, 55.0, 165, 17), 0.1)
+        assertEquals("с 18 лет Миффлин", 10 * 65.0 + 6.25 * 175 - 5 * 18 + 5, NutritionCalculator.bmr(Sex.MALE, 65.0, 175, 18), 1e-9)
+        val teen = who(age = 16, cm = 175, kg = 65.0, goal = Goal.FAT_LOSS)
+        NutritionCalculator.targets(teen).let { assertEquals(it.maintenance, it.kcal) }
+    }
+
+    @Test
     fun `крайние случаи`() {
         val teen = BodyAssessor.assess(who(age = 16), 80.0)
         assertNull(teen.bmi); assertNull(teen.fat); assertNull(teen.ratio100)

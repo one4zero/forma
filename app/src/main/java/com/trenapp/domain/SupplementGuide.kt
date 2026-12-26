@@ -23,10 +23,11 @@ object SupplementGuide {
      * её отмечали хотя бы 3 дня. Бросили принимать — подсказка через несколько дней уйдёт сама.
      *
      * @param taken дни приёма по каждой добавке
+     * @param adult до 18 лет про креатин не напоминаем: он только с врачом. Витамины мог назначить врач, они остаются
      */
-    fun due(taken: Map<Supplement, Set<Long>>, today: Long): List<Supplement> = DAILY.filter { s ->
+    fun due(taken: Map<Supplement, Set<Long>>, today: Long, adult: Boolean = true): List<Supplement> = DAILY.filter { s ->
         val days = taken[s].orEmpty()
-        today !in days && days.count { it in today - WINDOW_DAYS until today } >= HABIT_DAYS
+        (adult || s != Supplement.CREATINE) && today !in days && days.count { it in today - WINDOW_DAYS until today } >= HABIT_DAYS
     }
 
     /** «Сегодня ещё не приняли: креатин, омега-3». null — напоминать не о чем. */

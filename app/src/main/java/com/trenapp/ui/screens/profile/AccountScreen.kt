@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.domain.BodyAssessor
 import com.trenapp.i18n.I18n
 import com.trenapp.i18n.t
 import android.app.Activity
@@ -183,6 +184,7 @@ private fun OtherAccountDialog(flow: SignInFlow, after: (suspend () -> Unit)? = 
 fun AccountScreen(onBack: () -> Unit, onOpenPrivacy: () -> Unit) {
     val container = appContainer()
     val state by container.account.state.collectAsStateWithLifecycle()
+    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val activity = LocalActivity.current
     val flow = rememberSignIn()
     var asking by rememberSaveable { mutableStateOf("") }
@@ -198,8 +200,13 @@ fun AccountScreen(onBack: () -> Unit, onOpenPrivacy: () -> Unit) {
                     Text(t("Одни записи на всех телефонах"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                     Note(t("Войдите через Google, и тренировки, программа, питание, вес и профиль появятся на каждом вашем телефоне. Записи с этого телефона добавятся к аккаунту."))
                     Note(t("Без интернета всё работает как раньше: изменения уйдут, когда вы откроете приложение со связью."))
-                    Spacer(Modifier.height(20.dp))
-                    GoogleButton(if (flow.busy) t("Вхожу…") else t("Войти через Google"), { flow.start() }, Modifier.fillMaxWidth(), enabled = !flow.busy)
+                    // Политика обещает не предлагать аккаунт младшим, а анкету до 1.8 пропускали и с 14 лет.
+                    if (profile?.let { it.onboarded && it.age < BodyAssessor.YOUNGEST } == true) {
+                        Note(t("Войти можно с {0} лет. Без аккаунта всё работает так же, записи остаются на этом телефоне.", BodyAssessor.YOUNGEST))
+                    } else {
+                        Spacer(Modifier.height(20.dp))
+                        GoogleButton(if (flow.busy) t("Вхожу…") else t("Войти через Google"), { flow.start() }, Modifier.fillMaxWidth(), enabled = !flow.busy)
+                    }
                     Outcome(flow.message ?: state.problem)
                 } else {
                     Text(state.name.ifBlank { email }, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
@@ -220,7 +227,7 @@ fun AccountScreen(onBack: () -> Unit, onOpenPrivacy: () -> Unit) {
             SettingsBlock(
                 t("Что хранится в аккаунте"),
                 t("Тренировки с пульсом и заметками, программа, дневник питания, вода, добавки, вес и замеры, профиль, дни поста и город с примерными координатами, " +
-                    "точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Почту и имя хранит " +
+                    "точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Имя, почту и ссылку на фото профиля хранит " +
                     "служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои."),
                 band = true,
             ) {

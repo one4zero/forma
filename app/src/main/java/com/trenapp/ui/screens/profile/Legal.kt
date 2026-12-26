@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.trenapp.R
+import com.trenapp.domain.BodyAssessor
 import com.trenapp.i18n.I18n
 import com.trenapp.i18n.t
 import com.trenapp.ui.components.AppSheet
@@ -45,10 +46,14 @@ internal fun medicalNote(): String =
     t("KuwatUp не медицинское изделие: не ставит диагнозов и не лечит. При болезнях, беременности и постоянных лекарствах до тренировок, диеты, поста и добавок посоветуйтесь с врачом.")
 
 /** Политика лежит в самом приложении и открывается без интернета. Из этих же файлов tools/store/site.py делает страницу. */
-private fun policy(context: Context): List<String> {
-    fun read(name: String) = context.assets.open("legal/$name").bufferedReader().use { it.readText() }.replace("\r\n", "\n").trim()
-    return read("privacy.${I18n.lang.tag}.txt").replace("{contact}", read("contact.txt")).split("\n\n")
-}
+private fun policy(context: Context): List<String> =
+    legal(context, "privacy.${I18n.lang.tag}.txt").replace("{contact}", contact(context)).split("\n\n")
+
+/** Почта для вопросов: она же в политике, на сайте и в Google Play. */
+internal fun contact(context: Context): String = legal(context, "contact.txt")
+
+private fun legal(context: Context, name: String) =
+    context.assets.open("legal/$name").bufferedReader().use { it.readText() }.replace("\r\n", "\n").trim()
 
 @Composable
 internal fun PolicyText() {
@@ -91,11 +96,11 @@ internal fun ConsentSheet(onAgree: () -> Unit, onDismiss: () -> Unit) {
         Text(t("Что уйдёт в аккаунт"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         listOf(
-            t("KuwatUp будет хранить на сервере Google в Европе ваши записи: тренировки с пульсом и заметками, питание, воду, добавки, вес и замеры, " +
-                "профиль (имя, пол, год рождения, рост), дни поста и город с примерными координатами."),
+            t("KuwatUp будет хранить на сервере Google в Европе ваши записи: тренировки с пульсом и заметками, программу, питание, воду, добавки, вес и замеры, " +
+                "профиль (имя, пол, год рождения, рост, цель, опыт, активность, место и снаряжение), дни поста и город с примерными координатами."),
             t("Это нужно только для того, чтобы записи были на всех ваших телефонах. Они уходят после входа и при каждом изменении. Рекламы нет, данные не продаются и не передаются."),
-            t("Имя и почту хранит служба входа Google в США. Удалить всё можно в любой момент: «Профиль», «Аккаунт», «Удалить аккаунт»."),
-            t("Входя, вы соглашаетесь на это."),
+            t("Имя, почту и ссылку на фото профиля хранит служба входа Google в США. Удалить всё можно в любой момент: «Профиль», «Настройки», «Аккаунт», «Удалить аккаунт»."),
+            t("Входя, вы соглашаетесь на это и подтверждаете, что вам есть {0} лет.", BodyAssessor.YOUNGEST),
         ).forEach {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 10.dp))
         }
