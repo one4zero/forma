@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -125,7 +126,7 @@ class ShareSheet(context: Context, val format: ShareFormat, val shades: Shades) 
 
     private companion object {
         const val NAME = "KuwatUp"
-        const val CREDIT = "Фигура: Écorché, BodyParts3D © DBCLS, Z-Anatomy, с изменениями. CC BY-SA 4.0, github.com/Charleeh/ecorche"
+        val CREDIT: String get() = t("Фигура: Écorché, BodyParts3D © DBCLS, Z-Anatomy, с изменениями. CC BY-SA 4.0, github.com/Charleeh/ecorche")
 
         /** Размеры букв для своих слов: берём самый крупный, который помещается. */
         val WORDS = listOf(42f, 37f, 33f)

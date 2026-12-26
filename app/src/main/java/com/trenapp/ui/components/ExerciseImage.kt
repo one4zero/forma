@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
@@ -57,7 +58,7 @@ import coil3.transform.Transformation
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 
-private val FrameModes = listOf("Движение", "Начало", "Конец")
+private val FrameModes get() = listOf(t("Движение"), t("Начало"), t("Конец"))
 
 private fun animationsEnabled(scale: Float) = scale > 0f
 
@@ -134,7 +135,7 @@ private fun ImagePlaceholder() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = Palette.CardHighest, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Картинка появится позже", style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint)
+        Text(t("Картинка появится позже"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint)
     }
 }
 

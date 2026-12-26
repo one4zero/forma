@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,7 +54,7 @@ internal fun DayPicker(day: Long, today: Long, kcalTarget: Int, onPick: (Long) -
         )
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Legend(CalendarMode.FOOD, Modifier.weight(1f))
-            if (day != today || month != current) HeaderButton("Сегодня", { close { onPick(today) } })
+            if (day != today || month != current) HeaderButton(t("Сегодня"), { close { onPick(today) } })
         }
     }
 }

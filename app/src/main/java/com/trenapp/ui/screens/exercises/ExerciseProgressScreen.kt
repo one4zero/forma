@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.exercises
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.AxisStyle
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.Canvas
@@ -50,6 +54,7 @@ import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 import com.trenapp.data.repo.ExerciseInsight
 import com.trenapp.data.repo.isInterval
+import com.trenapp.domain.repsText
 import com.trenapp.domain.Effort
 import com.trenapp.domain.ExerciseSession
 import com.trenapp.domain.Plateau
@@ -58,7 +63,6 @@ import com.trenapp.domain.StepKind
 import com.trenapp.domain.Trend
 import com.trenapp.domain.rangeBefore
 import com.trenapp.domain.formatKg
-import com.trenapp.domain.ruPlural
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.InfoRow
@@ -83,9 +87,9 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val ru = Locale.forLanguageTag("ru")
-private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", ru)
-private val shortDate = DateTimeFormatter.ofPattern("d MMM", ru)
+private val ru get() = I18n.locale
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMMM", ru)
+private val shortDate get() = DateTimeFormatter.ofPattern("d MMM", ru)
 
 private fun dateOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -104,10 +108,10 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         Row(Modifier.padding(start = 12.dp, top = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
             }
             Spacer(Modifier.weight(1f))
-            HeaderButton("Техника", { onOpenTechnique(exerciseId) }, Modifier.padding(end = 12.dp))
+            HeaderButton(t("Техника"), { onOpenTechnique(exerciseId) }, Modifier.padding(end = 12.dp))
         }
         val e = exercise ?: return@Column
         val list = sessions ?: return@Column
@@ -122,9 +126,9 @@ fun ExerciseProgressScreen(exerciseId: String, onBack: () -> Unit, onOpenTechniq
             Text(e.name, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory, modifier = Modifier.padding(bottom = 12.dp - onSheet(12.dp)))
             if (list.isEmpty()) {
                 SoftCard {
-                    Text("Тренировок с этим упражнением пока нет", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                    Text(t("Тренировок с этим упражнением пока нет"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                     Text(
-                        "После первой здесь появятся рабочие веса, рекорды и подсказки, если прогресс встанет.",
+                        t("После первой здесь появятся рабочие веса, рекорды и подсказки, если прогресс встанет."),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )
@@ -165,17 +169,17 @@ private fun StatusCard(
     SoftCard {
         val status = insight?.status
         val (title, text) = when {
-            e.trackType == TrackType.CARDIO -> "Кардио" to "${sessions.size} ${ruPlural(sessions.size, "тренировка", "тренировки", "тренировок")}. Сравнивать по весу здесь нечего: смотрите время и пульс в истории."
+            e.trackType == TrackType.CARDIO -> t("Кардио") to t("{0} {1}. Сравнивать по весу здесь нечего: смотрите время и пульс в истории.", sessions.size, plural(sessions.size, "тренировка", "тренировки", "тренировок"))
             // Интервалы по весу и повторам не сравнить, как и кардио.
-            e.isInterval -> "Интервалы" to "${sessions.size} ${ruPlural(sessions.size, "тренировка", "тренировки", "тренировок")}. Рост здесь не считаем: смотрите время в истории."
+            e.isInterval -> t("Интервалы") to t("{0} {1}. Рост здесь не считаем: смотрите время в истории.", sessions.size, plural(sessions.size, "тренировка", "тренировки", "тренировок"))
             status == null && sessions.last().startedAt < System.currentTimeMillis() - 16 * Plateau.WEEK ->
-                "Давно не было" to "За последние 16 недель тренировок с этим упражнением нет."
+                t("Давно не было") to t("За последние 16 недель тренировок с этим упражнением нет.")
             // Ещё считается.
             status == null -> " " to " "
-            status.trend == Trend.NEW -> "Пока мало данных" to "Нужно хотя бы две обычные тренировки, чтобы сравнивать."
-            status.trend == Trend.RISING -> "Растёт" to risingText(e, status)
-            status.trend == Trend.HOLDING -> "Держится" to holdingText(status, insight.deficit)
-            else -> "Прогресс встал" to stallLine(insight)
+            status.trend == Trend.NEW -> t("Пока мало данных") to t("Нужно хотя бы две обычные тренировки, чтобы сравнивать.")
+            status.trend == Trend.RISING -> t("Растёт") to risingText(e, status)
+            status.trend == Trend.HOLDING -> t("Держится") to holdingText(status, insight.deficit)
+            else -> t("Прогресс встал") to stallLine(insight)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
@@ -183,12 +187,12 @@ private fun StatusCard(
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Разгрузка назначена на следующую тренировку с этим упражнением.",
+                    t("Разгрузка назначена на следующую тренировку с этим упражнением."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.Ivory,
                     modifier = Modifier.weight(1f),
                 )
-                QuietLink("Отменить", { confirmCancel = true })
+                QuietLink(t("Отменить"), { confirmCancel = true })
             }
         } else if (insight != null && insight.stalled && insight.advice != null) {
             Spacer(Modifier.height(8.dp))
@@ -197,16 +201,16 @@ private fun StatusCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TonalButton(actionLabel(insight), { onApply(insight) }, compact = true)
                 Spacer(Modifier.weight(1f))
-                QuietLink(if (insight.deficit) "Понятно" else "Скрыть", { onHold(insight) })
+                QuietLink(if (insight.deficit) t("Понятно") else t("Скрыть"), { onHold(insight) })
             }
         }
     }
     if (confirmCancel && pending != null) {
         ConfirmDialog(
-            title = "Отменить разгрузку?",
-            text = "Следующая тренировка пойдёт с обычными весами.",
-            confirm = "Отменить разгрузку",
-            dismiss = "Оставить",
+            title = t("Отменить разгрузку?"),
+            text = t("Следующая тренировка пойдёт с обычными весами."),
+            confirm = t("Отменить разгрузку"),
+            dismiss = t("Оставить"),
             onConfirm = {
                 confirmCancel = false
                 onCancel(pending)
@@ -226,29 +230,29 @@ private fun LevelCard(e: Exercise, sessions: List<ExerciseSession>) {
     val s = com.trenapp.domain.StrengthLevels.standing(e, sets, profile.weightKg, profile.sex) ?: return
     var open by remember { mutableStateOf(false) }
     if (open) com.trenapp.ui.screens.progress.ExerciseLevelsSheet(e, s, profile) { open = false }
-    fun amount(v: Double) = if (s.reps) "${v.roundToInt()} повт." else "${kotlin.math.ceil(v - 1e-9).toInt()} кг"
+    fun amount(v: Double) = if (s.reps) repsText(v.roundToInt()) else t("{0} кг", kotlin.math.ceil(v - 1e-9).toInt())
     SoftCard {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Уровень силы", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            Text(s.level?.title ?: "Начало", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            Text(t("Уровень силы"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text(s.level?.title ?: t("Начало~~ниже первого уровня силы"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         }
         Spacer(Modifier.height(10.dp))
         com.trenapp.ui.components.Meter(s.fraction, Palette.Ivory, height = 6.dp)
         Spacer(Modifier.height(8.dp))
-        val now = if (s.reps) "Лучший подход ${s.value.roundToInt()} повт." else "Расчётный максимум ${com.trenapp.ui.screens.progress.ownResult(s.value, s.next)} кг"
+        val now = if (s.reps) t("Лучший подход {0}", repsText(s.value.roundToInt())) else t("Расчётный максимум {0} кг", com.trenapp.ui.screens.progress.ownResult(s.value, s.next))
         val next = s.next
         Text(
-            if (next == null) "$now. Выше уровней нет." else "$now, для уровня «${s.nextLevel?.title}» нужно ${amount(next)}.",
+            if (next == null) t("{0}. Выше уровней нет.", now) else t("{0}, для уровня «{1}» нужно {2}.", now, s.nextLevel?.title, amount(next)),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
         Text(
-            if (s.reps) "Ориентир по таблицам strengthlevel.com." else "Относительно веса тела ${formatKg(profile.weightKg)} кг, ориентир по таблицам strengthlevel.com.",
+            if (s.reps) t("Ступени по числу повторов в подходе.") else t("Относительно веса тела {0} кг. Ступени посчитаны по результатам соревнований.", formatKg(profile.weightKg)),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
         Hairline(Modifier.padding(top = 12.dp))
-        ListRow("Все уровни", onClick = { open = true })
+        ListRow(t("Все уровни"), onClick = { open = true })
     }
 }
 
@@ -258,31 +262,31 @@ internal fun risingText(e: Exercise, status: com.trenapp.domain.ExerciseStatus):
     val last = status.last
     val days = ((status.lastAt - status.firstAt) / Plateau.DAY).toInt()
     val period = when {
-        days < 14 -> "за ${days.coerceAtLeast(1)} ${ruPlural(days.coerceAtLeast(1), "день", "дня", "дней")}"
-        else -> "за ${days / 7} ${ruPlural(days / 7, "неделю", "недели", "недель")}"
+        days < 14 -> t("за {0} {1}", days.coerceAtLeast(1), plural(days.coerceAtLeast(1), "день", "дня", "дней"))
+        else -> t("за {0} {1}", days / 7, plural(days / 7, "неделю", "недели", "недель"))
     }
-    if (first == null || last == null) return "Последняя тренировка лучше прежних."
+    if (first == null || last == null) return t("Последняя тренировка лучше прежних.")
     return when {
         e.trackType == TrackType.TIME ->
             if (last.e1rm.roundToInt() > first.e1rm.roundToInt()) {
-                "С ${first.e1rm.roundToInt()} до ${last.e1rm.roundToInt()} сек $period."
+                t("С {0} до {1} сек {2}.", first.e1rm.roundToInt(), last.e1rm.roundToInt(), period)
             } else {
-                "Последняя тренировка лучше прежних: в сумме дольше."
+                t("Последняя тренировка лучше прежних: в сумме дольше.")
             }
-        last.top > first.top && first.top > 0 -> "Рабочий вес с ${formatKg(first.top)} до ${formatKg(last.top)} кг $period."
-        last.top > first.top -> "Последняя тренировка лучше прежних: с отягощением ${formatKg(last.top)} кг."
-        last.top < first.top -> "Последняя тренировка лучше прежних: больше повторов с меньшим весом."
-        last.top <= 0 -> "Последняя тренировка лучше прежних: больше повторов."
-        else -> "Последняя тренировка лучше прежних: больше повторов на том же весе."
+        last.top > first.top && first.top > 0 -> t("Рабочий вес с {0} до {1} кг {2}.", formatKg(first.top), formatKg(last.top), period)
+        last.top > first.top -> t("Последняя тренировка лучше прежних: с отягощением {0} кг.", formatKg(last.top))
+        last.top < first.top -> t("Последняя тренировка лучше прежних: больше повторов с меньшим весом.")
+        last.top <= 0 -> t("Последняя тренировка лучше прежних: больше повторов.")
+        else -> t("Последняя тренировка лучше прежних: больше повторов на том же весе.")
     }
 }
 
 private fun holdingText(status: com.trenapp.domain.ExerciseStatus, deficit: Boolean): String {
     val without = status.without
     // Верх плана: ждать подсказки о застое незачем, расти надо другим способом.
-    if (status.full) return "Верх плана держится. Чтобы расти дальше, поднимите его в программе или возьмите вариант сложнее."
-    val base = "$without ${ruPlural(without, "тренировка", "тренировки", "тренировок")} без роста."
-    return if (deficit) "$base В дефиците калорий удержание — нормально." else "$base Если так будет ещё раз-другой, подскажем, что сделать."
+    if (status.full) return t("Верх плана держится. Чтобы расти дальше, поднимите его в программе или возьмите вариант сложнее.")
+    val base = t("{0} {1} без роста.", without, plural(without, "тренировка", "тренировки", "тренировок"))
+    return if (deficit) t("{0} В дефиците калорий удержание — нормально.", base) else t("{0} Если так будет ещё раз-другой, подскажем, что сделать.", base)
 }
 
 private data class Point(val day: Long, val value: Double, val irregular: Boolean)
@@ -301,14 +305,14 @@ private fun chartPoints(e: Exercise, sessions: List<ExerciseSession>, kg: Boolea
 }
 
 private fun chartTitle(e: Exercise, points: List<Point>, kg: Boolean): Pair<String, String> {
-    val hollow = if (points.any { it.irregular }) " Пустые точки — разгрузка или пост." else ""
+    val hollow = if (points.any { it.irregular }) t(" Пустые точки — разгрузка или пост.") else ""
     return when (e.trackType) {
-        TrackType.CARDIO -> "Время, мин" to "Сколько длилось кардио в каждой тренировке.$hollow"
-        TrackType.TIME -> "Лучшее время, сек" to "Лучший подход в каждой тренировке.$hollow"
+        TrackType.CARDIO -> t("Время, мин") to t("Сколько длилось кардио в каждой тренировке.{0}", hollow)
+        TrackType.TIME -> t("Лучшее время, сек") to t("Лучший подход в каждой тренировке.{0}", hollow)
         else -> if (!kg) {
-            "Лучший подход, повторы" to "Больше всего повторов за подход.$hollow"
+            t("Лучший подход, повторы") to t("Больше всего повторов за подход.{0}", hollow)
         } else {
-            "Расчётный максимум, кг" to "Сколько вы подняли бы на один раз: из веса и повторов по формуле Эпли.$hollow"
+            t("Расчётный максимум, кг") to t("Сколько вы подняли бы на один раз: из веса и повторов по формуле Эпли.{0}", hollow)
         }
     }
 }
@@ -330,7 +334,7 @@ private fun ChartCard(e: Exercise, points: List<Point>, kg: Boolean) {
             Modifier
                 .fillMaxWidth()
                 .height(160.dp)
-                .semantics { contentDescription = "$title: от ${fmt(points.first().value)} до ${fmt(points.last().value)}" }
+                .semantics { contentDescription = t("{0}: от {1} до {2}", title, fmt(points.first().value), fmt(points.last().value)) }
                 .pointerInput(points) {
                     val left = 34.dp.toPx()
                     detectTapGestures { o ->
@@ -402,29 +406,29 @@ private fun RecordsCard(e: Exercise, sessions: List<ExerciseSession>) {
         when (e.trackType) {
             TrackType.CARDIO -> {
                 val longest = all.maxBy { s -> s.sets.sumOf { it.durationSec } }
-                InfoRow("Дольше всего", "${(longest.sets.sumOf { it.durationSec } + 30) / 60} мин, ${dateOf(longest.startedAt).format(dayMonth)}")
-                InfoRow("Тренировок", "${sessions.size}")
+                InfoRow(t("Дольше всего"), t("{0} мин, {1}", (longest.sets.sumOf { it.durationSec } + 30) / 60, dateOf(longest.startedAt).format(dayMonth)))
+                InfoRow(t("Тренировок"), "${sessions.size}")
             }
             TrackType.TIME -> {
                 val (best, at) = sets.maxBy { it.first.durationSec }
-                InfoRow("Дольше всего", "${best.durationSec} сек, ${dateOf(at).format(dayMonth)}")
-                InfoRow("Тренировок", "${sessions.size}")
+                InfoRow(t("Дольше всего"), t("{0} сек, {1}", best.durationSec, dateOf(at).format(dayMonth)))
+                InfoRow(t("Тренировок"), "${sessions.size}")
             }
             else -> {
                 val (heavy, heavyAt) = sets.maxWith(compareBy({ it.first.weight }, { it.first.reps }))
                 if (heavy.weight > 0) {
-                    InfoRow("Лучший вес", "${formatKg(heavy.weight)} кг × ${heavy.reps}, ${dateOf(heavyAt).format(dayMonth)}")
+                    InfoRow(t("Лучший вес"), t("{0} кг × {1}, {2}", formatKg(heavy.weight), heavy.reps, dateOf(heavyAt).format(dayMonth)))
                     val (bestE, _) = sets.maxBy { Plateau.e1rm(it.first.weight, it.first.reps) }
-                    InfoRow("Расчётный максимум", "${formatKg(Plateau.e1rm(bestE.weight, bestE.reps).let { (it * 2).roundToInt() / 2.0 })} кг")
+                    InfoRow(t("Расчётный максимум"), t("{0} кг", formatKg(Plateau.e1rm(bestE.weight, bestE.reps).let { (it * 2).roundToInt() / 2.0 })))
                 }
                 val (most, mostAt) = sets.maxWith(compareBy({ it.first.reps }, { it.first.weight }))
                 InfoRow(
-                    "Больше всего повторов",
-                    (if (most.weight > 0) "${formatKg(most.weight)} кг × ${most.reps}" else "${most.reps}") + ", ${dateOf(mostAt).format(dayMonth)}",
+                    t("Больше всего повторов"),
+                    (if (most.weight > 0) t("{0} кг × {1}", formatKg(most.weight), most.reps) else "${most.reps}") + ", ${dateOf(mostAt).format(dayMonth)}",
                 )
                 if (heavy.weight > 0) {
                     val vol = all.maxBy { s -> s.sets.sumOf { it.weight * it.reps } }
-                    InfoRow("Лучший объём", "${formatKg(vol.sets.sumOf { it.weight * it.reps }.roundToInt().toDouble())} кг, ${dateOf(vol.startedAt).format(dayMonth)}")
+                    InfoRow(t("Лучший объём"), t("{0} кг, {1}", formatKg(vol.sets.sumOf { it.weight * it.reps }.roundToInt().toDouble()), dateOf(vol.startedAt).format(dayMonth)))
                 }
             }
         }
@@ -434,16 +438,16 @@ private fun RecordsCard(e: Exercise, sessions: List<ExerciseSession>) {
 @Composable
 private fun StepsCard(steps: List<PlateauStepEntity>) {
     SoftCard {
-        Text("Что пробовали при застое", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+        Text(t("Что пробовали при застое"), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
         Spacer(Modifier.height(4.dp))
         steps.reversed().forEach { s ->
             val date = dateOf(s.appliedAt).format(dayMonth)
             val text = when (s.kind) {
-                StepKind.DELOAD.name -> "Разгрузка, $date" + if (s.closedAt == null) ", ещё впереди" else ""
-                StepKind.RANGE.name -> "Диапазон ${s.toValue.replace('-', '–')} вместо ${s.rangeBefore.replace('-', '–')}, с $date"
-                StepKind.VARIANT.name -> "Замена упражнения, $date"
-                StepKind.HOLD.name -> "Решили держать вес, $date"
-                StepKind.WEEK.name -> "Лёгкая неделя, $date"
+                StepKind.DELOAD.name -> t("Разгрузка, {0}", date) + if (s.closedAt == null) t(", ещё впереди") else ""
+                StepKind.RANGE.name -> t("Диапазон {0} вместо {1}, с {2}", s.toValue.replace('-', '–'), s.rangeBefore.replace('-', '–'), date)
+                StepKind.VARIANT.name -> t("Замена упражнения, {0}", date)
+                StepKind.HOLD.name -> t("Решили держать вес, {0}", date)
+                StepKind.WEEK.name -> t("Лёгкая неделя, {0}", date)
                 else -> date
             }
             Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(vertical = 3.dp))
@@ -456,35 +460,35 @@ private fun SessionsCard(e: Exercise, sessions: List<ExerciseSession>) {
     var shown by remember { mutableIntStateOf(10) }
     val list = sessions.reversed()
     SoftCard(padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
-        Text("Все тренировки", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+        Text(t("Все тренировки"), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
         list.take(shown).forEachIndexed { i, s ->
             if (i > 0) HorizontalDivider(color = Palette.Divider)
             val tags = listOfNotNull(
-                "разгрузка".takeIf { s.deload },
-                "в пост".takeIf { s.fasting },
+                t("разгрузка").takeIf { s.deload },
+                t("в пост").takeIf { s.fasting },
                 s.effort?.let { effortWord(it) },
             )
             ListRow(
-                title = dateOf(s.startedAt).format(dayMonth).replaceFirstChar { it.uppercase() },
-                subtitle = (listOf(sessionLine(e, s)) + tags.joinToString(", ").takeIf { it.isNotEmpty() }?.replaceFirstChar { it.uppercase() }.let { listOfNotNull(it) })
+                title = dateOf(s.startedAt).format(dayMonth).cap(),
+                subtitle = (listOf(sessionLine(e, s)) + tags.joinToString(", ").takeIf { it.isNotEmpty() }?.cap().let { listOfNotNull(it) })
                     .joinToString("\n"),
                 chevron = false,
             )
         }
         if (list.size > shown) {
-            QuietLink("Ещё ${minOf(10, list.size - shown)}", { shown += 10 })
+            QuietLink(t("Ещё {0}", minOf(10, list.size - shown)), { shown += 10 })
         }
     }
 }
 
 private fun effortWord(e: Effort) = when (e) {
-    Effort.EASY -> "было легко"
-    Effort.OK -> "нормально"
-    Effort.HARD -> "было тяжело"
+    Effort.EASY -> t("было легко")
+    Effort.OK -> t("нормально")
+    Effort.HARD -> t("было тяжело")
 }
 
 private fun sessionLine(e: Exercise, s: ExerciseSession): String = when (e.trackType) {
-    TrackType.CARDIO -> s.sets.joinToString(", ") { "${(it.durationSec + 30) / 60} мин" + (it.hrAvg?.let { hr -> ", пульс $hr" } ?: "") }
-    TrackType.TIME -> s.sets.joinToString(", ") { "${it.durationSec} сек" }
+    TrackType.CARDIO -> s.sets.joinToString(", ") { t("{0} мин", (it.durationSec + 30) / 60) + (it.hrAvg?.let { hr -> t(", пульс {0}", hr) } ?: "") }
+    TrackType.TIME -> s.sets.joinToString(", ") { t("{0} сек", it.durationSec) }
     else -> Progression.describe(s.sets, e.trackType == TrackType.BODYWEIGHT_REPS)
 }

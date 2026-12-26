@@ -1,5 +1,9 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.k
+import com.trenapp.i18n.ruForm
+import com.trenapp.i18n.tr
 import com.trenapp.data.model.Accent
 import com.trenapp.data.model.Equipment
 import com.trenapp.data.model.Experience
@@ -118,13 +122,14 @@ object ProgramGenerator {
         }
         val splitName = ProgramAdvisor.splitName(daysPerWeek, setup)
         val intervals = if (finisherCount > 0) {
-            ". Интервалы в конце тренировки $finisherCount ${timesWord(finisherCount)} в неделю" +
-                if (quiet) ", без прыжков" else ""
+            ". " + I18n.fill(ruForm(finisherCount, k("Интервалы в конце тренировки {0} раз в неделю"), k("Интервалы в конце тренировки {0} раза в неделю"), k("Интервалы в конце тренировки {0} раз в неделю")), arrayOf(finisherCount)) +
+                if (quiet) ", " + k("без прыжков") else ""
         } else {
             ""
         }
         return GeneratedProgram(
-            name = "$splitName, ${daysPerWeek} ${daysWordShort(daysPerWeek)} в неделю",
+            // В базу текст идёт по-русски, целыми кусками: так его переводит tr().
+            name = "$splitName, " + I18n.fill(ruForm(daysPerWeek, k("{0} день в неделю"), k("{0} дня в неделю"), k("{0} дней в неделю")), arrayOf(daysPerWeek)),
             description = ProgramAdvisor.repScheme(goal, setup) + intervals + ProgramAdvisor.accentText(setup.accent) + ProgramAdvisor.armsText(setup),
             days = days,
         )
@@ -171,8 +176,6 @@ object ProgramGenerator {
         repsMax = e.repsMax,
         restSec = if (experience == Experience.ADVANCED) 30 else 40,
     )
-
-    private fun timesWord(n: Int) = if (n % 10 in 2..4 && n % 100 !in 12..14) "раза" else "раз"
 
     /** Кардио после силовой: при снижении веса каждый день, при рельефе два раза в неделю. */
     private fun needsCardio(goal: Goal, dayIndex: Int, days: Int): Boolean = when (goal) {
@@ -245,12 +248,6 @@ object ProgramGenerator {
             else -> if (compound) 120 else 75
         }
         return PlannedItem(e.id, sets, min, max, rest)
-    }
-
-    private fun daysWordShort(n: Int) = when {
-        n % 10 == 1 && n % 100 != 11 -> "день"
-        n % 10 in 2..4 && n % 100 !in 12..14 -> "дня"
-        else -> "дней"
     }
 
     /**

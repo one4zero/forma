@@ -1,19 +1,26 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.tr
 import com.trenapp.data.model.Sex
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 
 /**
  * @param of «до …»
- * @param about сколько обычно занимаются и какую долю тренирующихся уровень обгоняет: так его описывает strengthlevel.com
+ * @param about чему соответствует уровень: ступени посчитаны по первым соревнованиям в пауэрлифтинге, tools/strength.py
  */
-enum class StrengthLevel(val title: String, val of: String, val about: String) {
-    BEGINNER("Новичок", "Новичка", "От месяца занятий, техника освоена. Сильнее 5\u00A0% тренирующихся."),
-    NOVICE("Любитель", "Любителя", "Обычно от полугода регулярных занятий. Сильнее 20\u00A0% тренирующихся."),
-    INTERMEDIATE("Средний", "Среднего", "Обычно от двух лет регулярных занятий. Сильнее половины тренирующихся."),
-    ADVANCED("Продвинутый", "Продвинутого", "Обычно больше пяти лет занятий. Сильнее 80\u00A0% тренирующихся."),
-    ELITE("Элита", "Элиты", "Годы подготовки к соревнованиям. Сильнее 95\u00A0% тренирующихся."),
+enum class StrengthLevel(private val ruTitle: String, private val ruOf: String, private val ruAbout: String) {
+    BEGINNER(k("Новичок"), k("Новичка"), k("Техника освоена, веса растут почти каждую неделю.")),
+    NOVICE(k("Любитель"), k("Любителя"), k("Регулярные занятия уже дали заметную силу.")),
+    INTERMEDIATE(k("Средний"), k("Среднего"), k("С таким результатом выходят на первые соревнования по пауэрлифтингу.")),
+    ADVANCED(k("Продвинутый"), k("Продвинутого"), k("Как у половины тех, кто впервые вышел на соревнования по пауэрлифтингу.")),
+    ELITE(k("Элита"), k("Элиты"), k("Лучше, чем у девяти из десяти на их первых соревнованиях.")),
+    ;
+
+    val title: String get() = tr(ruTitle)
+    val of: String get() = tr(ruOf)
+    val about: String get() = tr(ruAbout)
 }
 
 /**
@@ -38,12 +45,16 @@ data class StrengthStanding(
 }
 
 /** Группы движений, из которых складывается общий уровень: у каждой свои упражнения с нормативами. */
-enum class StrengthArea(val title: String, val inText: String, val exercises: List<String>, val single: Boolean = false) {
-    LEGS("Ноги", "ноги", listOf("barbell_back_squat", "deadlift", "romanian_deadlift", "front_squat", "hip_thrust")),
-    CHEST("Грудь", "грудь", listOf("barbell_bench_press", "dumbbell_bench_press", "incline_barbell_press", "incline_dumbbell_press"), single = true),
-    BACK("Спина", "спина", listOf("barbell_row", StrengthLevels.PULL_UP, "dumbbell_row"), single = true),
-    SHOULDERS("Плечи", "плечи", listOf("overhead_press", "seated_dumbbell_press")),
-    ARMS("Руки", "руки", listOf("barbell_curl", "dumbbell_curl")),
+enum class StrengthArea(private val ruTitle: String, private val ruInText: String, val exercises: List<String>, val single: Boolean = false) {
+    LEGS(k("Ноги"), k("ноги"), listOf("barbell_back_squat", "deadlift", "romanian_deadlift", "front_squat", "hip_thrust")),
+    CHEST(k("Грудь"), k("грудь"), listOf("barbell_bench_press", "dumbbell_bench_press", "incline_barbell_press", "incline_dumbbell_press"), single = true),
+    BACK(k("Спина"), k("спина"), listOf("barbell_row", StrengthLevels.PULL_UP, "dumbbell_row"), single = true),
+    SHOULDERS(k("Плечи"), k("плечи"), listOf("overhead_press", "seated_dumbbell_press")),
+    ARMS(k("Руки"), k("руки"), listOf("barbell_curl", "dumbbell_curl")),
+    ;
+
+    val title: String get() = tr(ruTitle)
+    val inText: String get() = tr(ruInText)
 }
 
 /** Лучшее упражнение группы. */
@@ -86,34 +97,42 @@ data class OverallStrength(val areas: List<AreaStrength>, val standings: Map<Str
 }
 
 /**
- * Уровни по отношению расчётного максимума к весу тела. Нормативы — таблицы strengthlevel.com
- * «Bodyweight Ratio» (декабрь 2026); для гантелей — вес одной. Подтягивания — по повторам.
+ * Уровни по отношению расчётного максимума к весу тела. Три главных движения посчитаны по открытой базе OpenPowerlifting
+ * (общественное достояние): первые соревнования людей 18–39 лет без экипировки, с допинг-контролем. «Средний» — результат,
+ * который превышают девять из десяти, «Продвинутый» — половина, «Элита» — один из десяти; «Новичок» и «Любитель» —
+ * треть и 55 % «Продвинутого». Остальные упражнения — доля главного движения, та же, что в [StartingWeights];
+ * у гантелей вес одной. Подтягивания — по повторам, круглыми ступенями.
  */
 object StrengthLevels {
-    private class Norm(val male: List<Double>, val female: List<Double>)
+    private class Norm(val male: List<Double>, val female: List<Double>) {
+        fun times(share: Double) = Norm(male.map { it * share }, female.map { it * share })
+    }
 
     private fun norm(vararg v: Double) = Norm(v.take(5), v.drop(5))
 
+    private val squat = norm(0.71, 1.18, 1.63, 2.14, 2.66, 0.52, 0.87, 1.11, 1.57, 2.05)
+    private val bench = norm(0.49, 0.80, 1.10, 1.46, 1.83, 0.29, 0.47, 0.61, 0.86, 1.17)
+    private val deadlift = norm(0.83, 1.37, 1.91, 2.50, 3.07, 0.63, 1.04, 1.37, 1.89, 2.43)
+
     private val ratios = mapOf(
-        "barbell_bench_press" to norm(0.5, 1.0, 1.25, 1.5, 2.0, 0.3, 0.5, 0.75, 1.1, 1.45),
-        "incline_barbell_press" to norm(0.5, 0.75, 1.0, 1.5, 1.75, 0.25, 0.4, 0.65, 0.95, 1.25),
-        "dumbbell_bench_press" to norm(0.2, 0.35, 0.5, 0.7, 0.9, 0.1, 0.2, 0.3, 0.45, 0.6),
-        "incline_dumbbell_press" to norm(0.25, 0.35, 0.5, 0.65, 0.85, 0.1, 0.2, 0.3, 0.45, 0.55),
-        "barbell_back_squat" to norm(0.75, 1.25, 1.75, 2.25, 2.75, 0.5, 0.75, 1.25, 1.75, 2.25),
-        "front_squat" to norm(0.75, 1.0, 1.25, 1.75, 2.25, 0.5, 0.75, 1.0, 1.25, 1.5),
-        "deadlift" to norm(1.0, 1.5, 2.0, 2.5, 3.25, 0.75, 1.0, 1.5, 2.0, 2.5),
-        "romanian_deadlift" to norm(0.75, 1.0, 1.5, 2.0, 2.75, 0.5, 0.75, 1.0, 1.5, 2.0),
-        "hip_thrust" to norm(0.5, 1.25, 1.75, 2.75, 3.75, 0.5, 1.0, 1.75, 2.5, 3.25),
-        "barbell_row" to norm(0.5, 0.75, 1.0, 1.5, 1.75, 0.3, 0.45, 0.7, 0.95, 1.25),
-        "dumbbell_row" to norm(0.2, 0.35, 0.55, 0.75, 1.0, 0.15, 0.25, 0.35, 0.45, 0.6),
-        "overhead_press" to norm(0.35, 0.55, 0.8, 1.05, 1.35, 0.2, 0.35, 0.5, 0.7, 0.95),
-        "seated_dumbbell_press" to norm(0.15, 0.25, 0.4, 0.55, 0.7, 0.1, 0.15, 0.25, 0.35, 0.45),
-        "barbell_curl" to norm(0.25, 0.4, 0.6, 0.8, 1.05, 0.1, 0.25, 0.4, 0.55, 0.75),
-        "dumbbell_curl" to norm(0.1, 0.15, 0.3, 0.4, 0.55, 0.05, 0.1, 0.2, 0.3, 0.4),
+        "barbell_back_squat" to squat,
+        "front_squat" to squat.times(0.79),
+        "hip_thrust" to squat.times(1.14),
+        "deadlift" to deadlift,
+        "romanian_deadlift" to deadlift.times(0.67),
+        "barbell_bench_press" to bench,
+        "incline_barbell_press" to bench.times(0.83),
+        "dumbbell_bench_press" to bench.times(0.37),
+        "incline_dumbbell_press" to bench.times(0.30),
+        "barbell_row" to bench.times(0.83),
+        "dumbbell_row" to bench.times(0.42),
+        "overhead_press" to bench.times(0.58),
+        "seated_dumbbell_press" to bench.times(0.25),
+        "barbell_curl" to bench.times(0.42),
+        "dumbbell_curl" to bench.times(0.17),
     )
 
-    // У женщин «Новичок» и «Любитель» — меньше одного повтора: одно подтягивание — уже «Любитель».
-    private val pullUps = norm(1.0, 7.0, 13.0, 21.0, 30.0, 1.0, 1.0, 6.0, 12.0, 19.0)
+    private val pullUps = norm(1.0, 5.0, 10.0, 15.0, 20.0, 1.0, 2.0, 4.0, 7.0, 10.0)
 
     /** Подходы длиннее не берём: по 20 повторам максимум не посчитать. */
     private const val MAX_REPS = 15

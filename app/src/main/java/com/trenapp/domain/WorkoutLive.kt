@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.t
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,12 +27,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /** Что показать в живом уведомлении тренировки. Отдельно от Android, чтобы проверять тестами. */
@@ -58,31 +59,31 @@ object LiveText {
      * @param nowWall время по часам телефона (по нему показывает уведомление)
      */
     fun content(w: ActiveWorkout, rest: RestState?, watch: StopwatchState?, nowElapsed: Long, nowWall: Long): LiveContent {
-        val progress = "Подходов ${w.doneSets} из ${w.totalSets}"
+        val progress = t("Подходов {0} из {1}", w.doneSets, w.totalSets)
         fun wall(elapsed: Long): Long = ((nowWall + (elapsed - nowElapsed)) / 1000) * 1000
         if (w.isPaused) {
-            return LiveContent("${w.session.title}: пауза", "$progress. Откройте, чтобы продолжить", null, false, "Пауза", w.doneSets, w.totalSets, false, false)
+            return LiveContent(t("{0}: пауза", w.session.title), t("{0}. Откройте, чтобы продолжить", progress), null, false, t("Пауза"), w.doneSets, w.totalSets, false, false)
         }
         if (watch != null && !watch.paused) {
             val name = w.exercises.firstOrNull { e -> e.sets.any { it.id == watch.setId } }?.exercise?.name.orEmpty()
             // Кардио длится минуты: «цель 30:00», а не «1800 с».
             val target = when {
                 watch.targetSec <= 0 -> ""
-                watch.targetSec > 60 -> ", цель ${CapsuleText.clock(watch.targetSec.toLong())}"
-                else -> ", цель ${watch.targetSec} с"
+                watch.targetSec > 60 -> t(", цель {0}", CapsuleText.clock(watch.targetSec.toLong()))
+                else -> t(", цель {0} с", watch.targetSec)
             }
-            return LiveContent("Подход на время", "$name$target", wall(watch.startedAt - watch.accumulatedMs), false, null, w.doneSets, w.totalSets, false, false)
+            return LiveContent(t("Подход на время"), "$name$target", wall(watch.startedAt - watch.accumulatedMs), false, null, w.doneSets, w.totalSets, false, false)
         }
         if (rest != null && rest.frozenLeftMs == null) {
             val next = nextUp(w, rest)
             val over = rest.endsAt <= nowElapsed
             return LiveContent(
-                title = if (over) "Отдых закончился" else "Отдых",
-                text = if (over) "Пора: ${next ?: rest.exerciseName}" else next?.let { "Дальше: $it" } ?: progress,
+                title = if (over) t("Отдых закончился") else t("Отдых"),
+                text = if (over) t("Пора: {0}", next ?: rest.exerciseName) else next?.let { t("Дальше: {0}", it) } ?: progress,
                 chronoAt = wall(rest.endsAt),
                 countDown = !over,
                 // В чипе у камеры и на AOD: идёт отдых — обратный отсчёт, вышел — «Пора».
-                chip = if (over) "Пора" else null,
+                chip = if (over) t("Пора") else null,
                 done = w.doneSets,
                 total = w.totalSets,
                 resting = !over,
@@ -91,14 +92,14 @@ object LiveText {
         }
         val next = w.exercises.firstOrNull { !it.isComplete }?.let { e ->
             val idx = e.sets.indexOfFirst { !it.isDone }
-            if (idx >= 0) "${e.exercise.name}, подход ${idx + 1} из ${e.sets.size}" else null
+            if (idx >= 0) t("{0}, подход {1} из {2}", e.exercise.name, idx + 1, e.sets.size) else null
         }
         return LiveContent(
-            title = if (next != null || w.totalSets == 0) w.session.title else "Всё сделано: завершите тренировку",
+            title = if (next != null || w.totalSets == 0) w.session.title else t("Всё сделано: завершите тренировку"),
             text = when {
-                next != null -> "$progress. Дальше: $next"
+                next != null -> t("{0}. Дальше: {1}", progress, next)
                 w.totalSets == 0 -> progress
-                else -> "$progress. Без завершения она не попадёт в историю"
+                else -> t("{0}. Без завершения она не попадёт в историю", progress)
             },
             chronoAt = w.session.startedAt + w.session.pausedMs,
             countDown = false,
@@ -116,7 +117,7 @@ object LiveText {
         val target = same?.takeIf { !it.isComplete } ?: w.exercises.firstOrNull { !it.isComplete } ?: return null
         val idx = target.sets.indexOfFirst { !it.isDone }
         if (idx < 0) return null
-        return "${target.exercise.name}, подход ${idx + 1} из ${target.sets.size}"
+        return t("{0}, подход {1} из {2}", target.exercise.name, idx + 1, target.sets.size)
     }
 }
 
@@ -136,6 +137,8 @@ object WorkoutLive {
     const val ID = 40
     // Свой номер: 41 и 42 заняты сигналами отдыха ([Signals.REST_ID], [Signals.TARGET_ID]), иначе они затирают друг друга.
     const val ID_QUIET = 43
+    /** Тренировку забыли завершить: служба остановилась, осталось обычное уведомление, его можно смахнуть. */
+    const val ID_LEFT = 44
     const val ACTION_ADD = "com.trenapp.live.ADD15"
     const val ACTION_SKIP = "com.trenapp.live.SKIP"
     const val EXTRA_OPEN_WORKOUT = "open_workout"
@@ -143,6 +146,7 @@ object WorkoutLive {
     /** Запустить, если идёт тренировка. Можно звать сколько угодно раз. */
     fun start(context: Context) {
         val app = context.applicationContext as? TrenApp ?: return
+        app.getSystemService(NotificationManager::class.java)?.cancel(ID_LEFT)
         app.appScope.launch {
             if (app.container.profileStore.liveIconOn.first()) {
                 QuietLive.stop()
@@ -168,16 +172,16 @@ object WorkoutLive {
 
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(CHANNEL, "Идёт тренировка", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Время тренировки и отдых с обратным отсчётом, на экране блокировки тоже"
+        val channel = NotificationChannel(CHANNEL, t("Идёт тренировка"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Время тренировки и отдых с обратным отсчётом, на экране блокировки тоже")
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         // Минимальная важность: без значка в строке состояния, в шторке одной строкой.
-        val quiet = NotificationChannel(CHANNEL_QUIET, "Идёт тренировка, без значка", NotificationManager.IMPORTANCE_MIN).apply {
-            description = "То же уведомление, но только в шторке: значка в строке состояния нет"
+        val quiet = NotificationChannel(CHANNEL_QUIET, t("Идёт тренировка, без значка"), NotificationManager.IMPORTANCE_MIN).apply {
+            description = t("То же уведомление, но только в шторке: значка в строке состояния нет")
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
@@ -202,7 +206,7 @@ object WorkoutLive {
         val b = NotificationCompat.Builder(context, if (quiet) CHANNEL_QUIET else CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_app)
             .setColor(0xFFC5F82A.toInt())
-            .setContentTitle(c?.title ?: "Идёт тренировка")
+            .setContentTitle(c?.title ?: t("Идёт тренировка"))
             .setContentText(c?.text ?: "")
             .setContentIntent(open)
             .setOngoing(true)
@@ -234,9 +238,32 @@ object WorkoutLive {
                 b.setProgress(c.total, c.done, false)
             }
         }
-        if (c.resting) b.addAction(0, "+15 с", action(context, ACTION_ADD))
-        if (c.resting || c.restOver) b.addAction(0, "Начать подход", action(context, ACTION_SKIP))
+        if (c.resting) b.addAction(0, t("+15 с"), action(context, ACTION_ADD))
+        if (c.resting || c.restOver) b.addAction(0, t("Начать подход"), action(context, ACTION_SKIP))
         return b.build()
+    }
+
+    /** Полтора часа без единого подхода: держать службу незачем, напоминаем один раз. */
+    fun postLeft(context: Context, sessionId: Long) {
+        val open = PendingIntent.getActivity(
+            context,
+            2,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(EXTRA_OPEN_WORKOUT, sessionId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_app)
+            .setContentTitle(t("Тренировка не завершена"))
+            .setContentText(t("Откройте, чтобы продолжить или завершить"))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            context.getSystemService(NotificationManager::class.java)?.notify(ID_LEFT, n)
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun action(context: Context, name: String): PendingIntent = PendingIntent.getBroadcast(
@@ -248,11 +275,21 @@ object WorkoutLive {
 }
 
 /**
- * Ведёт уведомление и капсулу у камеры, пока идёт тренировка, и возвращается, когда она закончилась.
- * Общая часть для службы и для режима без значка.
+ * Ведёт последнее значение, пока оно живое: новое прерывает [step] прежнего.
+ * @return null, как только пришло неживое, иначе то, чем закончился [step]
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal suspend fun followWorkout(context: Context, capsule: WorkoutCapsule, quiet: Boolean) = coroutineScope {
+internal suspend fun <T, R : Any> Flow<T>.followWhile(alive: (T) -> Boolean, step: suspend (T) -> R): R? =
+    // Не takeWhile: он закрывает поток, но прежний step остаётся доживать, а он может ждать полтора часа.
+    transformLatest { emit(if (alive(it)) step(it) else null) }.first()
+
+/**
+ * Ведёт уведомление и капсулу у камеры, пока идёт тренировка, и возвращается, когда она закончилась.
+ * Общая часть для службы и для режима без значка.
+ * @return какую тренировку бросили: в ней давно ничего не отмечали; null — она закончилась как положено
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun followWorkout(context: Context, capsule: WorkoutCapsule, quiet: Boolean): Long? = coroutineScope {
     val c = (context.applicationContext as TrenApp).container
     val nm = context.getSystemService(NotificationManager::class.java)
     val id = if (quiet) WorkoutLive.ID_QUIET else WorkoutLive.ID
@@ -271,9 +308,8 @@ internal suspend fun followWorkout(context: Context, capsule: WorkoutCapsule, qu
     }
     try {
         workout
-            .takeWhile { it.first != null }
-            .collectLatest { (w, r, sw) ->
-                if (w == null) return@collectLatest
+            .followWhile({ it.first != null }) { (w, r, sw) ->
+                checkNotNull(w)
                 fun post() {
                     val content = LiveText.content(w, r, sw, SystemClock.elapsedRealtime(), System.currentTimeMillis())
                     if (content == last) return
@@ -292,6 +328,16 @@ internal suspend fun followWorkout(context: Context, capsule: WorkoutCapsule, qu
                         post()
                     }
                 }
+                // Любая перемена — подход, пауза, отдых — начинает отсчёт заново. Идёт секундомер: человек занимается.
+                val since = SystemClock.elapsedRealtime()
+                val most = if (sw != null && !sw.paused) RestTimer.MAX_WATCH_MS else WorkoutEnd.FORGOTTEN_MS
+                while (true) {
+                    // Во сне телефона delay стоит, поэтому сверяемся с часами, а не ждём одним куском.
+                    val left = since + most - SystemClock.elapsedRealtime()
+                    if (left <= 0 && !AppVisibility.isForeground) break
+                    delay(left.coerceIn(60_000L, 10 * 60_000L))
+                }
+                w.session.id
             }
     } finally {
         capsuleJob.cancel()
@@ -314,7 +360,7 @@ class WorkoutLiveService : Service() {
             try {
                 val n = WorkoutLive.build(this, null, null)
                 if (Build.VERSION.SDK_INT >= 34) {
-                    startForeground(WorkoutLive.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                    startForeground(WorkoutLive.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
                 } else {
                     startForeground(WorkoutLive.ID, n)
                 }
@@ -326,8 +372,9 @@ class WorkoutLiveService : Service() {
         }
         if (job == null) {
             job = scope.launch {
-                followWorkout(this@WorkoutLiveService, capsule, quiet = false)
+                val left = followWorkout(this@WorkoutLiveService, capsule, quiet = false)
                 stop()
+                if (left != null) WorkoutLive.postLeft(this@WorkoutLiveService, left)
             }
         }
         return START_STICKY
@@ -361,7 +408,7 @@ object QuietLive {
         val capsule = WorkoutCapsule(app)
         job = app.appScope.launch {
             try {
-                followWorkout(app, capsule, quiet = true)
+                followWorkout(app, capsule, quiet = true)?.let { WorkoutLive.postLeft(app, it) }
             } finally {
                 capsule.hide()
                 app.getSystemService(NotificationManager::class.java)?.cancel(WorkoutLive.ID_QUIET)

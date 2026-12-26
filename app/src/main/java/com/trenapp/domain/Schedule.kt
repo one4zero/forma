@@ -1,5 +1,11 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.k
+import com.trenapp.i18n.low
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.ProgramEntity
 import com.trenapp.data.db.WorkoutSetEntity
 import com.trenapp.data.model.Accent
@@ -20,8 +26,8 @@ import java.util.Locale
 
 /** Когда следующая тренировка: по графику «N дней в неделю» и последним тренировкам. */
 object Schedule {
-    private val ru = Locale.forLanguageTag("ru")
-    private val dateFormat = DateTimeFormatter.ofPattern("d MMMM", ru)
+    private val ru get() = I18n.locale
+    private val dateFormat get() = DateTimeFormatter.ofPattern("d MMMM", ru)
 
     /** [finished] — дни завершённых тренировок; две за день считаются двумя, как в «3 из 4 тренировок». */
     fun nextDate(finished: List<LocalDate>, daysPerWeek: Int, today: LocalDate): LocalDate {
@@ -44,9 +50,9 @@ object Schedule {
     fun label(date: LocalDate, today: LocalDate): String {
         val diff = ChronoUnit.DAYS.between(today, date)
         return when {
-            diff <= 0L -> "сегодня"
-            diff == 1L -> "завтра"
-            diff == 2L -> "послезавтра"
+            diff <= 0L -> t("сегодня")
+            diff == 1L -> t("завтра")
+            diff == 2L -> t("послезавтра")
             diff < 7L -> weekday(date.dayOfWeek)
             else -> "${weekday(date.dayOfWeek)}, ${date.format(dateFormat)}"
         }
@@ -56,32 +62,21 @@ object Schedule {
     fun ago(date: LocalDate, today: LocalDate): String {
         val diff = ChronoUnit.DAYS.between(date, today)
         return when {
-            diff <= 0L -> "сегодня"
-            diff == 1L -> "вчера"
-            diff < 7L -> "$diff ${ruPlural(diff.toInt(), "день", "дня", "дней")} назад"
+            diff <= 0L -> t("сегодня")
+            diff == 1L -> t("вчера")
+            diff < 7L -> t("{0} {1} назад", diff, plural(diff.toInt(), "день", "дня", "дней"))
             else -> date.format(dateFormat)
         }
     }
 
     private fun weekday(d: DayOfWeek): String = when (d) {
-        DayOfWeek.MONDAY -> "в понедельник"
-        DayOfWeek.TUESDAY -> "во вторник"
-        DayOfWeek.WEDNESDAY -> "в среду"
-        DayOfWeek.THURSDAY -> "в четверг"
-        DayOfWeek.FRIDAY -> "в пятницу"
-        DayOfWeek.SATURDAY -> "в субботу"
-        DayOfWeek.SUNDAY -> "в воскресенье"
-    }
-}
-
-fun ruPlural(n: Int, one: String, few: String, many: String): String {
-    val n100 = n % 100
-    val n10 = n % 10
-    return when {
-        n100 in 11..14 -> many
-        n10 == 1 -> one
-        n10 in 2..4 -> few
-        else -> many
+        DayOfWeek.MONDAY -> t("в понедельник")
+        DayOfWeek.TUESDAY -> t("во вторник")
+        DayOfWeek.WEDNESDAY -> t("в среду")
+        DayOfWeek.THURSDAY -> t("в четверг")
+        DayOfWeek.FRIDAY -> t("в пятницу")
+        DayOfWeek.SATURDAY -> t("в субботу")
+        DayOfWeek.SUNDAY -> t("в воскресенье")
     }
 }
 
@@ -153,7 +148,7 @@ object ProgramFit {
     fun placeOf(program: ProgramEntity): TrainPlace = TrainPlace.entries.firstOrNull { it.name == program.place } ?: TrainPlace.GYM
 
     fun gearText(gear: Set<HomeGear>): String =
-        if (gear.isEmpty()) "без снаряжения" else HomeGear.entries.filter { it in gear }.joinToString(", ") { it.title.lowercase() }
+        if (gear.isEmpty()) t("без снаряжения") else HomeGear.entries.filter { it in gear }.joinToString(", ") { it.title.low() }
 
     fun gearKey(gear: Set<HomeGear>): String = HomeGear.entries.filter { it in gear }.joinToString(",") { it.name }
 
@@ -184,21 +179,21 @@ object ProgramFit {
         if (!placeLost(program, profile, exercises)) {
             val place = placeOf(program)
             if (place != profile.place) {
-                add("место: ${place.title.lowercase()} → ${profile.place.title.lowercase()}")
+                add(t("место: {0} → {1}", place.title.low(), profile.place.title.low()))
             } else if (place == TrainPlace.HOME && gearOf(program) != profile.gear) {
-                add("снаряжение: ${gearText(gearOf(program))} → ${gearText(profile.gear)}")
+                add(t("снаряжение: {0} → {1}", gearText(gearOf(program)), gearText(profile.gear)))
             }
             val accent = accentOf(program)
-            if (accent != profile.accent) add("акцент: ${accent.title} → ${profile.accent.title}")
+            if (accent != profile.accent) add(t("акцент: {0} → {1}", accent.title, profile.accent.title))
         }
         val goal = Goal.entries.firstOrNull { it.name == program.goal }
-        if (goal != null && goal != profile.goal) add("цель: «${goal.short}» → «${profile.goal.short}»")
+        if (goal != null && goal != profile.goal) add(t("цель: «{0}» → «{1}»", goal.short, profile.goal.short))
         val level = Experience.entries.firstOrNull { it.name == program.level }
-        if (level != null && level != profile.experience) add("опыт: ${level.title.lowercase()} → ${profile.experience.title.lowercase()}")
+        if (level != null && level != profile.experience) add(t("опыт: {0} → {1}", level.title.low(), profile.experience.title.low()))
         if (program.daysPerWeek != profile.daysPerWeek) {
-            add("${program.daysPerWeek} → ${profile.daysPerWeek} ${ruPlural(profile.daysPerWeek, "тренировка", "тренировки", "тренировок")} в неделю")
+            add(t("{0} → {1} {2} в неделю", program.daysPerWeek, profile.daysPerWeek, plural(profile.daysPerWeek, "тренировка", "тренировки", "тренировок")))
         }
-        if (program.reentryWeeks == 0 && profile.trainingBreak != TrainingBreak.NONE) add("отмечен перерыв в тренировках")
+        if (program.reentryWeeks == 0 && profile.trainingBreak != TrainingBreak.NONE) add(t("отмечен перерыв в тренировках"))
     }
 
     fun fingerprint(program: ProgramEntity, profile: UserProfile): String =
@@ -208,11 +203,14 @@ object ProgramFit {
 }
 
 /** Что записывать в кардио кроме минут. */
-enum class CardioField(val unit: String, val decimal: Boolean) {
-    SPEED("км/ч", true),
-    INCLINE("наклон, %", true),
-    LEVEL("уровень", false),
-    DISTANCE("км", true),
+enum class CardioField(private val ruUnit: String, val decimal: Boolean) {
+    SPEED(k("км/ч"), true),
+    INCLINE(k("наклон, %"), true),
+    LEVEL(k("уровень"), false),
+    DISTANCE(k("км"), true),
+    ;
+
+    val unit: String get() = tr(ruUnit)
 }
 
 object CardioFields {
@@ -239,7 +237,7 @@ object CardioFields {
 
     /** «пульс 128, макс. 151»; пусто, если пульса нет. */
     fun pulse(set: WorkoutSetEntity): String =
-        if (set.hrAvg != null && set.hrMax != null) "пульс ${set.hrAvg}, макс. ${set.hrMax}" else ""
+        if (set.hrAvg != null && set.hrMax != null) t("пульс {0}, макс. {1}", set.hrAvg, set.hrMax) else ""
 
     /** «5,5 км/ч, наклон 10%, пульс 128, макс. 151». Пустые значения пропускаются. */
     fun describe(set: WorkoutSetEntity, fields: List<CardioField>): String = (params(set, fields) + pulse(set)).filter { it.isNotEmpty() }.joinToString(", ")
@@ -250,10 +248,10 @@ object CardioFields {
             null
         } else {
             when (f) {
-                CardioField.SPEED -> "${formatKg(v)} км/ч"
-                CardioField.INCLINE -> "наклон ${formatKg(v)}%"
-                CardioField.LEVEL -> "уровень ${formatKg(v)}"
-                CardioField.DISTANCE -> "${formatKg(v)} км"
+                CardioField.SPEED -> t("{0} км/ч", formatKg(v))
+                CardioField.INCLINE -> t("наклон {0}%", formatKg(v))
+                CardioField.LEVEL -> t("уровень {0}", formatKg(v))
+                CardioField.DISTANCE -> t("{0} км", formatKg(v))
             }
         }
     }

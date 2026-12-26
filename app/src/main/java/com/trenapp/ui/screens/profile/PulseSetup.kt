@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.theme.ControlShape
 import android.content.Intent
@@ -61,7 +62,7 @@ import kotlinx.coroutines.launch
 /** Откуда брать пульс на кардио: часы через Health Connect и нагрудный датчик по Bluetooth. */
 @Composable
 fun PulseScreen(onBack: () -> Unit) {
-    SubScreen("Пульс", onBack) { item { PulseSources() } }
+    SubScreen(t("Пульс"), onBack) { item { PulseSources() } }
 }
 
 @Composable
@@ -104,23 +105,23 @@ private fun PulseSources() {
 
     Column {
         Text(
-            "Средний и максимальный пульс за ходьбу, бег или велотренажёр. Виден в истории тренировок и попадает в выгрузку.",
+            t("Средний и максимальный пульс за ходьбу, бег или велотренажёр. Виден в истории тренировок и попадает в выгрузку."),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(bottom = 20.dp),
         )
-        SourceRow(
-            title = "Часы и браслеты",
+        if (health.offered) SourceRow(
+            title = t("Часы и браслеты"),
             band = true,
             text = when {
-                sdk == HealthConnectClient.SDK_UNAVAILABLE -> "Health Connect на этом телефоне недоступен"
-                sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Нужен Health Connect: установите или обновите его"
-                refused && !granted -> "Доступа нет. Его можно включить в Health Connect: «Разрешения приложений», KuwatUp"
-                granted -> "Пульс берётся из Health Connect. Часы выгружают его с задержкой, поэтому он может появиться в истории позже"
-                else -> "Через Health Connect: туда пишут пульс Samsung Health, Mi Fitness, Zepp, Huawei Health и другие"
+                sdk == HealthConnectClient.SDK_UNAVAILABLE -> t("Health Connect на этом телефоне недоступен")
+                sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> t("Нужен Health Connect: установите или обновите его")
+                refused && !granted -> t("Доступа нет. Его можно включить в Health Connect: «Разрешения приложений», KuwatUp")
+                granted -> t("Пульс берётся из Health Connect. Часы выгружают его с задержкой, поэтому он может появиться в истории позже")
+                else -> t("Через Health Connect: туда пишут пульс Samsung Health, Mi Fitness, Zepp, Huawei Health и другие")
             },
             action = when {
-                sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Установить" to {
+                sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> t("Установить") to {
                     val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${HealthPulse.PACKAGE}&url=healthconnect%3A%2F%2Fonboarding"))
                         .setPackage("com.android.vending")
                     try {
@@ -130,14 +131,14 @@ private fun PulseSources() {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${HealthPulse.PACKAGE}"))) }
                     }
                 }
-                sdk == HealthConnectClient.SDK_AVAILABLE && !granted && refused -> "Открыть" to {
+                sdk == HealthConnectClient.SDK_AVAILABLE && !granted && refused -> t("Открыть") to {
                     try {
                         context.startActivity(HealthConnectClient.getHealthConnectManageDataIntent(context))
                     } catch (_: Exception) {
                         refused = false
                     }
                 }
-                sdk == HealthConnectClient.SDK_AVAILABLE && !granted -> "Разрешить" to {
+                sdk == HealthConnectClient.SDK_AVAILABLE && !granted -> t("Разрешить") to {
                     try {
                         askHealth.launch(setOf(health.permission))
                     } catch (_: Exception) {
@@ -148,21 +149,22 @@ private fun PulseSources() {
         )
         val chosen = device.first.isNotEmpty()
         SourceRow(
-            title = if (chosen) device.second else "Нагрудный датчик",
+            title = if (chosen) device.second else t("Нагрудный датчик"),
             text = when {
-                !monitor.supported -> "Bluetooth на этом телефоне недоступен"
-                !chosen -> "Polar, Garmin, Coros и другие датчики с Bluetooth. Часы тоже подойдут, если включить на них трансляцию пульса"
-                link is HrStatus.NoPermission -> "Нет доступа к Bluetooth: нажмите «Сменить» и разрешите"
-                link is HrStatus.BluetoothOff -> "Bluetooth выключен"
-                bpm != null -> "Подключён. Во время тренировки пульс виден на кардио и в капсуле у камеры"
-                else -> "Ждём сигнал: наденьте датчик. Во время тренировки подключится сам"
+                monitor.oldAndroid -> t("Датчик подключается с Android 12, на этом телефоне версия старше")
+                !monitor.supported -> t("Bluetooth на этом телефоне недоступен")
+                !chosen -> t("Polar, Garmin, Coros и другие датчики с Bluetooth. Часы тоже подойдут, если включить на них трансляцию пульса")
+                link is HrStatus.NoPermission -> t("Нет доступа к Bluetooth: нажмите «Сменить» и разрешите")
+                link is HrStatus.BluetoothOff -> t("Bluetooth выключен")
+                bpm != null -> t("Подключён. Во время тренировки пульс виден на кардио и в капсуле у камеры")
+                else -> t("Ждём сигнал: наденьте датчик. Во время тренировки подключится сам")
             },
             action = when {
                 !monitor.supported -> null
-                chosen -> "Сменить" to { picking = true }
-                else -> "Найти" to { picking = true }
+                chosen -> t("Сменить") to { picking = true }
+                else -> t("Найти") to { picking = true }
             },
-            quiet = if (chosen) "Забыть датчик" to { forgetting = true } else null,
+            quiet = if (chosen) t("Забыть датчик") to { forgetting = true } else null,
             live = bpm.takeIf { chosen },
         )
     }
@@ -182,9 +184,9 @@ private fun PulseSources() {
     }
     if (forgetting) {
         ConfirmDialog(
-            title = "Забыть датчик?",
-            text = "Пульс с ${device.second} больше не будет записываться. Найти его снова можно здесь же.",
-            confirm = "Забыть",
+            title = t("Забыть датчик?"),
+            text = t("Пульс с {0} больше не будет записываться. Найти его снова можно здесь же.", device.second),
+            confirm = t("Забыть"),
             destructive = true,
             onConfirm = {
                 forgetting = false
@@ -210,7 +212,7 @@ private fun SourceRow(
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Palette.Danger, modifier = Modifier.size(18.dp))
                 Text("$live", style = Figure.small.tabular(), color = Palette.Big, modifier = Modifier.padding(start = 8.dp))
-                Text("уд/мин", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 6.dp))
+                Text(t("уд/мин"), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 6.dp))
             }
         }
         if (action != null || quiet != null) {
@@ -232,29 +234,24 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
     var allowed by remember { mutableStateOf(monitor.hasPermission()) }
     var asked by remember { mutableStateOf(false) }
     var btOn by remember { mutableStateOf(monitor.bluetoothOn) }
-    var placeOn by remember { mutableStateOf(monitor.locationOn) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         asked = true
         allowed = monitor.hasPermission()
         if (allowed) monitor.retry()
-    }
-    LaunchedEffect(Unit) {
-        if (!allowed) ask.launch(monitor.permissions())
     }
     // Bluetooth могли включить в шторке, не закрывая окно.
     LaunchedEffect(Unit) {
         while (true) {
             btOn = monitor.bluetoothOn
             allowed = monitor.hasPermission()
-            placeOn = monitor.locationOn
             delay(1000)
         }
     }
     var found by remember { mutableStateOf(emptyList<FoundSensor>()) }
     var searching by remember { mutableStateOf(false) }
     var round by remember { mutableIntStateOf(0) }
-    LaunchedEffect(allowed, btOn, placeOn, round) {
-        if (!allowed || !btOn || !placeOn) return@LaunchedEffect
+    LaunchedEffect(allowed, btOn, round) {
+        if (!allowed || !btOn) return@LaunchedEffect
         searching = true
         // Поиск 30 секунд: дольше держать радио незачем.
         kotlinx.coroutines.withTimeoutOrNull(30_000) {
@@ -268,37 +265,31 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
             onDismissRequest = onDismiss,
             containerColor = Palette.Card,
             shape = MaterialTheme.shapes.large,
-            title = { Text("Датчик пульса", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            title = { Text(t("Датчик пульса"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     when {
                         !allowed -> {
                             Text(
-                                if (asked) "Без доступа к устройствам рядом датчик не найти. Разрешите его в настройках KuwatUp." else "Разрешите доступ к устройствам рядом.",
+                                if (asked) t("Без доступа к устройствам рядом датчик не найти. Разрешите его в настройках KuwatUp.") else t("Чтобы найти датчик и получать с него пульс, KuwatUp нужен доступ к устройствам рядом. Местоположение по ним не определяется."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Palette.TextSecondary,
                             )
-                            if (asked) {
-                                Spacer(Modifier.height(8.dp))
-                                TonalButton("Открыть настройки", {
-                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                            Spacer(Modifier.height(8.dp))
+                            if (!asked) {
+                                TonalButton(t("Разрешить"), { ask.launch(monitor.permissions()) })
+                            } else {
+                                TonalButton(t("Открыть настройки"), {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                                    }
                                 })
                             }
                         }
-                        btOn && !placeOn -> {
-                            Text("Включите геолокацию: без неё Android не показывает датчики рядом.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
-                            Spacer(Modifier.height(8.dp))
-                            TonalButton("Настройки геолокации", {
-                                try {
-                                    context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                                } catch (_: Exception) {
-                                }
-                            })
-                        }
                         !btOn -> {
-                            Text("Включите Bluetooth.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                            Text(t("Включите Bluetooth."), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
                             Spacer(Modifier.height(8.dp))
-                            TonalButton("Настройки Bluetooth", {
+                            TonalButton(t("Настройки Bluetooth"), {
                                 try {
                                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                                 } catch (_: Exception) {
@@ -307,7 +298,7 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
                         }
                         else -> {
                             Text(
-                                "Наденьте датчик и смочите электроды. Часы переведите в режим трансляции пульса.",
+                                t("Наденьте датчик и смочите электроды. Часы переведите в режим трансляции пульса."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Palette.TextSecondary,
                             )
@@ -330,25 +321,25 @@ private fun SensorPicker(onPick: (FoundSensor) -> Unit, onDismiss: () -> Unit) {
                                 Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     CircularProgressIndicator(Modifier.size(16.dp), color = Palette.TextHint, strokeWidth = 2.dp)
                                     Spacer(Modifier.width(12.dp))
-                                    Text("Ищем рядом", style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint)
+                                    Text(t("Ищем рядом"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint)
                                 }
                             } else {
                                 if (found.isEmpty()) {
                                     Text(
-                                        "Ничего не нашлось. Проверьте, что датчик надет и не подключён к другому телефону.",
+                                        t("Ничего не нашлось. Проверьте, что датчик надет и не подключён к другому телефону."),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = Palette.TextHint,
                                         modifier = Modifier.padding(vertical = 8.dp),
                                     )
                                 }
-                                TonalButton("Искать снова", { round++ })
+                                TonalButton(t("Искать снова"), { round++ })
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = onDismiss) { Text("Закрыть", color = Palette.TextSecondary) }
+                TextButton(onClick = onDismiss) { Text(t("Закрыть"), color = Palette.TextSecondary) }
             },
         )
     }

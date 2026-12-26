@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
+import com.trenapp.i18n.uncap
 import com.trenapp.ui.components.listEnd
 import com.trenapp.ui.components.FitTitle
 import com.trenapp.ui.components.DrawingRow
@@ -89,8 +94,8 @@ internal fun ProgramPage(
     val saved by container.programs.saved.collectAsStateWithLifecycle(initialValue = null)
     val fastNote = if (fast.isFastDay(now.toLocalDate().toEpochDay())) {
         fast.times(now.toLocalDate())?.let { t ->
-            if (now.toLocalTime() < t.iftar.plusMinutes(150)) "Сегодня пост. " + com.trenapp.domain.FastingAdvice.workoutTiming(t) + "." else null
-        } ?: "Сегодня пост: тренировка без отказа, веса держим, кардио спокойное."
+            if (now.toLocalTime() < t.iftar.plusMinutes(150)) t("Сегодня пост. ") + com.trenapp.domain.FastingAdvice.workoutTiming(t) + "." else null
+        } ?: t("Сегодня пост: тренировка без отказа, веса держим, кардио спокойное.")
     } else {
         null
     }
@@ -108,8 +113,8 @@ internal fun ProgramPage(
             Block(top = 24.dp, cardTop = 4.dp, cardBottom = 4.dp) {
                 if (Look.flat) Hairline()
                 ListRow(
-                    "Свободная тренировка",
-                    subtitle = "Добавляйте упражнения по ходу, подходы сохранятся в истории",
+                    t("Свободная тренировка"),
+                    subtitle = t("Добавляйте упражнения по ходу, подходы сохранятся в истории"),
                     onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
                 )
             }
@@ -132,10 +137,10 @@ internal fun ProgramPage(
         bottom = if (!pinned) null else ({
             // Кнопка не уезжает вместе со списком: упражнений в дне может быть и десять.
             if (running != null) {
-                PillButton("Продолжить тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
+                PillButton(t("Продолжить тренировку"), { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
             } else if (next != null) {
                 PillButton(
-                    "Начать тренировку",
+                    t("Начать тренировку"),
                     { scope.launch { onOpenWorkout(container.workouts.startFromDay(next)) } },
                     Modifier.fillMaxWidth(),
                     enabled = next.exercises.isNotEmpty(),
@@ -154,15 +159,15 @@ internal fun ProgramPage(
                 Row(Modifier.padding(top = if (Look.flat) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     FitTitle(
                         when {
-                            running != null -> "Тренировка идёт"
-                            next == null -> "Программа"
-                            else -> nextLabel.replaceFirstChar { it.uppercase() }
+                            running != null -> t("Тренировка идёт")
+                            next == null -> t("Программа")
+                            else -> nextLabel.cap()
                         },
                         MaterialTheme.typography.titleLarge,
                         Modifier.weight(1f),
                         maxLines = 3,
                     )
-                    if (next != null) HeaderButton("Весь день и правка", { onOpenDay(next.day.id) }, Modifier.padding(start = 10.dp))
+                    if (next != null) HeaderButton(t("Весь день и правка"), { onOpenDay(next.day.id) }, Modifier.padding(start = 10.dp))
                 }
                 FigureText(next?.day?.name ?: p.program.name, Figure.large, Modifier.fillMaxWidth())
                 if (next != null) {
@@ -175,7 +180,7 @@ internal fun ProgramPage(
                 }
                 val notes = listOfNotNull(
                     if (p.reentryDaysLeft > 0) {
-                        "Облегчённый режим ещё ${p.reentryDaysLeft} ${daysWord(p.reentryDaysLeft)}: по 2 рабочих подхода и запас 3–4 повтора."
+                        t("Облегчённый режим ещё {0} {1}: по 2 рабочих подхода и запас 3–4 повтора.", p.reentryDaysLeft, daysWord(p.reentryDaysLeft))
                     } else {
                         null
                     },
@@ -230,8 +235,8 @@ internal fun ProgramPage(
         item(key = "free") {
             Block(cardTop = 4.dp, cardBottom = 4.dp) {
                 ListRow(
-                    "Свободная тренировка",
-                    subtitle = "Без программы, упражнения добавляете по ходу",
+                    t("Свободная тренировка"),
+                    subtitle = t("Без программы, упражнения добавляете по ходу"),
                     onClick = { scope.launch { onOpenWorkout(container.workouts.startEmpty()) } },
                 )
             }
@@ -259,18 +264,18 @@ private fun BuildProgramCard(profile: UserProfile, onBuild: (UserProfile) -> Uni
     val mine = SetupChoice.of(profile)
     var c by rememberSaveable(mine, stateSaver = SetupChoice.Saver) { mutableStateOf(mine) }
     SoftCard(line = false) {
-        Text("Соберём программу под вашу цель", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
+        Text(t("Соберём программу под вашу цель"), style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Цель «${profile.goal.short}», опыт «${profile.experience.title.lowercase()}». " +
-                ProgramAdvisor.repScheme(profile.goal, Setup(c.place, c.gear, c.accent)) + ".",
+            t("Цель «{0}», опыт «{1}». ", profile.goal.short, profile.experience.title.low()) +
+                tr(ProgramAdvisor.repScheme(profile.goal, Setup(c.place, c.gear, c.accent))) + ".",
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(20.dp))
         SetupFields(c) { c = it }
         Spacer(Modifier.height(20.dp))
-        PillButton("Собрать программу", { onBuild(c.into(profile)) }, Modifier.fillMaxWidth())
+        PillButton(t("Собрать программу"), { onBuild(c.into(profile)) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -304,8 +309,8 @@ internal fun shortPlan(e: com.trenapp.data.repo.PlannedExercise): String = planL
 /** Что можно поменять и под что программа собрана сейчас. */
 private fun setupText(p: ActiveProgram): String {
     val accent = ProgramFit.accentOf(p.program)
-    return "Зал или дом, дни и акцент. Сейчас " + placeText(ProgramFit.placeOf(p.program), ProgramFit.gearOf(p.program)).replaceFirstChar { it.lowercase() } +
-        if (accent == Accent.EVEN) "" else ", акцент: ${accent.title}"
+    return t("Зал или дом, дни и акцент. Сейчас ") + placeText(ProgramFit.placeOf(p.program), ProgramFit.gearOf(p.program)).uncap() +
+        if (accent == Accent.EVEN) "" else t(", акцент: {0}", accent.title)
 }
 
 /** Дни программы на своей полосе, отдельно от ближайшей тренировки: название, мышцы, длительность. */
@@ -313,21 +318,21 @@ private fun setupText(p: ActiveProgram): String {
 private fun DaysCard(p: ActiveProgram, onOpenDay: (Long) -> Unit, onOpenOverview: () -> Unit, onRebuild: () -> Unit) {
     Slab(if (Look.flat) Modifier.padding(top = 14.dp) else Modifier, top = 16.dp, bottom = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Дни программы", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            HeaderButton("Вся программа", onOpenOverview)
+            Text(t("Дни программы"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            HeaderButton(t("Вся программа"), onOpenOverview)
         }
         p.days.forEachIndexed { i, d ->
             if (i > 0) Hairline()
             ListRow(
                 title = d.day.name,
                 subtitle = d.day.focus.ifBlank { null },
-                trailing = if (d.day.dayIndex == p.nextDay?.day?.dayIndex) "следующий" else "${d.minutes} мин",
+                trailing = if (d.day.dayIndex == p.nextDay?.day?.dayIndex) t("следующий") else t("{0} мин", d.minutes),
                 onClick = { onOpenDay(d.day.id) },
             )
         }
         Hairline()
         ListRow(
-            "Пересобрать программу",
+            t("Пересобрать программу"),
             subtitle = setupText(p),
             onClick = onRebuild,
         )

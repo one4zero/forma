@@ -1,5 +1,9 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.Lang
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -23,7 +27,6 @@ import com.trenapp.domain.DigestLayout
 import com.trenapp.domain.DigestPlan
 import com.trenapp.domain.DigestText
 import com.trenapp.domain.WorkoutDigest
-import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Shades
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -38,7 +41,7 @@ import kotlin.math.roundToInt
 fun thinFace(context: Context): Typeface = ResourcesCompat.getFont(context, R.font.sofia_sans) ?: Typeface.DEFAULT
 
 /** Без языка этот шрифт рисует кириллицу по-болгарски: «д» и «г» выглядят чужими. */
-private val russian = LocaleList.forLanguageTags("ru")
+private val russian = LocaleList(I18n.locale)
 
 fun thinPaint(face: Typeface, size: Float, weight: Int, color: Color = Color.White, align: Paint.Align = Paint.Align.LEFT) =
     Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
@@ -120,8 +123,8 @@ class DigestArt(face: Typeface, private val px: Float, private val shades: Shade
         if (captions) {
             val y = (p.height + 6) * px - caption.fontMetrics.ascent
             caption.alpha = (255 * late).toInt()
-            c.drawText("спереди", (p.width / 2 - 9) * px - caption.measureText("спереди"), y, caption)
-            c.drawText("сзади", (p.width / 2 + 9) * px, y, caption)
+            c.drawText(t("спереди"), (p.width / 2 - 9) * px - caption.measureText(t("спереди")), y, caption)
+            c.drawText(t("сзади"), (p.width / 2 + 9) * px, y, caption)
         }
         c.restore()
     }
@@ -209,8 +212,10 @@ class DigestArt(face: Typeface, private val px: Float, private val shades: Shade
         val signWide = sign.measureText("%")
         val wide = number.measureText(count)
         val from = if (left) 0f else width * px - signWide - SIGN_GAP * px - wide
-        number.show(count, from, y, shades.Ivory, first)
-        sign.show("%", from + wide + SIGN_GAP * px, y, shades.TextSecondary, first)
+        // По-турецки знак стоит перед числом; место под подпись то же.
+        val ahead = I18n.lang == Lang.TR
+        number.show(count, if (ahead) from + signWide + SIGN_GAP * px else from, y, shades.Ivory, first)
+        sign.show("%", if (ahead) from else from + wide + SIGN_GAP * px, y, shades.TextSecondary, first)
         val m = name.fontMetrics
         lines.forEachIndexed { i, s ->
             val mid = (top + text.number + 2 + text.lineHeight * (i + 0.5f)) * px
@@ -232,7 +237,7 @@ class DigestArt(face: Typeface, private val px: Float, private val shades: Shade
         private const val LABEL = 0.32f
 
         fun restName(p: DigestPlan): String =
-            p.rest.singleOrNull()?.first?.title ?: "ещё ${p.rest.size} ${plural(p.rest.size, "мышца", "мышцы", "мышц")}"
+            p.rest.singleOrNull()?.first?.title ?: t("ещё {0} {1}", p.rest.size, plural(p.rest.size, "мышца", "мышцы", "мышц"))
 
         /** Где луч в момент [u] и когда он доходит до высоты [s]: разгон и торможение плавные. */
         private fun swept(u: Float) = ((1 - cos(PI * u)) / 2).toFloat()

@@ -1,6 +1,8 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
+import android.os.PersistableBundle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,14 +51,14 @@ import kotlinx.coroutines.withContext
 /** Копия всех данных и выгрузки: что лежит на телефоне и как это забрать. */
 @Composable
 fun DataScreen(onBack: () -> Unit) {
-    SubScreen("Данные", onBack) {
+    SubScreen(t("Данные"), onBack) {
         item { BackupBlock() }
         item { AiExportBlock() }
         item { TableBlock() }
     }
 }
 
-internal const val NO_FILES = "На телефоне нет приложения для выбора файлов"
+internal val NO_FILES: String get() = t("На телефоне нет приложения для выбора файлов")
 
 /**
  * Одно действие с файлом. Живёт вместе с приложением, а не с экраном: система создаёт пустой файл ещё до записи,
@@ -137,24 +139,24 @@ private fun BackupBlock() {
     val signedIn = container.account.state.collectAsStateWithLifecycle().value.email != null
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) task.run("Не удалось сохранить копию") { container.backup.export(uri) ?: "Копия сохранена" }
+        if (uri != null) task.run(t("Не удалось сохранить копию")) { container.backup.export(uri) ?: t("Копия сохранена") }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pending = uri }
 
     SettingsBlock(
-        "Резервная копия",
-        "Android сам сохраняет данные в аккаунт Google раз в сутки, если копирование включено в настройках телефона. " +
-            "Вручную копию можно положить на Google Диск или в любую папку.",
+        t("Резервная копия"),
+        t("Android сам сохраняет данные в аккаунт Google раз в сутки, если копирование включено в настройках телефона. " +
+            "Вручную копию можно положить на Google Диск или в любую папку."),
         band = true,
     ) {
         Actions(
             button = {
                 TonalButton(
-                    "Сохранить копию",
+                    t("Сохранить копию"),
                     {
                         task.status = null
                         container.backup.clearError()
-                        runCatching { save.launch("KuwatUp-копия-${LocalDate.now()}.zip") }.onFailure { task.status = NO_FILES }
+                        runCatching { save.launch(t("KuwatUp-копия-{0}.zip", LocalDate.now())) }.onFailure { task.status = NO_FILES }
                     },
                     enabled = !task.busy,
                     compact = true,
@@ -162,7 +164,7 @@ private fun BackupBlock() {
                 )
             },
             links = {
-                QuietLink("Восстановить", {
+                QuietLink(t("Восстановить"), {
                     if (!task.busy) {
                         task.status = null
                         container.backup.clearError()
@@ -176,10 +178,10 @@ private fun BackupBlock() {
 
     pending?.let { uri ->
         ConfirmDialog(
-            title = "Восстановить из копии?",
-            text = "Тренировки, программа, питание и профиль заменятся данными из файла. Приложение перезапустится." +
-                if (signedIn) " Потом записи сверятся с аккаунтом: останется то, что новее." else "",
-            confirm = "Восстановить",
+            title = t("Восстановить из копии?"),
+            text = t("Тренировки, программа, питание и профиль заменятся данными из файла. Приложение перезапустится.") +
+                if (signedIn) t(" Потом записи сверятся с аккаунтом: останется то, что новее.") else "",
+            confirm = t("Восстановить"),
             destructive = true,
             onConfirm = {
                 pending = null
@@ -203,10 +205,10 @@ internal fun RestoringDialog() {
             onDismissRequest = {},
             confirmButton = {},
             containerColor = Palette.Card,
-            title = { Text("Восстанавливаю…", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            title = { Text(t("Восстанавливаю…"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
             text = {
                 Text(
-                    "Приложение само перезапустится, когда закончит.",
+                    t("Приложение само перезапустится, когда закончит."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
@@ -215,7 +217,7 @@ internal fun RestoringDialog() {
     }
 }
 
-private val exportPeriods = listOf(30 to "30 дней", 90 to "90 дней", 365 to "Год", null to "Всё")
+private val exportPeriods get() = listOf(30 to t("30 дней"), 90 to t("90 дней"), 365 to t("Год"), null to t("Всё"))
 
 /**
  * Все данные одним текстовым файлом для анализа в чате с ИИ. Файл уходит через
@@ -237,19 +239,19 @@ private fun AiExportBlock() {
     // Собираем текст здесь, а не до выбора файла: пока он открыт, система могла выгрузить приложение.
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
-            withText("Не удалось сохранить файл") { text ->
+            withText(t("Не удалось сохранить файл")) { text ->
                 withContext(Dispatchers.IO) {
-                    app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("нет доступа к файлу")
+                    app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error(t("нет доступа к файлу"))
                 }
-                "Файл сохранён"
+                t("Файл сохранён")
             }
         }
     }
 
     SettingsBlock(
-        "Разбор в ИИ",
-        "Профиль, тренировки, питание, вес, дни поста и программа одним файлом для ChatGPT или Claude. " +
-            "Что проанализировать, уже написано в начале файла.",
+        t("Разбор в ИИ"),
+        t("Профиль, тренировки, питание, вес, дни поста и программа одним файлом для ChatGPT или Claude. " +
+            "Что проанализировать, уже написано в начале файла. Это данные о здоровье: дальше с ними обращаются по правилам сервиса, который вы выберете."),
     ) {
         SegmentedPills(
             options = exportPeriods.map { it.second },
@@ -260,23 +262,23 @@ private fun AiExportBlock() {
         Actions(
             button = {
                 TonalButton(
-                    "Отправить",
+                    t("Отправить"),
                     {
-                        withText("Не удалось собрать данные") { text ->
+                        withText(t("Не удалось собрать данные")) { text ->
                             val file = container.aiExport.writeShareFile(text)
                             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
                             val send = Intent(Intent.ACTION_SEND)
                                 .setType("text/plain")
                                 .putExtra(Intent.EXTRA_STREAM, uri)
-                                .putExtra(Intent.EXTRA_SUBJECT, "KuwatUp: мои данные")
+                                .putExtra(Intent.EXTRA_SUBJECT, t("KuwatUp: мои данные"))
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             send.clipData = ClipData.newRawUri(file.name, uri)
                             if (task.onScreen) {
-                                context.startActivity(Intent.createChooser(send, "Куда отправить данные"))
-                                "Файл ${file.name}, ${kb(text)}"
+                                context.startActivity(Intent.createChooser(send, t("Куда отправить данные")))
+                                t("Файл {0}, {1}", file.name, kb(text))
                             } else {
                                 // Окно «Поделиться» поверх другого раздела ни к чему.
-                                "Файл не отправлен: вы ушли с экрана «Данные»"
+                                t("Файл не отправлен: вы ушли с экрана «Данные»")
                             }
                         }
                     },
@@ -286,19 +288,24 @@ private fun AiExportBlock() {
                 )
             },
             links = {
-                QuietLink("Сохранить", {
+                QuietLink(t("Сохранить"), {
                     if (!task.busy) {
                         task.status = null
                         runCatching { save.launch(container.aiExport.fileName()) }.onFailure { task.status = NO_FILES }
                     }
                 })
-                QuietLink("Копировать", {
-                    withText("Не удалось собрать данные") { text ->
+                QuietLink(t("Копировать"), {
+                    withText(t("Не удалось собрать данные")) { text ->
                         if (text.length > 400_000) {
-                            "Данных слишком много для буфера обмена (${kb(text)}). Отправьте файлом или выберите период короче."
+                            t("Данных слишком много для буфера обмена ({0}). Отправьте файлом или выберите период короче.", kb(text))
                         } else {
-                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("KuwatUp", text))
-                            "Скопировано ${kb(text)}: вставьте в чат с ИИ"
+                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                                ClipData.newPlainText("KuwatUp", text).apply {
+                                    // Android 13+ не покажет содержимое во всплывающем окне буфера.
+                                    description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                                },
+                            )
+                            t("Скопировано {0}: вставьте в чат с ИИ", kb(text))
                         }
                     }
                 })
@@ -310,7 +317,7 @@ private fun AiExportBlock() {
 
 private fun kb(text: String): String {
     val bytes = text.toByteArray().size
-    return if (bytes < 1024) "$bytes Б" else "${(bytes + 512) / 1024} КБ"
+    return if (bytes < 1024) t("{0} Б", bytes) else t("{0} КБ", (bytes + 512) / 1024)
 }
 
 /** Все подходы таблицей CSV. */
@@ -320,25 +327,25 @@ private fun TableBlock() {
     val task = rememberFileTask()
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
-            task.run("Не удалось сохранить файл") {
+            task.run(t("Не удалось сохранить файл")) {
                 val n = container.export.exportWorkouts(uri).getOrThrow()
-                if (n == 0) "Пока нет завершённых тренировок: файл пустой" else "Выгружено подходов: $n"
+                if (n == 0) t("Пока нет завершённых тренировок: файл пустой") else t("Выгружено подходов: {0}", n)
             }
         }
     }
 
     SettingsBlock(
-        "Таблица тренировок",
-        "Все подходы для Excel и Google Таблиц: вес, повторы, время, отдых, пульс на кардио.",
+        t("Таблица тренировок"),
+        t("Все подходы для Excel и Google Таблиц: вес, повторы, время, отдых, пульс на кардио."),
         band = true,
     ) {
         Actions(
             button = {
                 TonalButton(
-                    "Сохранить таблицу",
+                    t("Сохранить таблицу"),
                     {
                         task.status = null
-                        runCatching { export.launch("KuwatUp-тренировки-${LocalDate.now()}.csv") }.onFailure { task.status = NO_FILES }
+                        runCatching { export.launch(t("KuwatUp-тренировки-{0}.csv", LocalDate.now())) }.onFailure { task.status = NO_FILES }
                     },
                     enabled = !task.busy,
                     compact = true,

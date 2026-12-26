@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -99,7 +100,7 @@ internal val muscleTones = listOf(Palette.MuscleLight, Palette.MuscleMid, Palett
 
 /**
  * Раскрашенная сторона модели. Считает по точкам: вызывать не из главного потока.
- * @param strength нагрузка на мышцу от 0 (светло-розовая) до 1 (тёмно-красная); кого нет, тот не работал
+ * @param strength нагрузка на мышцу от 0 (приглушённая) до 1 (густо-красная); кого нет, тот не работал
  */
 fun BodySide.painted(strength: Map<Muscle, Float>, selected: Muscle? = null): Bitmap {
     val pixels = BodyPainter.paint(this, strength, muscleTones, selected, Color.White.toArgb())
@@ -110,7 +111,7 @@ fun BodySide.painted(strength: Map<Muscle, Float>, selected: Muscle? = null): Bi
 private const val GAP = 0.12f
 
 /**
- * Карта мышц за неделю: вид спереди и сзади. Чем больше подходов получила мышца, тем она темнее и краснее.
+ * Карта мышц за неделю: вид спереди и сзади. Чем больше подходов получила мышца, тем она краснее.
  * @param load null — ещё читается: фигуру пока не красим
  * @param onPick нажали на мышцу; null — мимо
  */
@@ -128,7 +129,7 @@ fun BodyMap(load: Map<Muscle, Double>?, selected: Muscle?, onPick: (Muscle?) -> 
     val pick by rememberUpdatedState(onPick)
     val worked = load.orEmpty().count { it.value > 0 }
     if (failed && images.isEmpty()) {
-        Text("Фигуру не нарисовать: телефону не хватает памяти", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, modifier = modifier)
+        Text(t("Фигуру не нарисовать: телефону не хватает памяти"), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint, modifier = modifier)
         return
     }
     val field = ASPECT * (2 + GAP)
@@ -136,7 +137,7 @@ fun BodyMap(load: Map<Muscle, Double>?, selected: Muscle?, onPick: (Muscle?) -> 
         modifier
             .fillMaxWidth()
             .aspectRatio(field)
-            .semantics { contentDescription = "Карта мышц: нагрузку получили $worked из ${MuscleWeek.shown.size}" }
+            .semantics { contentDescription = t("Карта мышц: нагрузку получили {0} из {1}", worked, MuscleWeek.shown.size) }
             .pointerInput(body) {
                 val b = body ?: return@pointerInput
                 detectTapGestures { o ->

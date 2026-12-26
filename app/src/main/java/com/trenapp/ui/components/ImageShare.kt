@@ -1,5 +1,9 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.ui.theme.ControlShape
 import android.content.ClipData
 import android.content.Context
@@ -59,11 +63,15 @@ import java.io.OutputStream
  * Куда пойдёт картинка. Высоты разные, ширина одна.
  * @param safe сколько сверху и снизу закроют кнопки приложения: текст туда не ставим
  */
-enum class ShareFormat(val title: String, val height: Int, val safe: Int, val file: String) {
-    STORY("Сторис", 1920, 250, "сторис"),
-    POST("Публикация", 1350, 0, "публикация"),
-    SQUARE("Квадрат", 1080, 0, "квадрат"),
+enum class ShareFormat(private val ruTitle: String, val height: Int, val safe: Int, private val ruFile: String) {
+    STORY(k("Сторис"), 1920, 250, k("сторис")),
+    POST(k("Публикация"), 1350, 0, k("публикация")),
+    SQUARE(k("Квадрат"), 1080, 0, k("квадрат")),
     ;
+
+    val title: String get() = tr(ruTitle)
+    val file: String get() = tr(ruFile)
+
 
     val width: Int get() = 1080
 }
@@ -83,7 +91,7 @@ class ImageShare internal constructor(
         scope.launch {
             status = null
             runCatching {
-                val bmp = draw() ?: error("она ещё рисуется")
+                val bmp = draw() ?: error(t("она ещё рисуется"))
                 val file = withContext(Dispatchers.IO) {
                     File(context.cacheDir, "export").apply { mkdirs() }.resolve(fileName).also { bmp.write(it.outputStream()) }
                 }
@@ -92,21 +100,21 @@ class ImageShare internal constructor(
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 send.clipData = ClipData.newRawUri(file.name, uri)
                 context.startActivity(Intent.createChooser(send, title))
-            }.onFailure { status = "Не удалось подготовить картинку: ${it.message ?: "ошибка"}" }
+            }.onFailure { status = t("Не удалось подготовить картинку: {0}", it.message ?: t("ошибка")) }
         }
     }
 
     fun save() {
-        runCatching(pickFile).onFailure { status = "На телефоне нет приложения для выбора файлов" }
+        runCatching(pickFile).onFailure { status = t("На телефоне нет приложения для выбора файлов") }
     }
 
     internal fun saveTo(uri: Uri) {
         scope.launch {
             status = runCatching {
-                val bmp = draw() ?: error("картинка ещё рисуется")
-                withContext(Dispatchers.IO) { bmp.write(context.contentResolver.openOutputStream(uri, "wt") ?: error("файл не открылся")) }
-                "Картинка сохранена"
-            }.getOrElse { "Не удалось сохранить: ${it.message ?: "ошибка записи"}" }
+                val bmp = draw() ?: error(t("картинка ещё рисуется"))
+                withContext(Dispatchers.IO) { bmp.write(context.contentResolver.openOutputStream(uri, "wt") ?: error(t("файл не открылся"))) }
+                t("Картинка сохранена")
+            }.getOrElse { t("Не удалось сохранить: {0}", it.message ?: t("ошибка записи")) }
         }
     }
 
@@ -172,19 +180,19 @@ fun ShareCard(
     // Если её попросили раньше, чем она готова (экран открылся заново), ждём.
     val share = rememberImageShare(fileName) {
         snapshotFlow { failed to image?.takeIf { it.wish == wanted }?.bitmap }
-            .first { (no, bmp) -> no || bmp != null }.second ?: error("телефону не хватает памяти")
+            .first { (no, bmp) -> no || bmp != null }.second ?: error(t("телефону не хватает памяти"))
     }
 
     Column(modifier) {
         SegmentedPills(ShareFormat.entries.map { it.title }, format.ordinal, { format = ShareFormat.entries[it] })
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(previewHeight()), contentAlignment = Alignment.Center) {
-            if (failed) Text("Картинку не нарисовать: телефону не хватает памяти", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+            if (failed) Text(t("Картинку не нарисовать: телефону не хватает памяти"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
             image?.takeIf { !failed }?.let { (wish, bmp) ->
                 val f = wish.format
                 Image(
                     bmp.asImageBitmap(),
-                    contentDescription = "$description. Формат: ${f.title.lowercase()}",
+                    contentDescription = t("{0}. Формат: {1}", description, f.title.low()),
                     contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.Medium,
                     modifier = Modifier
@@ -201,9 +209,9 @@ fun ShareCard(
         ShareWordsField(text, onText)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PillButton("Поделиться", { share.share(fileName, title) }, icon = Icons.Rounded.Share, compact = true)
+            PillButton(t("Поделиться"), { share.share(fileName, title) }, icon = Icons.Rounded.Share, compact = true)
             Spacer(Modifier.weight(1f))
-            QuietLink("Сохранить", share::save)
+            QuietLink(t("Сохранить"), share::save)
         }
         share.status?.let {
             Spacer(Modifier.height(8.dp))

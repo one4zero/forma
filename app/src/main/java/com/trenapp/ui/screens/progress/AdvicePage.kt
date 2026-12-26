@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -48,7 +49,7 @@ internal fun AdvicePage() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, top = onSheet(8.dp), bottom = listEnd(28.dp))) { Block(cardTop = 2.dp, cardBottom = 4.dp) {
         if (shown.isEmpty()) {
             Text(
-                "Все советы прочитаны и убраны.",
+                t("Все советы прочитаны и убраны."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
@@ -61,6 +62,6 @@ internal fun AdvicePage() {
             }
         }
         val count = advice.size - shown.size
-        if (count > 0) QuietLink("Вернуть убранные: $count", { scope.launch { store.showHiddenTips() } }, color = Palette.TextHint)
+        if (count > 0) QuietLink(t("Вернуть убранные: {0}", count), { scope.launch { store.showHiddenTips() } }, color = Palette.TextHint)
     } }
 }

@@ -270,9 +270,9 @@ class Fixes136Test {
     fun `отдых после последнего подхода не портит средний`() {
         val e = ex()
         val done = sets(60.0, 10, 10, 10).mapIndexed { i, s -> s.copy(completedAt = now + i * 200_000L, restSec = if (i == 2) 900 else 100) }
-        val r = WorkoutResult(WorkoutSessionEntity(title = "", startedAt = now), listOf(ExerciseResult(e, done, false)))
+        val r = WorkoutResult(WorkoutSessionEntity(ruTitle = "", startedAt = now), listOf(ExerciseResult(e, done, false)))
         assertEquals(100, r.avgRestSec)
-        val one = WorkoutResult(WorkoutSessionEntity(title = "", startedAt = now), listOf(ExerciseResult(e, done.takeLast(1), false)))
+        val one = WorkoutResult(WorkoutSessionEntity(ruTitle = "", startedAt = now), listOf(ExerciseResult(e, done.takeLast(1), false)))
         assertNull(one.avgRestSec)
     }
 }

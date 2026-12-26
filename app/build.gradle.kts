@@ -26,7 +26,15 @@ val signingKey = Properties().apply {
 // Сервер для входа и синхронизации: ключ, проект и номер для входа через Google. Репозиторий открытый, поэтому они
 // лежат рядом с ключом подписи. Без файла приложение собирается и работает без аккаунта.
 val cloud = Properties().apply {
-    rootProject.file("keystore/firebase.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+    // -PnoAccount: собрать без аккаунта и синхронизации.
+    if (!providers.gradleProperty("noAccount").isPresent) {
+        rootProject.file("keystore/firebase.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+    }
+}
+
+// Ключ загрузки: им подписан только пакет для Google Play, а сам магазин подписывает приложение своим ключом из keystore/.
+val uploadKey = Properties().apply {
+    rootProject.file("keystore/upload.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
 }
 
 // Проба синхронизации на эмуляторе Firebase: -PcloudTest=10.0.2.2. Такую сборку никому не отдавать.
@@ -40,12 +48,14 @@ android {
         applicationId = "com.kuwatup.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.7.0"
+        versionCode = 40
+        versionName = "1.8.0"
         buildConfigField("boolean", "ACHIEVEMENTS", "$achievements")
         // Вкладка «Советы» в «Прогрессе» выключена, пока её не переделают. Код и тексты на месте. Прежде чем включать:
         // страницу о беременности человек должен открывать сам, а не получать из-за пола в анкете.
         buildConfigField("boolean", "ADVICE", "false")
+        // Сборка для Google Play: без ссылки на APK, без Health Connect и без того, что магазин просит обосновать.
+        buildConfigField("boolean", "STORE", "false")
         buildConfigField("String", "CLOUD_KEY", "\"${cloud.getProperty("apiKey", "")}\"")
         buildConfigField("String", "CLOUD_PROJECT", "\"${cloud.getProperty("project", "")}\"")
         buildConfigField("String", "CLOUD_CLIENT", "\"${cloud.getProperty("webClientId", "")}\"")
@@ -54,6 +64,12 @@ android {
     }
 
     signingConfigs {
+        if (uploadKey.isNotEmpty()) create("upload") {
+            storeFile = rootProject.file(uploadKey.getProperty("storeFile"))
+            storePassword = uploadKey.getProperty("storePassword")
+            keyAlias = uploadKey.getProperty("keyAlias")
+            keyPassword = uploadKey.getProperty("keyPassword")
+        }
         if (signingKey.isNotEmpty()) create("own") {
             storeFile = rootProject.file(signingKey.getProperty("storeFile"))
             storePassword = signingKey.getProperty("storePassword")
@@ -74,6 +90,14 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug")
         }
+        // Пакет для Google Play: ./gradlew bundleStore. Отличия от release — в src/store и там, где BuildConfig.STORE.
+        create("store") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "STORE", "true")
+            // Без ключа загрузки пакет останется без подписи, и магазин его не примет: debug-ключ сюда не подставляем.
+            signingConfig = signingConfigs.findByName("upload")
+        }
     }
 
     compileOptions {
@@ -87,10 +111,15 @@ android {
     }
 
     androidResources {
+        // Подписи системы и календаря на языках приложения; остальные 70 языков библиотек не нужны.
+        localeFilters += listOf("en", "ru", "tr")
         noCompress += listOf("webp")
         // Картинки значков весят 4 МБ: без раздела в APK им делать нечего.
         if (!achievements) ignoreAssetsPatterns += "!<dir>badges"
     }
+
+    // Язык меняют и в самом приложении, поэтому из магазина нужны сразу все три.
+    bundle { language { enableSplit = false } }
 }
 
 kotlin {

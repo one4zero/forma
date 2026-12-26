@@ -1,5 +1,6 @@
 package com.trenapp
 
+import com.trenapp.i18n.I18n
 import android.app.Application
 import android.content.res.Configuration
 import android.os.SystemClock
@@ -50,7 +51,7 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val foodSeeded: Job = scope.launch { nutrition.seedIfNeeded() }
     val account = com.trenapp.data.sync.AccountSync(app, database, profileStore, foodSeeded, scope)
     val signals = Signals(app)
-    val restTimer = RestTimer(signals, scope)
+    val restTimer = RestTimer(signals, scope).also { signals.timer = it }
     val backup = BackupManager(app, database, scope)
     val export = com.trenapp.data.backup.CsvExport(app, database)
     val aiExport = com.trenapp.data.backup.AiExport(app, database, profileStore)
@@ -114,6 +115,7 @@ class TrenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.trenapp.i18n.I18n.load(this)
         com.trenapp.ui.theme.Look.load(this)
         container = AppContainer(this, appScope)
         appScope.launch {
@@ -124,6 +126,7 @@ class TrenApp : Application() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        com.trenapp.i18n.I18n.load(this, newConfig)
         com.trenapp.ui.theme.Look.follow(newConfig)
     }
 

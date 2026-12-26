@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +34,6 @@ import com.trenapp.domain.IntakeTiming
 import com.trenapp.domain.SessionSpan
 import com.trenapp.domain.Supplement
 import com.trenapp.ui.components.StatTile
-import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Palette
 import java.time.Instant
 import java.time.LocalDate
@@ -61,9 +62,9 @@ data class IntakeItem(
 }
 
 /** Какая это добавка: известная — по виду, своя — по названию. */
-fun MealEntryEntity.intakeKey(): String = supplement.ifBlank { Supplement.detect(name)?.name ?: "food:$name" }
+fun MealEntryEntity.intakeKey(): String = supplement.ifBlank { Supplement.detect(ruName)?.name ?: "food:$ruName" }
 
-fun MealEntryEntity.intakeTitle(): String = (Supplement.byName(supplement) ?: Supplement.detect(name))?.title ?: name
+fun MealEntryEntity.intakeTitle(): String = (Supplement.byName(supplement) ?: Supplement.detect(ruName))?.title ?: name
 
 /** Добавка, которую принимали в этом месяце, и сколько раз. */
 data class IntakeKind(val key: String, val title: String, val count: Int)
@@ -88,7 +89,7 @@ fun IntakeItem.isLinkedTo(s: SessionStamp, zone: ZoneId): Boolean {
 @Composable
 internal fun IntakeFilter(kinds: List<IntakeKind>, selected: String, onSelect: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip("Все", selected == "") { onSelect("") }
+        FilterChip(t("Все"), selected == "") { onSelect("") }
         kinds.forEach { k -> FilterChip(k.title, selected == k.key) { onSelect(k.key) } }
     }
 }
@@ -127,7 +128,7 @@ internal fun SupplementSummary(
 ) {
     if (!monthHasAny) {
         Text(
-            if (past) "В этом месяце добавки не отмечены." else "Отмечайте спортпит в разделе «Питание» или на тренировке, и здесь появятся дни приёма.",
+            if (past) t("В этом месяце добавки не отмечены.") else t("Отмечайте спортпит в разделе «Питание» или на тренировке, и здесь появятся дни приёма."),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
@@ -138,20 +139,20 @@ internal fun SupplementSummary(
     val from = items.minOfOrNull { it.day }
     val span = if (from == null) 0 else (countTo.toEpochDay() - from + 1).toInt().coerceAtLeast(days.size)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile(if (span > 0) "${days.size} из $span" else "0", "дней с приёмом", Modifier.weight(1f))
+        StatTile(if (span > 0) t("{0} из {1}", days.size, span) else "0", t("дней с приёмом"), Modifier.weight(1f))
         if (streak != null) {
-            StatTile("$streak", plural(streak, "день", "дня", "дней") + " подряд", Modifier.weight(1f))
+            StatTile("$streak", t("{0} подряд", plural(streak, "день", "дня", "дней")), Modifier.weight(1f))
         } else {
-            StatTile("${items.size}", plural(items.size, "приём", "приёма", "приёмов") + " за месяц", Modifier.weight(1f))
+            StatTile("${items.size}", t("{0} за месяц", plural(items.size, "приём", "приёма", "приёмов")), Modifier.weight(1f))
         }
         if (sessions > 0) {
-            StatTile("$linked из $sessions", "тренировок с приёмом рядом", Modifier.weight(1f))
+            StatTile(t("{0} из {1}", linked, sessions), t("тренировок с приёмом рядом"), Modifier.weight(1f))
         }
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        "«До тренировки» — за 3 часа до начала, «после» — в течение 3 часов после конца. " +
-            "Время приёма можно поправить, нажав на запись в разделе «Питание».",
+        t("«До тренировки» — за 3 часа до начала, «после» — в течение 3 часов после конца. " +
+            "Время приёма можно поправить, нажав на запись в разделе «Питание»."),
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextHint,
     )

@@ -1,5 +1,7 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.Lang
 import com.trenapp.data.repo.searchKey
 
 /**
@@ -26,6 +28,8 @@ object WordSearch {
     internal fun stem(word: String): String {
         if (word.any { it.isDigit() }) return word
         roots.firstOrNull { word.startsWith(it.first) }?.let { return it.second }
+        // По-английски меняется только число: «eggs» — «egg».
+        if (word[0] in 'a'..'z' && I18n.lang != Lang.TR) return if (word.length > 3) word.removeSuffix("s") else word
         val short = adjective.replace(word, "").takeIf { it != word } ?: word.dropLast(if (word.length >= 6) 2 else if (word.length >= 4) 1 else 0)
         return if (short.length >= 3) short else word
     }

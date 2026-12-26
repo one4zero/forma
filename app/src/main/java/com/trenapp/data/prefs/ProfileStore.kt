@@ -247,7 +247,9 @@ class ProfileStore(private val context: Context) {
                 it.remove(Keys.fastLat)
                 it.remove(Keys.fastLon)
             } else {
-                it[Keys.fastCity] = city.name
+                it[Keys.fastCity] = city.ru
+                // Метод не выбирали: берём тот, по которому считают в этих местах. Дальше город его не меняет.
+                if (it[Keys.fastMethod] == null) it[Keys.fastMethod] = FajrMethod.near(city).name
                 it[Keys.fastLat] = city.lat
                 it[Keys.fastLon] = city.lon
             }

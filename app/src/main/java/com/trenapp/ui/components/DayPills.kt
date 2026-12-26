@@ -1,5 +1,8 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -26,9 +29,9 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val ru = Locale.forLanguageTag("ru")
-private val shortDate = DateTimeFormatter.ofPattern("d MMM", ru)
-private val longDate = DateTimeFormatter.ofPattern("d MMMM, EEEE", ru)
+private val ru get() = I18n.locale
+private val shortDate get() = DateTimeFormatter.ofPattern("d MMM", ru)
+private val longDate get() = DateTimeFormatter.ofPattern(I18n.fullDate, ru)
 
 /** За какой день запись: сегодня, вчера или дата из календаря, но не из будущего. @param title заголовок календаря */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,9 +41,9 @@ fun DayPills(day: LocalDate, onDay: (LocalDate) -> Unit, title: String, modifier
     val today = LocalDate.now()
     val earlier = day.isBefore(today.minusDays(1))
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterPill("Сегодня", day == today, { onDay(today) })
-        FilterPill("Вчера", day == today.minusDays(1), { onDay(today.minusDays(1)) })
-        FilterPill(if (earlier) day.format(shortDate) else "Дата", earlier, { picking = true })
+        FilterPill(t("Сегодня"), day == today, { onDay(today) })
+        FilterPill(t("Вчера"), day == today.minusDays(1), { onDay(today.minusDays(1)) })
+        FilterPill(if (earlier) day.format(shortDate) else t("Дата"), earlier, { picking = true })
     }
     if (picking) {
         // Календарь всегда по-русски и с понедельника, даже если язык телефона другой.
@@ -61,9 +64,9 @@ fun DayPills(day: LocalDate, onDay: (LocalDate) -> Unit, title: String, modifier
                     TextButton(onClick = {
                         state.selectedDateMillis?.let { onDay(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                         picking = false
-                    }) { Text("Выбрать", color = Palette.Lime) }
+                    }) { Text(t("Выбрать"), color = Palette.Lime) }
                 },
-                dismissButton = { TextButton(onClick = { picking = false }) { Text("Отмена", color = Palette.TextSecondary) } },
+                dismissButton = { TextButton(onClick = { picking = false }) { Text(t("Отмена"), color = Palette.TextSecondary) } },
                 colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
             ) {
                 run {
@@ -81,7 +84,7 @@ fun DayPills(day: LocalDate, onDay: (LocalDate) -> Unit, title: String, modifier
                         headline = {
                             val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                             Text(
-                                picked?.format(longDate)?.replaceFirstChar { it.uppercase() } ?: "Выберите день",
+                                picked?.format(longDate)?.cap() ?: t("Выберите день"),
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = Palette.Ivory,
                                 modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),

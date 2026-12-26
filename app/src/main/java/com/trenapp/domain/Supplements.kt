@@ -1,13 +1,24 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.Lang
+import com.trenapp.i18n.k
+import com.trenapp.i18n.low
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.ruForm
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /** Чем разводят порошок. Значения на 100 мл; [water] — доля воды, которая идёт в норму воды. */
-enum class Liquid(val title: String, val inName: String, val kcal: Double, val protein: Double, val fat: Double, val carbs: Double, val water: Double) {
-    WATER("Вода", "на воде", 0.0, 0.0, 0.0, 0.0, 1.0),
-    MILK("Молоко 2,5%", "на молоке", 52.0, 2.8, 2.5, 4.7, 0.89),
+enum class Liquid(private val ruTitle: String, internal val ruInName: String, val kcal: Double, val protein: Double, val fat: Double, val carbs: Double, val water: Double) {
+    WATER(k("Вода"), k("на воде"), 0.0, 0.0, 0.0, 0.0, 1.0),
+    MILK(k("Молоко 2,5%"), k("на молоке"), 52.0, 2.8, 2.5, 4.7, 0.89),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /**
@@ -17,7 +28,8 @@ enum class Liquid(val title: String, val inName: String, val kcal: Double, val p
  * Имена элементов хранятся в базе (столбец supplement): не переименовывать.
  */
 enum class Supplement(
-    val title: String,
+    /** Название по-русски: с него начинается запись в дневнике. */
+    internal val ruTitle: String,
     val kcal: Double,
     val protein: Double,
     val fat: Double,
@@ -35,52 +47,61 @@ enum class Supplement(
     val strengthDefault: Int = 0,
     val strengthStep: Int = 1,
     val strengthMax: Int = 0,
-    val strengthUnit: String = "мг",
+    internal val ruStrengthUnit: String = k("мг"),
     /** Чего именно: на упаковке рядом стоит и вес соли, и вес масла. */
-    val strengthOf: String = "",
+    private val ruStrengthOf: String = "",
     val tablet: Boolean = false,
 ) {
-    PROTEIN("Протеин", 375.0, 75.0, 5.0, 8.0, 30, 5, 120, 250, listOf(Liquid.WATER, Liquid.MILK)),
-    GAINER("Гейнер", 380.0, 20.0, 3.2, 70.0, 100, 10, 300, 300, listOf(Liquid.WATER, Liquid.MILK)),
-    CREATINE("Креатин", 0.0, 0.0, 0.0, 0.0, 5, 1, 20, 250, listOf(Liquid.WATER)),
+    PROTEIN(k("Протеин"), 375.0, 75.0, 5.0, 8.0, 30, 5, 120, 250, listOf(Liquid.WATER, Liquid.MILK)),
+    GAINER(k("Гейнер"), 380.0, 20.0, 3.2, 70.0, 100, 10, 300, 300, listOf(Liquid.WATER, Liquid.MILK)),
+    CREATINE(k("Креатин"), 0.0, 0.0, 0.0, 0.0, 5, 1, 20, 250, listOf(Liquid.WATER)),
     BCAA("BCAA", 410.0, 90.0, 0.0, 8.0, 10, 1, 30, 400, listOf(Liquid.WATER)),
-    PREWORKOUT("Предтреник", 93.0, 0.0, 0.0, 25.0, 10, 1, 30, 300, listOf(Liquid.WATER)),
-    ISOTONIC("Изотоник", 24.0, 0.0, 0.0, 6.0, 0, 0, 0, 500, emptyList(), drinkWater = 0.94),
+    PREWORKOUT(k("Предтреник"), 93.0, 0.0, 0.0, 25.0, 10, 1, 30, 300, listOf(Liquid.WATER)),
+    ISOTONIC(k("Изотоник"), 24.0, 0.0, 0.0, 6.0, 0, 0, 0, 500, emptyList(), drinkWater = 0.94),
     OMEGA3(
-        "Омега-3", 900.0, 0.0, 100.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0,
-        strengthDefault = 300, strengthStep = 50, strengthMax = 2000, strengthOf = "EPA и DHA вместе",
+        k("Омега-3"), 900.0, 0.0, 100.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0,
+        strengthDefault = 300, strengthStep = 50, strengthMax = 2000, ruStrengthOf = k("EPA и DHA вместе"),
     ),
     VITAMIN_D(
-        "Витамин D", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.3,
-        strengthDefault = 1000, strengthStep = 500, strengthMax = 50_000, strengthUnit = "МЕ",
+        k("Витамин D"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.3,
+        strengthDefault = 1000, strengthStep = 500, strengthMax = 50_000, ruStrengthUnit = k("МЕ"),
     ),
     MULTIVITAMIN(
-        "Мультивитамины", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
-        strengthDefault = 100, strengthStep = 10, strengthMax = 500, strengthUnit = "% нормы", strengthOf = "в среднем по витаминам",
+        k("Мультивитамины"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 100, strengthStep = 10, strengthMax = 500, ruStrengthUnit = k("% нормы"), ruStrengthOf = k("в среднем по витаминам"),
     ),
     MAGNESIUM(
-        "Магний", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
-        strengthDefault = 100, strengthStep = 50, strengthMax = 1000, strengthOf = "самого магния, а не цитрата",
+        k("Магний"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 100, strengthStep = 50, strengthMax = 1000, ruStrengthOf = k("самого магния, а не цитрата"),
     ),
     ZINC(
-        "Цинк", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.5, tablet = true,
-        strengthDefault = 10, strengthStep = 5, strengthMax = 100, strengthOf = "самого цинка, а не соли",
+        k("Цинк"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.5, tablet = true,
+        strengthDefault = 10, strengthStep = 5, strengthMax = 100, ruStrengthOf = k("самого цинка, а не соли"),
     ),
     IRON(
-        "Железо", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.5, tablet = true,
-        strengthDefault = 14, strengthStep = 1, strengthMax = 200, strengthOf = "самого железа, а не соли",
+        k("Железо"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.5, tablet = true,
+        strengthDefault = 14, strengthStep = 1, strengthMax = 200, ruStrengthOf = k("самого железа, а не соли"),
     ),
     CALCIUM(
-        "Кальций", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
-        strengthDefault = 500, strengthStep = 100, strengthMax = 2000, strengthOf = "самого кальция, а не карбоната",
+        k("Кальций"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 500, strengthStep = 100, strengthMax = 2000, ruStrengthOf = k("самого кальция, а не карбоната"),
     ),
     VITAMIN_C(
-        "Витамин C", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        k("Витамин C"), 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
         strengthDefault = 100, strengthStep = 100, strengthMax = 3000,
     ),
     ;
 
+    val title: String get() = tr(ruTitle)
+    val strengthUnit: String get() = tr(ruStrengthUnit)
+
+    /** «300 мг», «100 % нормы»: место знака процента зависит от языка. */
+    fun dose(n: Int): String = if (this == MULTIVITAMIN) t("{0} % нормы", n) else "$n $strengthUnit"
+    val strengthOf: String get() = tr(ruStrengthOf)
     val isReadyDrink: Boolean get() = powderDefault == 0
+    /** «капсулы» или «таблетки» после числа, на языке приложения. */
+    fun pieces(n: Int): String = if (tablet) plural(n, "таблетка", "таблетки", "таблеток") else plural(n, "капсула", "капсулы", "капсул")
+
     val isCapsule: Boolean get() = capsuleG > 0
     val strengthRange: IntRange get() = 0..strengthMax
 
@@ -133,21 +154,29 @@ enum class Supplement(
          * Название должно начинаться с имени добавки целым словом.
          */
         fun detect(name: String): Supplement? {
-            val n = name.trim().lowercase().replace('ё', 'е')
+            val n = com.trenapp.data.repo.searchKey(name.trim())
             return entries.firstOrNull { s ->
                 aliases.getValue(s).any { a -> n == a || (n.startsWith(a) && !n[a.length].isLetterOrDigit()) }
             }
         }
 
         private val aliases: Map<Supplement, List<String>> by lazy {
-            entries.associateWith { listOf(it.title.lowercase().replace('ё', 'е')) } +
+            entries.associateWith { listOf(it.title.low().replace('ё', 'е')) } +
                 mapOf(
-                    OMEGA3 to listOf("омега-3", "омега 3", "омега3", "рыбий жир"),
-                    VITAMIN_D to listOf("витамин d", "витамин д", "витамин d3", "витамин д3"),
-                    VITAMIN_C to listOf("витамин c", "витамин с", "аскорбиновая кислота", "аскорбинка"),
-                    MULTIVITAMIN to listOf("мультивитамины", "мультивитамин", "поливитамины"),
-                    PREWORKOUT to listOf("предтреник", "предтренировочный"),
+                    OMEGA3 to listOf("омега-3", "омега 3", "омега3", "рыбий жир", "omega-3", "omega 3", "omega3", "fish oil", "balik yagi"),
+                    VITAMIN_D to listOf("витамин d", "витамин д", "витамин d3", "витамин д3", "vitamin d", "vitamin d3", "d vitamini", "d3 vitamini"),
+                    VITAMIN_C to listOf("витамин c", "витамин с", "аскорбиновая кислота", "аскорбинка", "vitamin c", "ascorbic acid", "c vitamini"),
+                    MULTIVITAMIN to listOf("мультивитамины", "мультивитамин", "поливитамины", "multivitamin", "multivitamins"),
+                    PREWORKOUT to listOf("предтреник", "предтренировочный", "preworkout", "pre-workout"),
                     BCAA to listOf("bcaa", "аминокислоты bcaa"),
+                    PROTEIN to listOf("протеин", "protein powder", "whey protein", "whey", "protein tozu"),
+                    GAINER to listOf("гейнер", "gainer", "mass gainer"),
+                    CREATINE to listOf("креатин", "creatine", "kreatin"),
+                    ISOTONIC to listOf("изотоник", "isotonic", "sports drink", "izotonik"),
+                    MAGNESIUM to listOf("магний", "magnesium", "magnezyum"),
+                    ZINC to listOf("цинк", "zinc", "cinko"),
+                    IRON to listOf("железо", "iron", "demir"),
+                    CALCIUM to listOf("кальций", "calcium", "kalsiyum"),
                 )
         }
 
@@ -184,19 +213,42 @@ object SupplementCalc {
      * или у неё уже меняли общий вес [grams].
      */
     fun parts(s: Supplement, name: String, grams: Double): DoseParts? {
-        if (!name.startsWith(s.title)) return null
-        val rest = name.removePrefix(s.title)
+        if (!name.startsWith(s.ruTitle)) return null
+        val rest = name.removePrefix(s.ruTitle)
         val parts = when {
             s.isCapsule -> capsuleName.find(rest)?.groupValues?.let {
                 DoseParts(it[1].toIntOrNull() ?: 0, Liquid.WATER, it[3].toIntOrNull() ?: 0, it[2].toIntOrNull() ?: 0)
             }
             s.isReadyDrink -> drinkName.find(rest)?.groupValues?.let { DoseParts(0, null, it[1].toIntOrNull() ?: 0) }
             else -> powderName.find(rest)?.groupValues?.let { g ->
-                DoseParts(g[1].toIntOrNull() ?: 0, s.liquids.firstOrNull { it.inName == g[2] } ?: s.liquids.first(), g[3].toIntOrNull() ?: 0)
+                DoseParts(g[1].toIntOrNull() ?: 0, s.liquids.firstOrNull { it.ruInName == g[2] } ?: s.liquids.first(), g[3].toIntOrNull() ?: 0)
             }
         } ?: return null
         val again = dose(s, parts.powder, parts.liquid, parts.ml, parts.strength)
         return parts.takeIf { again.name == name && kotlin.math.abs(again.grams - grams) < 0.6 }
+    }
+
+    /**
+     * Название записи на языке приложения. В базе оно русское: по нему читается доза, и оно одинаково у всех телефонов
+     * одного аккаунта.
+     * @param supplement имя добавки из столбца supplement; пусто — обычный продукт
+     */
+    fun shown(supplement: String, ruName: String, grams: Double): String {
+        if (I18n.lang == Lang.RU) return ruName
+        val s = Supplement.byName(supplement) ?: return tr(ruName)
+        val p = parts(s, ruName, grams) ?: return tr(ruName)
+        val water = if (p.ml > 0) t(", вода {0} мл", p.ml) else ""
+        if (s.isCapsule) {
+            val strength = when {
+                p.strength <= 0 -> ""
+                p.powder == 1 -> ", " + s.dose(p.strength)
+                else -> t(" по {0}", s.dose(p.strength))
+            }
+            return "${s.title}, ${p.powder} ${s.pieces(p.powder)}$strength$water"
+        }
+        if (s.isReadyDrink) return t("{0} {1} мл", s.title, p.ml)
+        val base = t("{0} {1} г", s.title, p.powder)
+        return if (p.ml > 0) base + if (p.liquid == Liquid.MILK) t(" на молоке, {0} мл", p.ml) else t(" на воде, {0} мл", p.ml) else base
     }
 
     /**
@@ -214,9 +266,9 @@ object SupplementCalc {
             val lk = liquidMl / 100.0
             return SupplementDose(
                 name = buildString {
-                    val word = if (s.tablet) ruPlural(powderG, "таблетка", "таблетки", "таблеток") else ruPlural(powderG, "капсула", "капсулы", "капсул")
-                    append("${s.title}, $powderG $word")
-                    if (strength > 0) append("${if (powderG == 1) "," else " по"} $strength ${s.strengthUnit}")
+                    val word = if (s.tablet) ruForm(powderG, "таблетка", "таблетки", "таблеток") else ruForm(powderG, "капсула", "капсулы", "капсул")
+                    append("${s.ruTitle}, $powderG $word")
+                    if (strength > 0) append("${if (powderG == 1) "," else " по"} $strength ${s.ruStrengthUnit}")
                     if (liquidMl > 0) append(", вода $liquidMl мл")
                 },
                 grams = g + liquidMl,
@@ -230,7 +282,7 @@ object SupplementCalc {
         if (s.isReadyDrink) {
             val k = liquidMl / 100.0
             return SupplementDose(
-                name = "${s.title} $liquidMl мл",
+                name = "${s.ruTitle} $liquidMl мл",
                 grams = liquidMl.toDouble(),
                 kcal = s.kcal * k,
                 protein = s.protein * k,
@@ -243,8 +295,8 @@ object SupplementCalc {
         val l = liquid ?: s.liquids.first()
         val lk = liquidMl / 100.0
         val name = buildString {
-            append("${s.title} $powderG г")
-            if (liquidMl > 0) append(" ${l.inName} $liquidMl мл")
+            append("${s.ruTitle} $powderG г")
+            if (liquidMl > 0) append(" ${l.ruInName} $liquidMl мл")
         }
         return SupplementDose(
             name = name,
@@ -264,18 +316,22 @@ object SupplementCalc {
     private fun tenth(v: Double): Double = (v * 10).roundToInt() / 10.0
 
     fun summary(kcal: Double, protein: Double, waterMl: Double): String = buildList {
-        add("${kcal.roundToInt()} ккал")
-        if (protein >= 1) add("белок ${protein.roundToInt()} г")
-        if (waterMl >= 1) add("+${waterMl.roundToInt()} мл к воде")
+        add(t("{0} ккал", kcal.roundToInt()))
+        if (protein >= 1) add(t("белок {0} г", protein.roundToInt()))
+        if (waterMl >= 1) add(t("+{0} мл к воде", waterMl.roundToInt()))
     }.joinToString(", ")
 }
 
 /** Когда приняли добавку относительно тренировки. Имена хранятся в базе (столбец timing). */
-enum class IntakeTiming(val title: String, val label: String) {
-    BEFORE("до тренировки", "До тренировки"),
-    DURING("во время тренировки", "Во время"),
-    AFTER("после тренировки", "После тренировки"),
-    NONE("без тренировки", "Без тренировки"),
+enum class IntakeTiming(private val ruTitle: String, private val ruLabel: String) {
+    BEFORE(k("до тренировки"), k("До тренировки")),
+    DURING(k("во время тренировки"), k("Во время")),
+    AFTER(k("после тренировки"), k("После тренировки")),
+    NONE(k("без тренировки"), k("Без тренировки")),
+    ;
+
+    val title: String get() = tr(ruTitle)
+    val label: String get() = tr(ruLabel)
 }
 
 /** Тренировка как отрезок времени, мс. [end] = null — тренировка ещё идёт. */

@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,7 +36,6 @@ import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.MiniMacro
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.StatTile
-import com.trenapp.ui.plural
 import com.trenapp.ui.screens.workout.formatVolume
 import com.trenapp.ui.theme.Palette
 import java.time.LocalDate
@@ -42,9 +44,9 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val ru = Locale.forLanguageTag("ru")
-private val dayMonth = DateTimeFormatter.ofPattern("d MMM", ru)
-private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy", ru)
+private val ru get() = I18n.locale
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMM", ru)
+private val dayMonthYear get() = DateTimeFormatter.ofPattern("d MMM yyyy", ru)
 
 /** «15 дек. – 21 дек.»; год — только если он не нынешний. */
 private fun rangeText(r: DayRange, today: LocalDate): String {
@@ -53,10 +55,10 @@ private fun rangeText(r: DayRange, today: LocalDate): String {
 }
 
 /** «4,1», а ровное число — без «,0». */
-private fun one(v: Double): String = "%.1f".format(ru, v).removeSuffix(",0")
+private fun one(v: Double): String = "%.1f".format(ru, v).removeSuffix("${I18n.comma}0")
 
 /** «2 раза», «6 раз», «4,1 раза». */
-private fun times(v: Double): String = one(v).let { t -> "$t " + (t.toIntOrNull()?.let { plural(it, "раз", "раза", "раз") } ?: "раза") }
+private fun times(v: Double): String = one(v).let { t -> "$t " + (t.toIntOrNull()?.let { plural(it, "раз", "раза", "раз") } ?: t("раза")) }
 
 private fun daysText(n: Int) = "$n ${plural(n, "день", "дня", "дней")}"
 
@@ -78,7 +80,7 @@ internal fun PeriodStatsCard(mode: CalendarMode, targets: NutritionTargets, toda
     val range = PeriodStats.range(period, today.toEpochDay(), custom, withToday)
 
     SoftCard(modifier, line = false) {
-        Text("В среднем", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        Text(t("В среднем"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StatPeriod.entries.forEach { p ->
@@ -90,7 +92,7 @@ internal fun PeriodStatsCard(mode: CalendarMode, targets: NutritionTargets, toda
         }
         Spacer(Modifier.height(14.dp))
         if (range == null) {
-            Note("В этом периоде только сегодняшний день, а он ещё идёт. Выберите даты раньше.")
+            Note(t("В этом периоде только сегодняшний день, а он ещё идёт. Выберите даты раньше."))
         } else {
             when (mode) {
                 CalendarMode.TRAINING -> TrainingAverage(range, period, planPerWeek, today)
@@ -103,8 +105,8 @@ internal fun PeriodStatsCard(mode: CalendarMode, targets: NutritionTargets, toda
 
     if (picking) {
         DateRangeDialog(
-            title = "Период",
-            confirm = "Показать",
+            title = t("Период"),
+            confirm = t("Показать"),
             lastDay = today.toEpochDay(),
             initial = custom?.let { it.from to it.to },
             onPick = { from, to ->
@@ -138,7 +140,7 @@ private fun Source(period: StatPeriod, range: DayRange, first: Long, today: Loca
 private fun FastNote(split: FastSplit?, format: (Double) -> String) {
     if (split == null) return
     Spacer(Modifier.height(8.dp))
-    Note("В дни поста ${format(split.fastAvg)} (${daysText(split.fastDays)}), в обычные ${format(split.otherAvg)}.")
+    Note(t("В дни поста {0} ({1}), в обычные {2}.", format(split.fastAvg), daysText(split.fastDays), format(split.otherAvg)))
 }
 
 @Composable
@@ -149,33 +151,33 @@ private fun FoodAverage(range: DayRange, period: StatPeriod, t: NutritionTargets
     val list = rows ?: return
     val a = PeriodStats.food(list, range, t.kcal, fast::isFastDay)
     if (a == null) {
-        Note("За этот период еда не записана. Сегодняшний день войдёт в среднее завтра.")
+        Note(t("За этот период еда не записана. Сегодняшний день войдёт в среднее завтра."))
         return
     }
     val kcal = a.kcal.roundToInt()
     val delta = kcal - t.kcal
     val color = kcalColor(delta.toFloat(), t.kcal)
     ValueWithDelta(
-        value = "${formatThousands(kcal)} ккал",
+        value = t("{0} ккал", formatThousands(kcal)),
         delta = (if (delta > 0) "+" else if (delta < 0) "−" else "") + formatThousands(abs(delta)),
         deltaColor = color,
     )
-    Note("в день, норма ${formatThousands(t.kcal)}")
+    Note(t("в день, норма {0}", formatThousands(t.kcal)))
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(
-            Triple("Белок", a.protein to t.protein, Palette.Protein),
-            Triple("Жиры", a.fat to t.fat, Palette.Fat),
-            Triple("Углеводы", a.carbs to t.carbs, Palette.Carbs),
-            Triple("Клетчатка", a.fiber to t.fiber, Palette.Fiber),
+            Triple(t("Белок"), a.protein to t.protein, Palette.Protein),
+            Triple(t("Жиры"), a.fat to t.fat, Palette.Fat),
+            Triple(t("Углеводы"), a.carbs to t.carbs, Palette.Carbs),
+            Triple(t("Клетчатка"), a.fiber to t.fiber, Palette.Fiber),
         ).forEach { (name, v, c) ->
             val (avg, norm) = v
-            MiniMacro(name, "${avg.roundToInt()}/$norm г", if (norm > 0) (avg / norm).toFloat() else 0f, c, Modifier.weight(1f), stacked = true)
+            MiniMacro(name, t("{0}/{1} г", avg.roundToInt(), norm), if (norm > 0) (avg / norm).toFloat() else 0f, c, Modifier.weight(1f), stacked = true)
         }
     }
-    FastNote(a.fast) { "${formatThousands(it.roundToInt())} ккал" }
+    FastNote(a.fast) { t("{0} ккал", formatThousands(it.roundToInt())) }
     Spacer(Modifier.height(10.dp))
-    Source(period, range, list.minOf { it.epochDay }, today, "${daysText(a.days)} с записями, в норме ${a.inNorm}")
+    Source(period, range, list.minOf { it.epochDay }, today, t("{0} с записями, в норме {1}", daysText(a.days), a.inNorm))
 }
 
 @Composable
@@ -186,21 +188,21 @@ private fun WaterAverage(range: DayRange, period: StatPeriod, target: Int, today
     val list = rows ?: return
     val a = PeriodStats.water(list, range, target, fast::isFastDay)
     if (a == null) {
-        Note("За этот период вода не отмечена. Сегодняшний день войдёт в среднее завтра.")
+        Note(t("За этот период вода не отмечена. Сегодняшний день войдёт в среднее завтра."))
         return
     }
     val left = target - a.ml
     ValueWithDelta(
         value = formatLiters(a.ml.roundToInt()),
-        delta = if (left <= 0) "норма" else "−${formatLiters(left.roundToInt())}",
+        delta = if (left <= 0) t("норма") else "−${formatLiters(left.roundToInt())}",
         deltaColor = if (left <= 0) Palette.Water else Palette.TextSecondary,
     )
-    Note("в день, норма ${formatLiters(target)}")
+    Note(t("в день, норма {0}", formatLiters(target)))
     Spacer(Modifier.height(10.dp))
     Meter((a.ml / target).toFloat(), Palette.Water, height = 6.dp, animated = true)
     FastNote(a.fast) { formatLiters(it.roundToInt()) }
     Spacer(Modifier.height(10.dp))
-    Source(period, range, list.minOf { it.epochDay }, today, "${daysText(a.days)} с записями, норма выпита ${times(a.reached.toDouble())}")
+    Source(period, range, list.minOf { it.epochDay }, today, t("{0} с записями, норма выпита {1}", daysText(a.days), times(a.reached.toDouble())))
 }
 
 @Composable
@@ -209,20 +211,20 @@ private fun TrainingAverage(range: DayRange, period: StatPeriod, plan: Int, toda
     val all = history ?: return
     val a = PeriodStats.training(all, range)
     if (a == null) {
-        Note("За этот период тренировок не было.")
+        Note(t("За этот период тренировок не было."))
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile(one(a.perWeek), "в неделю", Modifier.weight(1f))
-        StatTile(a.minutes?.let { "${it.roundToInt()} мин" } ?: "—", "длится", Modifier.weight(1f))
-        StatTile(formatVolume(a.volume), "поднято", Modifier.weight(1.2f))
+        StatTile(one(a.perWeek), t("в неделю"), Modifier.weight(1f))
+        StatTile(a.minutes?.let { t("{0} мин", it.roundToInt()) } ?: "–", t("длится"), Modifier.weight(1f))
+        StatTile(formatVolume(a.volume), t("поднято"), Modifier.weight(1.2f))
     }
     Spacer(Modifier.height(10.dp))
     val first = all.minOf { java.time.Instant.ofEpochMilli(it.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }
     val sets = a.sets.roundToInt()
     Source(
         period, range, first, today,
-        "${a.count} ${plural(a.count, "тренировка", "тренировки", "тренировок")}, в каждой около $sets ${plural(sets, "подхода", "подходов", "подходов")}. План — $plan в неделю",
+        t("{0} {1}, в каждой около {2} {3}. План — {4} в неделю", a.count, plural(a.count, "тренировка", "тренировки", "тренировок"), sets, plural(sets, "подхода", "подходов", "подходов"), plan),
     )
 }
 
@@ -233,14 +235,14 @@ private fun SupplementAverage(range: DayRange, period: StatPeriod, today: LocalD
     val list = rows ?: return
     val items = PeriodStats.supplements(list.map { Triple(it.epochDay, it.intakeKey(), it.intakeTitle()) }, range)
     if (items.isEmpty()) {
-        Note("За этот период добавки не отмечены.")
+        Note(t("За этот период добавки не отмечены."))
         return
     }
     items.forEach { s ->
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(s.title, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.weight(1f).padding(end = 8.dp))
             Text(
-                "${times(s.perWeek)} в неделю",
+                t("{0} в неделю", times(s.perWeek)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
             )
@@ -248,5 +250,5 @@ private fun SupplementAverage(range: DayRange, period: StatPeriod, today: LocalD
     }
     Spacer(Modifier.height(8.dp))
     val days = list.map { it.epochDay }.distinct().size
-    Source(period, range, list.minOf { it.epochDay }, today, "${daysText(days)} с приёмом")
+    Source(period, range, list.minOf { it.epochDay }, today, t("{0} с приёмом", daysText(days)))
 }

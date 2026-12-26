@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.t
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -50,7 +51,7 @@ object CapsuleText {
         is CapsuleState.Rest -> {
             val left = s.endsAt - nowElapsed
             if (left <= 0) {
-                CapsuleFace("Пора", null, accent = true, dim = false)
+                CapsuleFace(t("Пора"), null, accent = true, dim = false)
             } else {
                 // Вверх до целой секунды: «0:01» видно до самого конца, а не «0:00».
                 CapsuleFace(clock((left + 999) / 1000), (left / s.totalMs.toFloat()).coerceIn(0f, 1f), accent = false, dim = false)
@@ -58,7 +59,7 @@ object CapsuleText {
         }
         is CapsuleState.Stopwatch -> CapsuleFace(clock((nowElapsed - s.startedAt) / 1000), null, accent = false, dim = false)
         is CapsuleState.Workout -> CapsuleFace(clock((nowWall - s.startedWall) / 1000), null, accent = false, dim = true)
-        CapsuleState.Paused -> CapsuleFace("Пауза", null, accent = false, dim = true)
+        CapsuleState.Paused -> CapsuleFace(t("Пауза"), null, accent = false, dim = true)
     }
 
     fun clock(totalSec: Long): String {
@@ -205,7 +206,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
     }
 
     init {
-        contentDescription = "Таймер тренировки KuwatUp. Нажмите, чтобы открыть"
+        contentDescription = t("Таймер тренировки KuwatUp. Нажмите, чтобы открыть")
     }
 
     private fun face(): CapsuleFace? = state?.let { CapsuleText.face(it, SystemClock.elapsedRealtime(), System.currentTimeMillis()) }

@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.t
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -14,6 +15,8 @@ import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -76,22 +79,49 @@ class Signals(private val context: Context) {
         } else {
             post(
                 TARGET_ID,
-                "Время вышло",
-                "Цель по времени выполнена. Остановите секундомер, когда закончите.",
+                t("Время вышло"),
+                t("Цель по времени выполнена. Остановите секундомер, когда закончите."),
             )
         }
     }
 
     fun scheduleRestAlarm(endsAtElapsed: Long, exerciseName: String) {
-        setAlarm(endsAtElapsed, alarmIntent(exerciseName, endsAtElapsed))
+        setAlarm(endsAtElapsed, alarmIntent(exerciseName, endsAtElapsed), restDirect) { timer?.onAlarm(endsAtElapsed, exerciseName) }
     }
 
     /** Вышло время планки или кардио. */
-    fun scheduleTargetAlarm(atElapsed: Long) = setAlarm(atElapsed, targetIntent(atElapsed))
+    fun scheduleTargetAlarm(atElapsed: Long) = setAlarm(atElapsed, targetIntent(atElapsed), targetDirect) { timer?.onTargetAlarm(atElapsed) }
 
-    private fun setAlarm(endsAtElapsed: Long, pi: PendingIntent) {
+    /** Кому сообщить о прямом будильнике. Подключается в AppContainer. */
+    var timer: RestTimer? = null
+
+    /**
+     * Будильник, который система отдаёт прямо работающему приложению. Точный и без разрешения (Android 14+), но живёт,
+     * только пока процесс жив: во время тренировки его держит служба.
+     */
+    private inner class Direct : AlarmManager.OnAlarmListener {
+        var action: (() -> Unit)? = null
+
+        override fun onAlarm() {
+            action?.invoke()
+        }
+    }
+
+    private val restDirect = Direct()
+    private val targetDirect = Direct()
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Точный будильник разрешён: так всегда в сборке с GitHub, а в сборке из Google Play — если человек включил сам. */
+    val exactAllowed: Boolean get() = Build.VERSION.SDK_INT < 31 || alarms?.canScheduleExactAlarms() == true
+
+    private fun setAlarm(endsAtElapsed: Long, pi: PendingIntent, direct: Direct, onTime: () -> Unit) {
         val am = alarms ?: return
-        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        val exact = exactAllowed
+        if (!exact && Build.VERSION.SDK_INT >= 34) {
+            // Повторный сигнал не страшен: таймер помнит, о чём уже сказал. Неточный будильник ниже остаётся запасным.
+            direct.action = onTime
+            runCatching { am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, endsAtElapsed, TAG, direct, main) }
+        }
         try {
             if (exact) {
                 am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endsAtElapsed, pi)
@@ -105,12 +135,14 @@ class Signals(private val context: Context) {
 
     fun cancelRestAlarm() {
         alarms?.cancel(alarmIntent("", 0))
+        alarms?.cancel(restDirect)
         notifications?.cancel(REST_ID)
     }
 
     /** Секундомер остановили: ни будильник, ни «Время вышло» в шторке больше не нужны. */
     fun cancelTargetAlarm() {
         alarms?.cancel(targetIntent(0))
+        alarms?.cancel(targetDirect)
         notifications?.cancel(TARGET_ID)
     }
 
@@ -139,8 +171,8 @@ class Signals(private val context: Context) {
     )
 
     private fun postRestNotification(exerciseName: String) {
-        val text = if (exerciseName.isNotBlank()) "Пора продолжать: $exerciseName" else "Пора делать следующий подход"
-        post(REST_ID, "Отдых закончился", text)
+        val text = if (exerciseName.isNotBlank()) t("Пора продолжать: {0}", exerciseName) else t("Пора делать следующий подход")
+        post(REST_ID, t("Отдых закончился"), text)
     }
 
     private fun post(id: Int, title: String, text: String) {
@@ -178,25 +210,25 @@ class Signals(private val context: Context) {
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val loud = NotificationChannel(CHANNEL_LOUD, "Конец отдыха: звук", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Сигнал, что отдых закончился и пора делать подход"
+        val loud = NotificationChannel(CHANNEL_LOUD, t("Конец отдыха: звук"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = t("Сигнал, что отдых закончился и пора делать подход")
             setSound(sound, attrs)
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 300, 150, 300)
         }
-        val soundOnly = NotificationChannel(CHANNEL_SOUND, "Конец отдыха: звук без вибрации", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Только звук"
+        val soundOnly = NotificationChannel(CHANNEL_SOUND, t("Конец отдыха: звук без вибрации"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = t("Только звук")
             setSound(sound, attrs)
             enableVibration(false)
         }
-        val vibrate = NotificationChannel(CHANNEL_VIBRATE, "Конец отдыха: вибрация", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Без звука, только вибрация"
+        val vibrate = NotificationChannel(CHANNEL_VIBRATE, t("Конец отдыха: вибрация"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = t("Без звука, только вибрация")
             setSound(null, null)
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 300, 150, 300)
         }
-        val silent = NotificationChannel(CHANNEL_SILENT, "Конец отдыха: тихо", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Без звука и вибрации"
+        val silent = NotificationChannel(CHANNEL_SILENT, t("Конец отдыха: тихо"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = t("Без звука и вибрации")
             setSound(null, null)
             enableVibration(false)
         }
@@ -226,6 +258,7 @@ class Signals(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "kuwatup:signal"
         const val CHANNEL_LOUD = "rest_end_sound"
         const val CHANNEL_SOUND = "rest_end_sound_only"
         const val CHANNEL_VIBRATE = "rest_end_vibrate"

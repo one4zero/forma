@@ -1,5 +1,11 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.Lang
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.FoodMicros
 import com.trenapp.data.db.MealEntryEntity
 import com.trenapp.data.model.Sex
@@ -24,33 +30,39 @@ private const val FOLIC = 0.6
  */
 enum class Micro(
     val code: String,
-    val title: String,
-    val short: String,
-    private val unit: String,
+    private val ruTitle: String,
+    private val ruShort: String,
+    private val ruUnit: String,
     private val men: Double,
     private val women: Double,
     val limit: Double?,
-    val where: String,
-) {
-    OMEGA3("epa", "Омега-3", "омега-3", "мг", 250.0, 250.0, 5000.0, "скумбрии, лососе, хеке"),
-    ALA("ala", "Омега-3 из растений", "омега-3 из растений", "г", 1.6, 1.1, null, "грецком орехе, семенах чиа, льняном масле"),
-    A("a", "Витамин A", "A", "мкг", 900.0, 800.0, 3000.0, "моркови, шпинате, кураге"),
-    B1("b1", "Витамин B1", "B1", "мг", 1.5, 1.5, null, "чечевице, семечках, овсянке"),
-    B2("b2", "Витамин B2", "B2", "мг", 1.8, 1.8, null, "яйцах, твороге, миндале"),
-    B6("b6", "Витамин B6", "B6", "мг", 2.0, 2.0, 12.0, "курице, индейке, лососе"),
-    B9("b9", "Фолаты (B9)", "B9", "мкг", 400.0, 400.0, 1000.0 / FOLIC, "шпинате, семечках, арахисе"),
-    B12("b12", "Витамин B12", "B12", "мкг", 3.0, 3.0, null, "скумбрии, говядине, твороге"),
-    C("c", "Витамин C", "C", "мг", 100.0, 100.0, 2000.0, "болгарском перце, киви, брокколи"),
-    D("d", "Витамин D", "D", "мкг", 15.0, 15.0, 100.0, "скумбрии, лососе, яйцах"),
-    E("e", "Витамин E", "E", "мг", 15.0, 15.0, 300.0, "семечках, миндале, подсолнечном масле"),
-    K("k", "Витамин K", "K", "мкг", 120.0, 120.0, null, "шпинате, салате, брокколи"),
-    PP("pp", "Витамин PP", "PP", "мг", 20.0, 20.0, null, "курице, индейке, арахисе"),
-    CALCIUM("ca", "Кальций", "кальций", "мг", 1000.0, 1000.0, 2500.0, "сыре, твороге, молоке"),
-    MAGNESIUM("mg", "Магний", "магний", "мг", 420.0, 420.0, 250.0, "гречке, миндале, семечках"),
-    IRON("fe", "Железо", "железо", "мг", 10.0, 18.0, 40.0, "чечевице, говядине, гречке"),
-    ZINC("zn", "Цинк", "цинк", "мг", 12.0, 12.0, 25.0, "говядине, сыре, кешью"),
-    POTASSIUM("kal", "Калий", "калий", "мг", 3500.0, 3500.0, null, "картофеле, кураге, фасоли"),
+    private val ruWhere: String) {
+    OMEGA3("epa", k("Омега-3"), k("омега-3"), k("мг"), 250.0, 250.0, 5000.0, k("скумбрии, лососе, хеке")),
+    ALA("ala", k("Омега-3 из растений"), k("омега-3 из растений"), k("г"), 1.6, 1.1, null, k("грецком орехе, семенах чиа, льняном масле")),
+    A("a", k("Витамин A"), "A", k("мкг"), 900.0, 800.0, 3000.0, k("моркови, шпинате, кураге")),
+    B1("b1", k("Витамин B1"), "B1", k("мг"), 1.5, 1.5, null, k("чечевице, семечках, овсянке")),
+    B2("b2", k("Витамин B2"), "B2", k("мг"), 1.8, 1.8, null, k("яйцах, твороге, миндале")),
+    B6("b6", k("Витамин B6"), "B6", k("мг"), 2.0, 2.0, 12.0, k("курице, индейке, лососе")),
+    B9("b9", k("Фолаты (B9)"), "B9", k("мкг"), 400.0, 400.0, 1000.0 / FOLIC, k("шпинате, семечках, арахисе")),
+    B12("b12", k("Витамин B12"), "B12", k("мкг"), 3.0, 3.0, null, k("скумбрии, говядине, твороге")),
+    C("c", k("Витамин C"), "C", k("мг"), 100.0, 100.0, 2000.0, k("болгарском перце, киви, брокколи")),
+    D("d", k("Витамин D"), "D", k("мкг"), 15.0, 15.0, 100.0, k("скумбрии, лососе, яйцах")),
+    E("e", k("Витамин E"), "E", k("мг"), 15.0, 15.0, 300.0, k("семечках, миндале, подсолнечном масле")),
+    K("k", k("Витамин K"), "K", k("мкг"), 120.0, 120.0, null, k("шпинате, салате, брокколи")),
+    PP("pp", k("Витамин PP"), "PP", k("мг"), 20.0, 20.0, null, k("курице, индейке, арахисе")),
+    CALCIUM("ca", k("Кальций"), k("кальций"), k("мг"), 1000.0, 1000.0, 2500.0, k("сыре, твороге, молоке")),
+    MAGNESIUM("mg", k("Магний"), k("магний"), k("мг"), 420.0, 420.0, 250.0, k("гречке, миндале, семечках")),
+    IRON("fe", k("Железо"), k("железо"), k("мг"), 10.0, 18.0, 40.0, k("чечевице, говядине, гречке")),
+    ZINC("zn", k("Цинк"), k("цинк"), k("мг"), 12.0, 12.0, 25.0, k("говядине, сыре, кешью")),
+    POTASSIUM("kal", k("Калий"), k("калий"), k("мг"), 3500.0, 3500.0, null, k("картофеле, кураге, фасоли")),
     ;
+
+    val title: String get() = tr(ruTitle)
+    /** Витамин PP так зовут только в русских таблицах, в остальных он B3. */
+    val short: String get() = if (this == PP && I18n.lang != Lang.RU) "B3" else tr(ruShort)
+    val unit: String get() = tr(ruUnit)
+    val where: String get() = tr(ruWhere)
+
 
     fun norm(p: UserProfile): Double {
         val woman = p.sex == Sex.FEMALE
@@ -74,11 +86,11 @@ enum class Micro(
 
     /** Витамин D на упаковках пишут в МЕ: 1 мкг — это 40 МЕ. */
     private val factor: Double get() = if (this == D) IU_PER_MCG else 1.0
-    val shownUnit: String get() = if (this == D) "МЕ" else unit
+    val shownUnit: String get() = if (this == D) t("МЕ") else unit
     fun shown(v: Double): Double = v * factor
 
     /** «620 из 900 мкг», «0,3 из 1,5 мг». */
-    fun outOf(have: Double, norm: Double): String = "${amount(shown(have))} из ${amount(shown(norm))} $shownUnit"
+    fun outOf(have: Double, norm: Double): String = t("{0} из {1} {2}", amount(shown(have)), amount(shown(norm)), shownUnit)
     fun amountOf(v: Double): String = "${amount(shown(v))} $shownUnit"
 
     /** Больше этого на 100 г еды не бывает: печень трески, семена и сушёные ягоды укладываются с запасом. */
@@ -126,12 +138,12 @@ enum class Micro(
             v >= 10 -> "${Math.round(v)}"
             v >= 1 -> trim(v, 10)
             v >= 0.01 -> trim(v, 100)
-            else -> "меньше 0,01"
+            else -> t("меньше 0,01")
         }
 
         private fun trim(v: Double, by: Int): String {
             val r = Math.round(v * by) / by.toDouble()
-            return if (r % 1.0 == 0.0) "${r.toLong()}" else "$r".replace('.', ',')
+            return if (r % 1.0 == 0.0) "${r.toLong()}" else "$r".replace('.', I18n.comma)
         }
     }
 }
@@ -174,7 +186,7 @@ class MicroBook(foods: List<FoodMicros>) {
         val f = e.foodId?.let(food::get)
         if (f != null) return per100(f).mapValues { it.value * e.grams / 100 }
         val s = Supplement.byName(e.supplement) ?: return emptyMap()
-        val parts = SupplementCalc.parts(s, e.name, e.grams) ?: return emptyMap()
+        val parts = SupplementCalc.parts(s, e.ruName, e.grams) ?: return emptyMap()
         if (parts.liquid == Liquid.MILK && milk != null) return per100(milk).mapValues { it.value * parts.ml / 100 }
         return s.micros(parts.powder * parts.strength.toDouble())
     }
@@ -184,14 +196,14 @@ class MicroBook(foods: List<FoodMicros>) {
 
     /** Какая это капсула. Свой продукт («Магний B6») узнаём по названию: до версии 1.5 вид у него не записывался. */
     fun capsule(e: MealEntryEntity): Supplement? =
-        (Supplement.byName(e.supplement) ?: if (e.mealType == "SUPPLEMENTS") Supplement.detect(e.name) else null)?.takeIf { it.isCapsule }
+        (Supplement.byName(e.supplement) ?: if (e.mealType == "SUPPLEMENTS") Supplement.detect(e.ruName) else null)?.takeIf { it.isCapsule }
 
     /** Записанные капсулы, у которых не указали дозу: что они дали, не посчитать. У своего продукта её взять негде. */
     fun withoutDose(e: MealEntryEntity): Set<Micro> {
         val s = capsule(e) ?: return emptySet()
         val gives = s.micros(s.strengthDefault.toDouble()).keys
         e.foodId?.let(food::get)?.let { return gives - per100(it).keys }
-        val strength = SupplementCalc.parts(s, e.name, e.grams)?.strength ?: 0
+        val strength = SupplementCalc.parts(s, e.ruName, e.grams)?.strength ?: 0
         return if (strength > 0) emptySet() else gives
     }
 
@@ -202,7 +214,7 @@ class MicroBook(foods: List<FoodMicros>) {
     fun unknown(entries: List<MealEntryEntity>): List<FoodMicros> = entries
         .filter { it.supplement.isEmpty() && it.kcal >= 5 }
         .mapNotNull { e -> e.foodId?.let(food::get) }
-        .filter { it.micros.isBlank() && it.category != SPORT }
+        .filter { it.micros.isBlank() && it.ruCategory != SPORT }
         .distinctBy { it.id }
 
     companion object {
@@ -334,9 +346,9 @@ object Nutrients {
         val rest = list.filter { !it.isVitamin }.map { it.short }
         val head = when (vitamins.size) {
             0 -> null
-            1 -> "витамин ${vitamins[0].short}"
-            else -> "витамины " + vitamins.joinToString(", ") { it.short }
+            1 -> t("витамин {0}", vitamins[0].short)
+            else -> t("витамины {0}", vitamins.joinToString(", ") { it.short })
         }
-        return (listOfNotNull(head) + rest).joinToString(", ").replaceFirstChar { it.uppercase() }
+        return (listOfNotNull(head) + rest).joinToString(", ").cap()
     }
 }

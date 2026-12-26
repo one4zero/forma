@@ -44,7 +44,7 @@ object DigestCardImage {
         val top = s.top + look.title * 0.8f
         val brand = s.brand(right, top - look.title * 0.24f)
         val beside = right - brand - PAD - 48f
-        val heading = DigestFacts.heading(r.session.title, formatDate(r.session.startedAt), hidden)
+        val heading = DigestFacts.heading(r.session.ruTitle, formatDate(r.session.startedAt), hidden)
         // Низ того, что уже стоит сверху: сначала это знак приложения.
         var y = top - look.title * 0.24f + 18f
         if (heading.head != null) {

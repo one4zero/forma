@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -151,13 +152,13 @@ fun TipRow(tip: Tip, modifier: Modifier = Modifier, onHide: (() -> Unit)? = null
                 onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
             )
             if (expanded && onHide != null) {
-                QuietLink("Понятно, скрыть", onHide, Modifier.padding(top = 2.dp).offset(x = (-6).dp))
+                QuietLink(t("Понятно, скрыть"), onHide, Modifier.padding(top = 2.dp).offset(x = (-6).dp))
             }
         }
         if (canExpand) {
             Icon(
                 Icons.Rounded.ExpandMore,
-                contentDescription = if (expanded) "Свернуть" else "Показать полностью",
+                contentDescription = if (expanded) t("Свернуть") else t("Показать полностью"),
                 tint = Palette.TextHint,
                 modifier = Modifier.padding(start = 4.dp).size(20.dp).rotate(if (expanded) 180f else 0f),
             )

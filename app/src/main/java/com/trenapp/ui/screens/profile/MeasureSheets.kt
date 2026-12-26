@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
@@ -53,8 +57,8 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
 
-private val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
-private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("ru"))
+private val fullDate get() = DateTimeFormatter.ofPattern("d MMMM yyyy", I18n.locale)
+private val shortDate get() = DateTimeFormatter.ofPattern("d MMM", I18n.locale)
 
 /** Что набрано в шторке замеров: день и только те поля, которые трогали. У новых замеров и у правки старого дня формы свои. */
 @Stable
@@ -117,20 +121,20 @@ internal fun MeasureSheet(
                 // Само поле могло уйти под край: причина стоит у кнопки.
                 if (checked && broken) {
                     Text(
-                        "Проверьте число: ${BodySite.entries.first(::wrong).title.lowercase()}",
+                        t("Проверьте число: {0}", BodySite.entries.first(::wrong).title.low()),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.Fat,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
                 PillButton(
-                    "Сохранить",
+                    t("Сохранить"),
                     {
                         checked = true
                         val odd = values.entries.firstOrNull { (site, v) -> v != null && MeasureInput.odd(v, before[site]) }
                         when {
                             broken -> Unit
-                            odd != null -> asking = "${odd.key.title}: было ${formatKg(before.getValue(odd.key))}, теперь ${formatKg(odd.value!!)}\u00A0см."
+                            odd != null -> asking = t("{0}: было {1}, теперь {2}\u00A0см.", odd.key.title, formatKg(before.getValue(odd.key)), formatKg(odd.value!!))
                             else -> save()
                         }
                     },
@@ -140,19 +144,19 @@ internal fun MeasureSheet(
             }
             asking?.let { text ->
                 ConfirmDialog(
-                    title = "Всё верно?",
-                    text = "$text За один раз столько меняется редко.",
-                    confirm = "Верно",
-                    dismiss = "Исправить",
+                    title = t("Всё верно?"),
+                    text = t("{0} За один раз столько меняется редко.", text),
+                    confirm = t("Верно"),
+                    dismiss = t("Исправить"),
                     onConfirm = { asking = null; save() },
                     onDismiss = { asking = null },
                 )
             }
             if (deleting) {
                 ConfirmDialog(
-                    title = "Удалить замеры?",
-                    text = "Все замеры за ${form.day.format(fullDate)}.",
-                    confirm = "Удалить",
+                    title = t("Удалить замеры?"),
+                    text = t("Все замеры за {0}.", form.day.format(fullDate)),
+                    confirm = t("Удалить"),
                     destructive = true,
                     onConfirm = {
                         deleting = false
@@ -163,14 +167,14 @@ internal fun MeasureSheet(
             }
         },
     ) {
-        Text("Замеры", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        Text(t("Замеры"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Text(
-            "Утром, до еды и не сразу после тренировки. Лента лежит плотно, но не вдавливается. Измерьте дважды и запишите среднее. Пустые поля пропускайте.",
+            t("Утром, до еды и не сразу после тренировки. Лента лежит плотно, но не вдавливается. Измерьте дважды и запишите среднее. Пустые поля пропускайте."),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
-        DayPills(form.day, form::move, "Дата замеров", Modifier.padding(bottom = 10.dp))
+        DayPills(form.day, form::move, t("Дата замеров"), Modifier.padding(bottom = 10.dp))
         BodySite.entries.forEachIndexed { i, site ->
             Hairline()
             Column(Modifier.padding(vertical = 7.dp)) {
@@ -179,11 +183,11 @@ internal fun MeasureSheet(
                     NumberField(
                         value = form.typed[site] ?: saved[site]?.let(::formatKg).orEmpty(),
                         onValueChange = { form.typed[site] = it },
-                        unit = "см",
-                        modifier = Modifier.width(104.dp).semantics { contentDescription = "${site.title}, сантиметры" },
+                        unit = t("см"),
+                        modifier = Modifier.width(104.dp).semantics { contentDescription = t("{0}, сантиметры", site.title) },
                         decimal = true,
                         container = Palette.CardHigh,
-                        hint = before[site]?.let(::formatKg) ?: "—",
+                        hint = before[site]?.let(::formatKg) ?: "–",
                         next = i < BodySite.entries.lastIndex,
                         onFocus = { on -> if (on) focused = site else if (focused == site) focused = null },
                     )
@@ -191,7 +195,7 @@ internal fun MeasureSheet(
                 val error = wrong(site) && (checked || focused != site)
                 AnimatedVisibility(error || site == (focused ?: BodySite.WAIST), enter = Motion.open, exit = Motion.close) {
                     Text(
-                        if (error) "Проверьте число: от ${formatKg(site.min)} до ${formatKg(site.max)}\u00A0см" else site.how(sex),
+                        if (error) t("Проверьте число: от {0} до {1}\u00A0см", formatKg(site.min), formatKg(site.max)) else site.how(sex),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (error) Palette.Fat else Palette.TextSecondary,
                         modifier = Modifier.padding(top = 4.dp),
@@ -199,7 +203,7 @@ internal fun MeasureSheet(
                 }
             }
         }
-        if (saved.isNotEmpty()) QuietLink("Удалить замеры за этот день", { deleting = true }, Modifier.padding(top = 6.dp))
+        if (saved.isNotEmpty()) QuietLink(t("Удалить замеры за этот день"), { deleting = true }, Modifier.padding(top = 6.dp))
     }
 }
 
@@ -217,8 +221,8 @@ internal fun SiteSheet(site: BodySite, measures: List<BodyMeasure>, today: Long,
             val (day, cm) = points[i]
             if (i < points.lastIndex || points.size >= 2) Hairline()
             ListRow(
-                title = "${formatKg(cm)}\u00A0см",
-                subtitle = if (day >= today - 1) measureDay(day, today).replaceFirstChar { it.uppercase() } else LocalDate.ofEpochDay(day).format(fullDate),
+                title = t("{0}\u00A0см", formatKg(cm)),
+                subtitle = if (day >= today - 1) measureDay(day, today).cap() else LocalDate.ofEpochDay(day).format(fullDate),
                 trailing = points.getOrNull(i - 1)?.let { signedCm(Math.round((cm - it.second) * 10) / 10.0) },
                 onClick = { close { onEdit(day) } },
             )
@@ -235,7 +239,7 @@ private fun SiteChart(site: BodySite, points: List<Pair<Long, Double>>, modifier
     val hi = ceil(points.maxOf { it.second } + 0.5)
     val first = points.first().first
     val span = (points.last().first - first).coerceAtLeast(1)
-    val said = "${site.title}: от ${formatKg(points.first().second)} до ${formatKg(points.last().second)} см"
+    val said = t("{0}: от {1} до {2} см", site.title, formatKg(points.first().second), formatKg(points.last().second))
     Canvas(modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = said }) {
         val marks = listOf(lo, (lo + hi) / 2, hi).map { it to measurer.measure(formatKg(it), axis) }
         val left = marks.maxOf { it.second.size.width } + 10.dp.toPx()

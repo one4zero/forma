@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,8 +68,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val longDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
-private val engraved = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+private val longDate get() = DateTimeFormatter.ofPattern("d MMMM yyyy", I18n.locale)
+private val engraved get() = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 private val rest = BadgePose()
 
@@ -86,7 +88,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
         snapshotFlow { if (grid.isScrollInProgress) null else tilt.value }.collect { if (it != null) calm.value = it }
     }
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
-        Header("Достижения", onBack)
+        Header(t("Достижения"), onBack)
         val all = list ?: return@Column
         // При крупном шрифте длинные слова в три колонки не помещаются: «подтягиваний» рвалось бы посередине.
         val cell = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 136.dp else 104.dp
@@ -97,7 +99,7 @@ fun AchievementsScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Получено ${all.count { it.unlocked }} из ${all.size}", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+                Text(t("Получено {0} из {1}", all.count { it.unlocked }, all.size), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
             }
             AchievementGroup.entries.forEach { g ->
                 val rows = all.filter { it.group == g }
@@ -121,7 +123,7 @@ private fun Shelf(a: Achievement, tilt: State<Offset>, onOpen: () -> Unit) {
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
             .clearAndSetSemantics {
                 role = Role.Button
-                contentDescription = "${a.title}, ${if (a.unlocked) "получено" else a.progress}"
+                contentDescription = "${a.title}, ${if (a.unlocked) t("получено") else a.progress}"
                 onClick { onOpen(); true }
             }
             .padding(bottom = 14.dp),
@@ -161,7 +163,7 @@ fun AchievementSheet(a: Achievement, tilt: State<Offset>, onDismiss: () -> Unit)
                 Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(14.dp))
                 if (a.unlocked) {
-                    Text(if (day != null) "Получено ${day.format(longDate)}" else "Получено", style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+                    Text(if (day != null) t("Получено {0}", day.format(longDate)) else t("Получено"), style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
                 } else {
                     Text(a.progress, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                     Spacer(Modifier.height(8.dp))
@@ -179,7 +181,7 @@ fun FreshAchievementsCard(list: List<Achievement>) {
     var seen by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     SoftCard(Modifier.onVisibilityChanged(minFractionVisible = 0.6f) { if (it) seen = true }, padding = PaddingValues(top = 16.dp, bottom = 4.dp)) {
-        Text(if (list.size == 1) "Новое достижение" else "Новые достижения", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(if (list.size == 1) t("Новое достижение") else t("Новые достижения"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         list.forEachIndexed { i, a ->
             Row(
                 Modifier.fillMaxWidth().padding(top = 10.dp).clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { opened = a.id },

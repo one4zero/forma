@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.t
 import kotlin.math.abs
 import com.trenapp.data.model.Goal
 
@@ -78,17 +79,17 @@ object WeightTrend {
      */
     fun note(goal: Goal, v: PaceVerdict, change: Double, waistDown: Double? = null): String {
         val unclear = unclear(v, change)
-        if (waistDown != null && tapeWins(goal, v)) return "${unclear ?: still(v)}, а талия меньше на ${formatKg(waistDown)}\u00A0см"
+        if (waistDown != null && tapeWins(goal, v)) return t("{0}, а талия меньше на {1}\u00A0см", unclear ?: still(v), formatKg(waistDown))
         val aimed = goal == Goal.FAT_LOSS || goal == Goal.MUSCLE_GAIN
         if (v.status == PaceVerdict.Status.ON_TRACK && !aimed) return pace(goal, v)
         return when (unclear) {
             null -> pace(goal, v)
             HOLDS -> when (goal) {
-                Goal.FAT_LOSS -> "$HOLDS, а цель похудеть"
-                Goal.MUSCLE_GAIN -> "$HOLDS, а цель набрать массу"
+                Goal.FAT_LOSS -> t("{0}, а цель похудеть", HOLDS)
+                Goal.MUSCLE_GAIN -> t("{0}, а цель набрать массу", HOLDS)
                 else -> HOLDS
             }
-            else -> "$unclear, темп пока неясен"
+            else -> t("{0}, темп пока неясен", unclear)
         }
     }
 
@@ -97,37 +98,37 @@ object WeightTrend {
         val shown = Math.round(change * 10) / 10.0
         return when {
             shown == 0.0 || abs(v.kgPerWeek) < FLAT && abs(shown) < 0.3 -> HOLDS
-            shown * v.kgPerWeek < 0 -> "Вес колеблется"
+            shown * v.kgPerWeek < 0 -> t("Вес колеблется")
             else -> null
         }
     }
 
-    private const val HOLDS = "Вес держится"
+    private val HOLDS: String get() = t("Вес держится")
 
     /** Темп меньше этого, кг в неделю, не отличить от обычных колебаний веса. */
     private const val FLAT = 0.05
 
     private fun pace(goal: Goal, v: PaceVerdict): String = when (v.status) {
         PaceVerdict.Status.ON_TRACK -> when (goal) {
-            Goal.FAT_LOSS -> "Для похудения темп подходит"
-            Goal.RECOMP -> "Для рельефа темп подходит"
-            Goal.MUSCLE_GAIN -> "Для набора массы темп подходит"
-            Goal.STRENGTH -> "Для силы темп подходит"
-            Goal.FITNESS -> "Вес держится, так и нужно"
+            Goal.FAT_LOSS -> t("Для похудения темп подходит")
+            Goal.RECOMP -> t("Для рельефа темп подходит")
+            Goal.MUSCLE_GAIN -> t("Для набора массы темп подходит")
+            Goal.STRENGTH -> t("Для силы темп подходит")
+            Goal.FITNESS -> t("Вес держится, так и нужно")
         }
         PaceVerdict.Status.BELOW -> when (goal) {
-            Goal.FAT_LOSS -> "Быстрее безопасного темпа"
-            Goal.RECOMP -> "Быстрее, чем нужно для рельефа"
-            Goal.MUSCLE_GAIN -> if (v.kgPerWeek < 0) "Вес падает, а цель набрать массу" else "Медленнее, чем нужно для массы"
-            Goal.STRENGTH -> "Вес падает, для силы его лучше держать"
-            Goal.FITNESS -> "Вес снижается"
+            Goal.FAT_LOSS -> t("Быстрее безопасного темпа")
+            Goal.RECOMP -> t("Быстрее, чем нужно для рельефа")
+            Goal.MUSCLE_GAIN -> if (v.kgPerWeek < 0) t("Вес падает, а цель набрать массу") else t("Медленнее, чем нужно для массы")
+            Goal.STRENGTH -> t("Вес падает, для силы его лучше держать")
+            Goal.FITNESS -> t("Вес снижается")
         }
         PaceVerdict.Status.ABOVE -> when (goal) {
-            Goal.FAT_LOSS -> if (v.kgPerWeek > 0) "Вес растёт, а цель похудеть" else "Медленнее, чем нужно для похудения"
-            Goal.RECOMP -> "Вес растёт, для рельефа это лишнее"
-            Goal.MUSCLE_GAIN -> "Быстрее, чем нужно для массы"
-            Goal.STRENGTH -> "Вес растёт быстрее, чем нужно"
-            Goal.FITNESS -> "Вес растёт"
+            Goal.FAT_LOSS -> if (v.kgPerWeek > 0) t("Вес растёт, а цель похудеть") else t("Медленнее, чем нужно для похудения")
+            Goal.RECOMP -> t("Вес растёт, для рельефа это лишнее")
+            Goal.MUSCLE_GAIN -> t("Быстрее, чем нужно для массы")
+            Goal.STRENGTH -> t("Вес растёт быстрее, чем нужно")
+            Goal.FITNESS -> t("Вес растёт")
         }
     }
 
@@ -136,28 +137,28 @@ object WeightTrend {
         (goal == Goal.FAT_LOSS || goal == Goal.RECOMP) && v.status == PaceVerdict.Status.ABOVE
 
     private fun still(v: PaceVerdict): String = when {
-        v.kgPerWeek >= FLAT -> "Вес растёт"
+        v.kgPerWeek >= FLAT -> t("Вес растёт")
         v.kgPerWeek > -FLAT -> HOLDS
-        else -> "Вес уходит медленно"
+        else -> t("Вес уходит медленно")
     }
 
     /** Совет тому, кому считаем норму без дефицита ([NutritionCalculator.noDeficit]). */
     fun advice(why: NoDeficit, v: PaceVerdict): String = when {
-        v.status == PaceVerdict.Status.BELOW -> "Вес снижается, а сейчас это не на пользу. Добавьте 150–200 ккал."
-        why == NoDeficit.TEEN -> "До 18 лет вес меняется вместе с ростом. Если он беспокоит, спросите врача."
-        why == NoDeficit.OLDER -> if (v.status == PaceVerdict.Status.ABOVE) "Вес растёт. Небольшой запас после 65 лет полезен." else "Вес держится, так и нужно."
-        v.status == PaceVerdict.Status.ABOVE -> "Вес растёт, сейчас это на пользу."
-        else -> "Вес держится. Немного набрать было бы на пользу."
+        v.status == PaceVerdict.Status.BELOW -> t("Вес снижается, а сейчас это не на пользу. Добавьте 150–200 ккал.")
+        why == NoDeficit.TEEN -> t("До 18 лет вес меняется вместе с ростом. Если он беспокоит, спросите врача.")
+        why == NoDeficit.OLDER -> if (v.status == PaceVerdict.Status.ABOVE) t("Вес растёт. Небольшой запас после 65 лет полезен.") else t("Вес держится, так и нужно.")
+        v.status == PaceVerdict.Status.ABOVE -> t("Вес растёт, сейчас это на пользу.")
+        else -> t("Вес держится. Немного набрать было бы на пользу.")
     }
 
     /** @param change как у [note] по цели */
     fun note(why: NoDeficit, v: PaceVerdict, change: Double): String {
         if (v.status == PaceVerdict.Status.ON_TRACK) return HOLDS
-        unclear(v, change)?.let { return if (it == HOLDS) it else "$it, темп пока неясен" }
+        unclear(v, change)?.let { return if (it == HOLDS) it else t("{0}, темп пока неясен", it) }
         return when {
-            v.status == PaceVerdict.Status.BELOW -> "Вес снижается, сейчас это не на пользу"
-            why == NoDeficit.LIGHT -> "Вес растёт, сейчас это на пользу"
-            else -> "Вес растёт"
+            v.status == PaceVerdict.Status.BELOW -> t("Вес снижается, сейчас это не на пользу")
+            why == NoDeficit.LIGHT -> t("Вес растёт, сейчас это на пользу")
+            else -> t("Вес растёт")
         }
     }
 
@@ -166,23 +167,23 @@ object WeightTrend {
      * @param waistDown на сколько сантиметров уменьшилась талия ([BodyChange.waistDown])
      */
     fun advice(goal: Goal, v: PaceVerdict, waistDown: Double? = null): String = if (waistDown != null && tapeWins(goal, v)) {
-        "${still(v)}, а талия меньше на ${formatKg(waistDown)}\u00A0см. План работает, менять ничего не нужно."
+        t("{0}, а талия меньше на {1}\u00A0см. План работает, менять ничего не нужно.", still(v), formatKg(waistDown))
     } else when (v.status) {
-        PaceVerdict.Status.ON_TRACK -> "Темп подходит для цели, ничего менять не нужно."
+        PaceVerdict.Status.ON_TRACK -> t("Темп подходит для цели, ничего менять не нужно.")
         PaceVerdict.Status.BELOW -> when (goal) {
-            Goal.FAT_LOSS -> "Быстрее безопасного темпа: вместе с жиром уходят мышцы. Добавьте 100–150 ккал."
-            Goal.RECOMP -> "Вес уходит быстрее, чем нужно для рельефа. Добавьте 100–150 ккал."
-            Goal.MUSCLE_GAIN -> (if (v.kgPerWeek <= -FLAT) "Вес падает, а цель набрать массу." else "Масса растёт медленнее цели.") + " Добавьте 150–200 ккал."
-            Goal.STRENGTH -> "Вес падает, а для силы его лучше держать. Добавьте 150 ккал."
-            Goal.FITNESS -> "Вес снижается. Если это не цель, добавьте 100 ккал."
+            Goal.FAT_LOSS -> t("Быстрее безопасного темпа: вместе с жиром уходят мышцы. Добавьте 100–150 ккал.")
+            Goal.RECOMP -> t("Вес уходит быстрее, чем нужно для рельефа. Добавьте 100–150 ккал.")
+            Goal.MUSCLE_GAIN -> (if (v.kgPerWeek <= -FLAT) t("Вес падает, а цель набрать массу.") else t("Масса растёт медленнее цели.")) + t(" Добавьте 150–200 ккал.")
+            Goal.STRENGTH -> t("Вес падает, а для силы его лучше держать. Добавьте 150 ккал.")
+            Goal.FITNESS -> t("Вес снижается. Если это не цель, добавьте 100 ккал.")
         }
         PaceVerdict.Status.ABOVE -> when (goal) {
-            Goal.FAT_LOSS -> (if (v.kgPerWeek >= FLAT) "Вес растёт, а цель похудеть." else "Вес уходит медленнее цели.") +
-                " Уберите 100–150 ккал или добавьте 2–3 тысячи шагов."
-            Goal.RECOMP -> "Вес растёт. Для рельефа уберите 100–150 ккал."
-            Goal.MUSCLE_GAIN -> "Вес растёт быстрее цели, часть уходит в жир. Уберите 100–150 ккал."
-            Goal.STRENGTH -> "Вес растёт быстро. Уберите 100 ккал."
-            Goal.FITNESS -> "Вес растёт. Если это не цель, уберите 100 ккал."
+            Goal.FAT_LOSS -> (if (v.kgPerWeek >= FLAT) t("Вес растёт, а цель похудеть.") else t("Вес уходит медленнее цели.")) +
+                t(" Уберите 100–150 ккал или добавьте 2–3 тысячи шагов.")
+            Goal.RECOMP -> t("Вес растёт. Для рельефа уберите 100–150 ккал.")
+            Goal.MUSCLE_GAIN -> t("Вес растёт быстрее цели, часть уходит в жир. Уберите 100–150 ккал.")
+            Goal.STRENGTH -> t("Вес растёт быстро. Уберите 100 ккал.")
+            Goal.FITNESS -> t("Вес растёт. Если это не цель, уберите 100 ккал.")
         }
     }
 }

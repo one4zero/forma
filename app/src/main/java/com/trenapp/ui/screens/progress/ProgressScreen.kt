@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.HeadLine
 import com.trenapp.ui.screens.fasting.rememberNow
 import com.trenapp.ui.components.Slab
@@ -60,8 +64,7 @@ import com.trenapp.domain.formatKg
 import com.trenapp.ui.components.SectionPages
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.minutesCount
-import com.trenapp.ui.plural
-import com.trenapp.ui.screens.workout.formatDate
+import com.trenapp.ui.screens.workout.formatDay
 import com.trenapp.ui.screens.workout.formatVolume
 import com.trenapp.ui.setsCount
 import com.trenapp.ui.components.Block
@@ -101,7 +104,7 @@ fun ProgressScreen(
     onOpenAchievements: () -> Unit,
     onOpenReport: () -> Unit,
 ) {
-    val tabs = if (com.trenapp.BuildConfig.ADVICE) listOf("Обзор", "Календарь", "Советы") else listOf("Обзор", "Календарь")
+    val tabs = if (com.trenapp.BuildConfig.ADVICE) listOf(t("Обзор"), t("Календарь"), t("Советы")) else listOf(t("Обзор"), t("Календарь"))
     // После обновления система могла вернуть вкладку, которой больше нет.
     SectionPages(tabs, section.coerceAtMost(tabs.lastIndex), onSection) { page ->
         when (page) {
@@ -158,12 +161,12 @@ private fun Overview(
         item(key = "weight") {
             Block(cardBottom = 4.dp) {
                 Row(Modifier.padding(top = if (Look.flat) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Вес", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                    HeaderButton("График", onOpenWeight)
+                    Text(t("Вес"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+                    HeaderButton(t("График~~вес на графике"), onOpenWeight)
                 }
                 Row(Modifier.padding(top = 4.dp)) {
                     FigureText(formatKg(current), Figure.huge, Modifier.weight(1f, fill = false).alignByBaseline())
-                    Text("кг", style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, modifier = Modifier.alignByBaseline().padding(start = 7.dp))
+                    Text(t("кг"), style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, modifier = Modifier.alignByBaseline().padding(start = 7.dp))
                 }
                 val recent = remember(w, today) { WeightTrend.recent(w.weighIns(), today) }
                 val line = recent.size >= 2
@@ -180,13 +183,13 @@ private fun Overview(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 14.dp)) {
                             Text(
-                                weightChange(w, today)?.replaceFirstChar { it.uppercase() } ?: if (recent.isEmpty()) "Вес из анкеты" else "Первое взвешивание",
+                                weightChange(w, today)?.cap() ?: if (recent.isEmpty()) t("Вес из анкеты") else t("Первое взвешивание"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Palette.Ivory,
                             )
                             Text(weightNote(recent, p, BodyChange.waistDown(measures, today), today), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                         }
-                        PillButton("Записать вес", { logOpen = true }, compact = true)
+                        PillButton(t("Записать вес"), { logOpen = true }, compact = true)
                     }
                 }
             }
@@ -200,18 +203,18 @@ private fun Overview(
                 val rising = strength.filter { it.status.trend == Trend.RISING }
                 val top = (rising.sortedByDescending { strengthGain(it)?.share ?: 0.0 } + strength.filter { it !in rising }).take(3)
                 HeadLine(
-                    if (rising.isEmpty()) "Сила" else "Сила растёт",
+                    if (rising.isEmpty()) t("Сила") else t("Сила растёт"),
                     when {
                         strength.isEmpty() -> ""
                         rising.isEmpty() -> exercisesCount(strength.size)
-                        else -> "${exercisesCount(rising.size)} из ${strength.size}"
+                        else -> t("в {0} из {1} {2}", rising.size, strength.size, plural(strength.size, "упражнения", "упражнений", "упражнений"))
                     },
                     MaterialTheme.typography.titleLarge,
                     Modifier.padding(bottom = 6.dp),
                 )
                 if (strength.isEmpty()) {
                     Text(
-                        "Здесь появятся упражнения, в которых растёт вес или число повторов",
+                        t("Здесь появятся упражнения, в которых растёт вес или число повторов"),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                         modifier = Modifier.padding(bottom = 10.dp),
@@ -220,15 +223,15 @@ private fun Overview(
                 top.forEachIndexed { i, x -> LiftRow(x, null, line = i > 0) { onOpenExercise(x.exercise.id) } }
                 Hairline()
                 if (strength.size > top.size) {
-                    ListRow("Сила по всем упражнениям", trailing = "${strength.size}", onClick = onOpenStrength)
+                    ListRow(t("Сила по всем упражнениям"), trailing = "${strength.size}", onClick = onOpenStrength)
                     Hairline()
                 }
-                ListRow("Мышцы за неделю", onClick = onOpenMuscles)
+                ListRow(t("Мышцы за неделю"), onClick = onOpenMuscles)
             }
         }
         item(key = "goals") {
             Slab(top = 22.dp, bottom = 8.dp) {
-                Text(if (com.trenapp.BuildConfig.ACHIEVEMENTS) "Цели и награды" else "Цель и итоги", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+                Text(if (com.trenapp.BuildConfig.ACHIEVEMENTS) t("Цели и награды") else t("Цель и итоги"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                 com.trenapp.ui.screens.motivation.MotivationRows(onOpenAchievements, onOpenReport)
             }
         }
@@ -250,8 +253,8 @@ private fun Overview(
 private fun RecentWorkouts(recent: List<SessionSummary>, total: Int, onOpenHistory: () -> Unit, onOpenSession: (Long) -> Unit) {
     Slab(top = 18.dp, bottom = 8.dp) {
         Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Последние тренировки", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            if (total > recent.size) HeaderButton("Все $total", onOpenHistory, Modifier.padding(start = 10.dp))
+            Text(t("Последние тренировки"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            if (total > recent.size) HeaderButton(t("Все {0}", total), onOpenHistory, Modifier.padding(start = 10.dp))
         }
         recent.forEachIndexed { i, s ->
             if (i > 0) Hairline()
@@ -262,14 +265,14 @@ private fun RecentWorkouts(recent: List<SessionSummary>, total: Int, onOpenHisto
 
 /** Что значит изменение веса для цели; пока данных мало — что нужно, чтобы это сказать. */
 private fun weightNote(recent: List<WeighIn>, p: UserProfile, waistDown: Double?, today: Long): String {
-    val last = recent.lastOrNull() ?: return "Взвесьтесь утром натощак, и здесь начнётся линия"
-    if (recent.size < 2) return "После второго появится линия"
+    val last = recent.lastOrNull() ?: return t("Взвесьтесь утром натощак, и здесь начнётся линия")
+    if (recent.size < 2) return t("После второго появится линия")
     // Месяц без взвешиваний: темп уже ничего не говорит о том, что происходит сейчас.
-    if (today - last.epochDay > 14) return "Последнее взвешивание ${com.trenapp.domain.Schedule.ago(LocalDate.ofEpochDay(last.epochDay), LocalDate.ofEpochDay(today))}"
+    if (today - last.epochDay > 14) return t("Последнее взвешивание {0}", com.trenapp.domain.Schedule.ago(LocalDate.ofEpochDay(last.epochDay), LocalDate.ofEpochDay(today)))
     val pace = WeightTrend.kgPerWeek(recent) ?: return if (last.epochDay - recent.first().epochDay < 7) {
-        "Темп будет виден через неделю взвешиваний"
+        t("Темп будет виден через неделю взвешиваний")
     } else {
-        "Темп будет виден после третьего взвешивания"
+        t("Темп будет виден после третьего взвешивания")
     }
     val verdict = WeightTrend.verdict(NutritionCalculator.safeGoal(p), last.kg, pace)
     val change = last.kg - recent.first().kg
@@ -296,16 +299,16 @@ internal fun strengthGain(x: ExerciseInsight): Gain? {
     if (diff <= 0) return null
     val days = ((last.startedAt - first.startedAt) / day).toInt().coerceAtLeast(1)
     val span = when {
-        days >= 53 -> "два месяца"
-        days >= 14 -> (days / 7).let { "$it ${com.trenapp.ui.plural(it, "неделю", "недели", "недель")}" }
-        else -> "$days ${com.trenapp.ui.plural(days, "день", "дня", "дней")}"
+        days >= 53 -> t("два месяца")
+        days >= 14 -> (days / 7).let { "$it ${plural(it, "неделю", "недели", "недель")}" }
+        else -> "$days ${plural(days, "день", "дня", "дней")}"
     }
     val unit = when (x.exercise.trackType) {
-        TrackType.WEIGHT_REPS -> " кг"
-        TrackType.TIME -> " сек"
-        else -> " " + com.trenapp.ui.plural(diff.toInt(), "повтор", "повтора", "повторов")
+        TrackType.WEIGHT_REPS -> t(" кг")
+        TrackType.TIME -> t(" сек")
+        else -> " " + plural(diff.toInt(), "повтор", "повтора", "повторов")
     }
-    return Gain("плюс ${formatKg(diff)}$unit за $span", if (was > 0) diff / was else 1.0)
+    return Gain(t("плюс {0}{1} за {2}", formatKg(diff), unit, span), if (was > 0) diff / was else 1.0)
 }
 
 /** Упражнение: рисунок, что изменилось и крупно рабочий вес последней тренировки. */
@@ -313,16 +316,16 @@ internal fun strengthGain(x: ExerciseInsight): Gain? {
 private fun LiftRow(x: ExerciseInsight, level: String?, line: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val now = x.sessions.filter { it.regular }.maxByOrNull { it.startedAt }?.let { top(x, it) } ?: 0.0
     val unit = when (x.exercise.trackType) {
-        TrackType.WEIGHT_REPS -> "кг"
-        TrackType.TIME -> "сек"
-        else -> "раз"
+        TrackType.WEIGHT_REPS -> t("кг")
+        TrackType.TIME -> t("сек")
+        else -> t("раз")
     }
     val note = when (x.status.trend) {
-        Trend.RISING -> strengthGain(x)?.text ?: "растёт"
-        Trend.HOLDING -> "держится"
-        Trend.STALLED -> "без роста ${x.status.without} ${com.trenapp.domain.ruPlural(x.status.without, "тренировку", "тренировки", "тренировок")}"
-        Trend.DECLINING -> "снижается"
-        Trend.NEW -> "мало данных"
+        Trend.RISING -> strengthGain(x)?.text ?: t("растёт")
+        Trend.HOLDING -> t("держится")
+        Trend.STALLED -> t("без роста {0} {1}", x.status.without, plural(x.status.without, "тренировку", "тренировки", "тренировок"))
+        Trend.DECLINING -> t("снижается")
+        Trend.NEW -> t("мало данных")
     }
     DrawingRow(
         frames = appContainer().exerciseImages.frames(x.exercise.id),
@@ -348,9 +351,9 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
         val items = insights?.filter { it.status.trend != Trend.NEW } ?: return@Column
         LazyColumn(contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd())) {
             item {
-                Text("Сила", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
+                Text(t("Сила"), style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
                 Text(
-                    "Растёт в ${items.count { it.status.trend == Trend.RISING }} из ${items.size}. Справа вес последней тренировки.",
+                    t("Растёт в {0} из {1}. Справа вес последней тренировки.", items.count { it.status.trend == Trend.RISING }, items.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
@@ -358,7 +361,7 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             }
             itemsIndexed(items, key = { _, it -> it.exercise.id }) { i, x ->
                 val level = StrengthLevels.standing(x.exercise, x.doneSets(), p.weightKg, p.sex)?.level?.title
-                LiftRow(x, level?.let { "Уровень: ${it.lowercase()}" }, line = i > 0 || Look.flat, Modifier.cardRow(i == 0, i == items.lastIndex)) { onOpen(x.exercise.id) }
+                LiftRow(x, level?.let { t("Уровень: {0}", it.low()) }, line = i > 0 || Look.flat, Modifier.cardRow(i == 0, i == items.lastIndex)) { onOpen(x.exercise.id) }
             }
         }
     }
@@ -369,7 +372,7 @@ fun StrengthScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 fun HistoryScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BackBar(onBack)
-        HistoryList(onOpenSession, title = "История тренировок")
+        HistoryList(onOpenSession, title = t("История тренировок"))
     }
 }
 
@@ -391,9 +394,9 @@ internal fun HistoryList(onOpenSession: (Long) -> Unit, title: String? = null) {
             if (title != null) Text(title, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
             Text(
                 if (total == 0) {
-                    "Здесь появятся завершённые тренировки: дата, длительность, подходы и общий поднятый вес."
+                    t("Здесь появятся завершённые тренировки: дата, длительность, подходы и общий поднятый вес.")
                 } else {
-                    "Показано ${list.size} из $total"
+                    t("Показано {0} из {1}", list.size, total)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
@@ -417,8 +420,8 @@ internal fun HistoryList(onOpenSession: (Long) -> Unit, title: String? = null) {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        moreSteps(remaining).forEach { step -> TonalButton("Ещё $step", { limit = list.size + step }, compact = true) }
-                        if (list.size > FIRST_PAGE) QuietLink("Свернуть", { limit = FIRST_PAGE })
+                        moreSteps(remaining).forEach { step -> TonalButton(t("Ещё {0}", step), { limit = list.size + step }, compact = true) }
+                        if (list.size > FIRST_PAGE) QuietLink(t("Свернуть"), { limit = FIRST_PAGE })
                     }
                 }
             }
@@ -432,7 +435,7 @@ private fun SessionRow(s: SessionSummary, onClick: () -> Unit) {
     ListRow(
         title = s.title,
         subtitle = "${minutesCount(minutes)}, ${setsCount(s.sets)}" + if (s.volume > 0) ", ${formatVolume(s.volume)}" else "",
-        trailing = formatDate(s.startedAt).substringBefore(","),
+        trailing = formatDay(s.startedAt),
         onClick = onClick,
     )
 }

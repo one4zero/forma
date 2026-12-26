@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.components.SegmentedPills
@@ -110,13 +114,13 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
     val filtered = remember(needle, foods) {
         if (needle.isEmpty()) emptyList() else WordSearch.find(foods, needle, { it.name }, { it.category })
     }
-    val categories = foods.groupBy { it.category }
+    val categories = foods.groupBy { it.ruCategory }
         .toList()
         .sortedBy { (cat, _) -> NutritionRepository.CATEGORY_ORDER.indexOf(cat).let { if (it < 0) 99 else it } }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).imePadding()) {
         IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
         }
         Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 12.dp)) {
             Text(mealTitle, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
@@ -126,8 +130,8 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 12.dp, bottom = listEnd(24.dp))) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TonalButton("Свой продукт", { creating = 0 }, icon = Icons.Rounded.Add, compact = true)
-                    TonalButton("Из JSON", { creating = 1 }, icon = Icons.Rounded.DataObject, compact = true)
+                    TonalButton(t("Свой продукт"), { creating = 0 }, icon = Icons.Rounded.Add, compact = true)
+                    TonalButton(t("Из JSON"), { creating = 1 }, icon = Icons.Rounded.DataObject, compact = true)
                 }
                 notice?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 10.dp))
@@ -138,22 +142,22 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
                 if (filtered.isEmpty()) {
                     item {
                         Text(
-                            "Ничего не нашлось. Попробуйте одно слово из названия или создайте свой продукт по этикетке: понадобятся калории и БЖУ на 100 г.",
+                            t("Ничего не нашлось. Попробуйте одно слово из названия или создайте свой продукт по этикетке: понадобятся калории и БЖУ на 100 г."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.TextSecondary,
                             modifier = Modifier.padding(vertical = 16.dp),
                         )
                     }
                 }
-                if (filtered.isNotEmpty()) item { GroupTitle("Найдено") }
+                if (filtered.isNotEmpty()) item { GroupTitle(t("Найдено")) }
                 foodRows("f", filtered, { editing = it }) { picked = it }
             } else {
                 if (recent.isNotEmpty()) {
-                    item { GroupTitle("Недавние") }
+                    item { GroupTitle(t("Недавние")) }
                     foodRows("r", recent, { editing = it }) { picked = it }
                 }
                 categories.forEach { (cat, list) ->
-                    item(key = "c$cat") { GroupTitle(cat) }
+                    item(key = "c$cat") { GroupTitle(tr(cat)) }
                     foodRows("a", list, { editing = it }) { picked = it }
                 }
             }
@@ -172,7 +176,7 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
                     if (r.saveToFood && r.values != null) repo.saveFoodValues(f.id, r.values)
                     repo.addEntry(
                         entryDay, meal, f, r.grams,
-                        portion = portionLabel(r.grams, f.servingName, f.servingGrams),
+                        portion = portionLabel(r.grams, f.ruServingName, f.servingGrams),
                         values = r.values,
                         at = r.at,
                     )
@@ -184,14 +188,14 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
     creating?.let { mode ->
         FoodFormDialog(
             initial = null,
-            initialName = query.trim().replaceFirstChar { it.uppercase() },
+            initialName = query.trim().cap(),
             initialMode = mode,
             mealTitle = mealTitle,
             onDismiss = { creating = null },
             onSave = { d ->
                 creating = null
                 scope.launch {
-                    val id = repo.createFood(d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) "1 шт" else "", d.pieceGrams ?: 0.0, isDrink = d.drink, fiber = d.fiber)
+                    val id = repo.createFood(d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) k("1 шт") else "", d.pieceGrams ?: 0.0, isDrink = d.drink, fiber = d.fiber)
                     picked = repo.food(id)
                 }
             },
@@ -206,14 +210,14 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
                         val grams = d.grams
                         val food = repo.food(id)
                         if (grams != null && food != null) {
-                            repo.addEntry(entryDay, meal, food, grams, portion = portionLabel(grams, food.servingName, food.servingGrams))
+                            repo.addEntry(entryDay, meal, food, grams, portion = portionLabel(grams, food.ruServingName, food.servingGrams))
                             logged++
                         }
                     }
                     when {
                         logged > 0 -> onAdded()
                         drafts.size == 1 -> picked = repo.food(lastId)
-                        else -> notice = "В «Мои продукты» добавлено: ${drafts.size}. Без граммов в дневник они не записаны."
+                        else -> notice = t("В «Мои продукты» добавлено: {0}. Без граммов в дневник они не записаны.", drafts.size)
                     }
                 }
             },
@@ -231,12 +235,12 @@ internal fun FoodSearchField(query: String, onChange: (String) -> Unit, modifier
         value = query,
         onValueChange = onChange,
         modifier = modifier.fillMaxWidth(),
-        placeholder = { Text("Найти продукт", color = Palette.TextHint) },
+        placeholder = { Text(t("Найти продукт"), color = Palette.TextHint) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Очистить поиск", tint = Palette.TextSecondary)
+                    Icon(Icons.Rounded.Close, contentDescription = t("Очистить поиск"), tint = Palette.TextSecondary)
                 }
             }
         },
@@ -259,7 +263,7 @@ internal fun FoodSearchField(query: String, onChange: (String) -> Unit, modifier
 internal fun GroupTitle(text: String) {
     Row(Modifier.fillMaxWidth().padding(top = if (Look.flat) 20.dp else 10.dp, bottom = if (Look.flat) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-        Text("на 100 г", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        Text(t("на 100 г"), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
 }
 
@@ -278,13 +282,13 @@ private fun FoodRow(f: FoodEntity, onEdit: (() -> Unit)?, modifier: Modifier = M
             Column(Modifier.weight(1f)) {
                 Text(f.name, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${f.kcal.roundToInt()} ккал, белки ${f.protein.roundToInt()}, жиры ${f.fat.roundToInt()}, углеводы ${f.carbs.roundToInt()}",
+                    t("{0} ккал, белки {1}, жиры {2}, углеводы {3}", f.kcal.roundToInt(), f.protein.roundToInt(), f.fat.roundToInt(), f.carbs.roundToInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                 )
             }
             if (onEdit == null) OpenArrow() else IconButton(onClick = onEdit) {
-                Icon(Icons.Rounded.Edit, contentDescription = "Изменить продукт: ${f.name}", tint = Palette.TextHint, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Edit, contentDescription = t("Изменить продукт: {0}", f.name), tint = Palette.TextHint, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -294,7 +298,7 @@ private fun FoodRow(f: FoodEntity, onEdit: (() -> Unit)?, modifier: Modifier = M
 internal suspend fun NutritionRepository.save(d: FoodDraft, foods: List<FoodEntity>): Long {
     val same = foods.firstOrNull { it.isCustom && it.name.equals(d.name, ignoreCase = true) }
         ?: return createFood(
-            d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) "1 шт" else "", d.pieceGrams ?: 0.0,
+            d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) k("1 шт") else "", d.pieceGrams ?: 0.0,
             isDrink = d.drink, fiber = d.fiber, micros = d.micros,
         )
     updateFood(same.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams ?: same.servingGrams.takeIf { it > 0 }, d.drink, d.micros)
@@ -374,16 +378,16 @@ internal fun FoodFormDialog(
     val isJson = mode == 1 && onImport != null
 
     ConfirmDialog(
-        title = if (initial != null) "Изменить продукт" else "Свой продукт",
+        title = if (initial != null) t("Изменить продукт") else t("Свой продукт"),
         text = when {
-            isJson -> "Значения на 100 г. " + if (mealTitle == null) "Продукты появятся в списке." else "Если указать grams, продукт сразу запишется в «$mealTitle»."
-            initial != null -> "Значения на 100 г. Записи в дневнике не изменятся."
-            else -> "Значения на 100 г, как на этикетке."
+            isJson -> t("Значения на 100 г. ") + if (mealTitle == null) t("Продукты появятся в списке.") else t("Если указать grams, продукт сразу запишется в «{0}».", mealTitle)
+            initial != null -> t("Значения на 100 г. Записи в дневнике не изменятся.")
+            else -> t("Значения на 100 г, как на этикетке.")
         },
         confirm = when {
-            isJson -> "Добавить"
-            initial != null -> "Сохранить"
-            else -> "Создать"
+            isJson -> t("Добавить")
+            initial != null -> t("Сохранить")
+            else -> t("Создать")
         },
         onConfirm = {
             if (isJson) {
@@ -400,25 +404,25 @@ internal fun FoodFormDialog(
             if (tried && !valid && !isJson) {
                 Text(
                     when {
-                        name.isBlank() -> "Напишите название."
-                        energy == null -> "Калории: число от 0 до 1000."
-                        num(protein) == null || num(fat) == null || num(carbs) == null -> "Белки, жиры и углеводы: от 0 до 100 г. Если чего-то нет, поставьте 0."
-                        fiberValue == null -> "Клетчатка: от 0 до 100 г или пусто."
-                        else -> "Вес штуки: до 2000 г или пусто."
+                        name.isBlank() -> t("Напишите название.")
+                        energy == null -> t("Калории: число от 0 до 1000.")
+                        num(protein) == null || num(fat) == null || num(carbs) == null -> t("Белки, жиры и углеводы: от 0 до 100 г. Если чего-то нет, поставьте 0.")
+                        fiberValue == null -> t("Клетчатка: от 0 до 100 г или пусто.")
+                        else -> t("Вес штуки: до 2000 г или пусто.")
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.Danger,
                 )
             }
             if (onImport != null) {
-                SegmentedPills(listOf("Вручную", "JSON"), mode, { mode = it }, Modifier.padding(bottom = 4.dp))
+                SegmentedPills(listOf(t("Вручную"), "JSON"), mode, { mode = it }, Modifier.padding(bottom = 4.dp))
             }
             if (isJson) {
                 TextField(
                     value = json,
                     onValueChange = ::putJson,
                     // Не сам шаблон: он растягивал бы поле на весь экран и прятал под ним кнопки.
-                    placeholder = { Text("Вставьте сюда ответ ИИ", style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint) },
+                    placeholder = { Text(t("Вставьте сюда ответ ИИ"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextHint) },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, color = Palette.Ivory),
                     minLines = 3,
                     maxLines = 5,
@@ -433,12 +437,12 @@ internal fun FoodFormDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 FlowRow(Modifier.offset(x = (-6).dp)) {
-                    QuietLink("Шаблон", { putJson(FoodJson.TEMPLATE) })
-                    QuietLink("Копировать", {
+                    QuietLink(t("Шаблон"), { putJson(FoodJson.TEMPLATE) })
+                    QuietLink(t("Копировать"), {
                         context.getSystemService(ClipboardManager::class.java)
                             ?.setPrimaryClip(ClipData.newPlainText("KuwatUp", FoodJson.PROMPT))
                     })
-                    QuietLink("Вставить", {
+                    QuietLink(t("Вставить"), {
                         context.getSystemService(ClipboardManager::class.java)?.primaryClip
                             ?.takeIf { it.itemCount > 0 }
                             ?.getItemAt(0)?.coerceToText(context)?.toString()
@@ -446,7 +450,7 @@ internal fun FoodFormDialog(
                     })
                 }
                 if (tooLong) {
-                    Text("Слишком длинный текст. Скопируйте только ответ ИИ.", style = MaterialTheme.typography.bodySmall, color = Palette.Fat)
+                    Text(t("Слишком длинный текст. Скопируйте только ответ ИИ."), style = MaterialTheme.typography.bodySmall, color = Palette.Fat)
                 } else when (val r = parsed) {
                     is FoodJsonResult.Error -> Text(r.message, style = MaterialTheme.typography.bodySmall, color = Palette.Fat)
                     is FoodJsonResult.Ok -> {
@@ -455,12 +459,12 @@ internal fun FoodFormDialog(
                         Text(
                             buildString {
                                 append(r.foods.joinToString(", ") { it.name })
-                                if (logged > 0 && mealTitle != null) append(". В «$mealTitle» запишется: $logged")
+                                if (logged > 0 && mealTitle != null) append(t(". В «{0}» запишется: {1}", mealTitle, logged))
                                 append(
                                     when (rich) {
-                                        0 -> ". Витаминов нет"
-                                        r.foods.size -> ". С витаминами"
-                                        else -> ". С витаминами: $rich"
+                                        0 -> t(". Витаминов нет")
+                                        r.foods.size -> t(". С витаминами")
+                                        else -> t(". С витаминами: {0}", rich)
                                     },
                                 )
                             },
@@ -471,47 +475,47 @@ internal fun FoodFormDialog(
                         )
                     }
                     null -> Text(
-                        "«Копировать» — шаблон с просьбой посчитать КБЖУ, витамины и минералы: отправьте его ИИ вместе с фото или списком еды и вставьте ответ. Можно сразу несколько продуктов.",
+                        t("«Копировать» — шаблон с просьбой посчитать КБЖУ, витамины и минералы: отправьте его ИИ вместе с фото или списком еды и вставьте ответ. Можно сразу несколько продуктов."),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )
                 }
             } else {
-                SmallField("Название", name, { name = it }, KeyboardType.Text)
-                SmallField("Калории, ккал", kcal, { kcal = it.numeric() }, KeyboardType.Decimal)
+                SmallField(t("Название"), name, { name = it }, KeyboardType.Text)
+                SmallField(t("Калории, ккал"), kcal, { kcal = it.numeric() }, KeyboardType.Decimal)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallField("Белки", protein, { protein = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
-                    SmallField("Жиры", fat, { fat = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
-                    SmallField("Углев.", carbs, { carbs = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+                    SmallField(t("Белки"), protein, { protein = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+                    SmallField(t("Жиры"), fat, { fat = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+                    SmallField(t("Углев."), carbs, { carbs = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
                 }
-                SmallField("Клетчатка, г", fiber, { fiber = it.numeric() }, KeyboardType.Decimal)
-                SmallField("Вес 1 штуки, г", piece, { piece = it.numeric() }, KeyboardType.Decimal)
+                SmallField(t("Клетчатка, г"), fiber, { fiber = it.numeric() }, KeyboardType.Decimal)
+                SmallField(t("Вес 1 штуки, г"), piece, { piece = it.numeric() }, KeyboardType.Decimal)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Это напиток", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
-                        Text("Жидкость засчитается в воду", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                        Text(t("Это напиток"), style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
+                        Text(t("Жидкость засчитается в воду"), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                     }
                     com.trenapp.ui.components.AppSwitch(drink, { drink = it })
                 }
                 Text(
-                    "Клетчатка и вес штуки — если есть на этикетке и если считаете штуками.",
+                    t("Клетчатка и вес штуки — если есть на этикетке и если считаете штуками."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
                 )
                 if (onRemove != null) {
-                    QuietLink("Убрать из списка", { removing = true }, Modifier.offset(x = (-6).dp))
+                    QuietLink(t("Убрать из списка"), { removing = true }, Modifier.offset(x = (-6).dp))
                 }
             }
         }
     }
     if (removing && onRemove != null) {
         ConfirmDialog(
-            title = "Убрать продукт из списка?",
-            text = "«${name.trim()}» пропадёт из поиска. Записи в дневнике с ним останутся.",
-            confirm = "Убрать",
+            title = t("Убрать продукт из списка?"),
+            text = t("«{0}» пропадёт из поиска. Записи в дневнике с ним останутся.", name.trim()),
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 removing = false

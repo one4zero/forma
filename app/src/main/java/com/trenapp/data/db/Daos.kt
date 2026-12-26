@@ -1,5 +1,7 @@
 package com.trenapp.data.db
 
+import com.trenapp.i18n.tr
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -149,13 +151,15 @@ interface ProgramDao {
 /** Сводка по завершённой тренировке для истории. */
 data class SessionSummary(
     val id: Long,
-    val title: String,
+    @ColumnInfo(name = "title") val ruTitle: String,
     val startedAt: Long,
     val finishedAt: Long?,
     val sets: Int,
     val volume: Double,
     val pausedMs: Long = 0,
-)
+) {
+    val title: String get() = tr(ruTitle)
+}
 
 @Dao
 interface WorkoutDao {
@@ -450,12 +454,12 @@ interface PlateauDao {
 
 data class ExportRow(
     val sessionId: Long,
-    val title: String,
+    @ColumnInfo(name = "title") val ruTitle: String,
     val startedAt: Long,
     val finishedAt: Long?,
     val pausedMs: Long,
     val exerciseId: String,
-    val exerciseName: String?,
+    @ColumnInfo(name = "exerciseName") val ruExerciseName: String?,
     val exerciseOrder: Int,
     val setIndex: Int,
     val weight: Double,
@@ -473,7 +477,10 @@ data class ExportRow(
     val rpe: Double? = null,
     val deload: Boolean = false,
     val fasting: Boolean = false,
-)
+) {
+    val title: String get() = tr(ruTitle)
+    val exerciseName: String? get() = ruExerciseName?.let(::tr)
+}
 
 @Dao
 interface BodyMetricDao {
@@ -578,7 +585,15 @@ interface FoodDao {
 
 data class FoodUse(val foodId: Long, val times: Int)
 
-data class SessionStamp(val id: Long, val title: String, val startedAt: Long, val finishedAt: Long?, val pausedMs: Long = 0)
+data class SessionStamp(
+    val id: Long,
+    @ColumnInfo(name = "title") val ruTitle: String,
+    val startedAt: Long,
+    val finishedAt: Long?,
+    val pausedMs: Long = 0,
+) {
+    val title: String get() = tr(ruTitle)
+}
 
 data class DayWater(val epochDay: Long, val ml: Int)
 

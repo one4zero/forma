@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.home
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.ui.components.HeadLine
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +75,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private val ru = Locale.forLanguageTag("ru")
-private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", ru)
+private val ru get() = I18n.locale
+private val dateFormat get() = DateTimeFormatter.ofPattern("EEEE, d MMMM", ru)
 
 /**
  * Главная — сводка дня: какая тренировка впереди, что с едой, водой и весом, как идёт неделя.
@@ -138,7 +142,7 @@ fun HomeScreen(
     ) {
         item {
             Text(
-                today.format(dateFormat).replaceFirstChar { it.uppercase() },
+                today.format(dateFormat).cap(),
                 style = MaterialTheme.typography.titleLarge,
                 color = Palette.Ivory,
                 modifier = Modifier.padding(top = 14.dp, bottom = 12.dp),
@@ -159,16 +163,16 @@ fun HomeScreen(
             val next = program?.nextDay
             when {
                 running != null -> TrainingBlock(
-                    label = if (running.isPaused) "Тренировка на паузе" else "Тренировка идёт",
+                    label = if (running.isPaused) t("Тренировка на паузе") else t("Тренировка идёт"),
                     title = running.session.title,
-                    detail = running.current?.let { "${it.exercise.name}\n${running.doneSets} из ${running.totalSets} подходов" }
-                        ?: "Все упражнения сделаны".takeIf { running.allFinished },
+                    detail = running.current?.let { t("{0}\n{1} из {2} подходов", it.exercise.name, running.doneSets, running.totalSets) }
+                        ?: t("Все упражнения сделаны").takeIf { running.allFinished },
                     frames = (running.current ?: running.exercises.lastOrNull())?.let { container.exerciseImages.frames(it.exercise.id) },
                     onClick = { onOpenWorkout(running.session.id) },
-                ) { PillButton("Продолжить", { onOpenWorkout(running.session.id) }, compact = true) }
+                ) { PillButton(t("Продолжить"), { onOpenWorkout(running.session.id) }, compact = true) }
                 program != null && next != null && nextDate != null -> {
                     TrainingBlock(
-                        label = if (nextDate == today) "Сегодня тренировка" else "Следующая тренировка ${Schedule.label(nextDate, today)}",
+                        label = if (nextDate == today) t("Сегодня тренировка") else t("Следующая тренировка {0}", Schedule.label(nextDate, today)),
                         title = next.day.name,
                         detail = "${exercisesCount(next.exercises.size)},\n${aboutMinutes(next.minutes)}",
                         frames = next.exercises.firstOrNull()?.let { container.exerciseImages.frames(it.exercise.id) },
@@ -176,17 +180,17 @@ fun HomeScreen(
                     )
                 }
                 else -> SoftCard(padding = PaddingValues(top = 16.dp, bottom = 20.dp)) {
-                    Text("Программы ещё нет", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
+                    Text(t("Программы ещё нет"), style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Для цели «${profile.goal.short}» подойдёт схема «${ProgramAdvisor.splitName(profile.daysPerWeek, Setup.of(profile))}», " +
-                            "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю.",
+                        t("Для цели «{0}» подойдёт схема «{1}», " +
+                            "{2} {3} в неделю.", profile.goal.short, tr(ProgramAdvisor.splitName(profile.daysPerWeek, Setup.of(profile))), profile.daysPerWeek, daysWord(profile.daysPerWeek)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Palette.TextSecondary,
                     )
                     Spacer(Modifier.height(14.dp))
                     PillButton(
-                        "Собрать программу",
+                        t("Собрать программу"),
                         {
                             scope.launch {
                                 container.programs.generate(profile)
@@ -203,10 +207,10 @@ fun HomeScreen(
             val left = targets.kcal - totals.kcal.roundToInt()
             val kg = weights.lastOrNull { it.weight != null }?.weight ?: profile.weightKg
             Slab(top = 12.dp, bottom = 14.dp) {
-                Column(Modifier.wideClick(label = "Открыть питание", onClick = onOpenNutrition).padding(vertical = 10.dp)) {
+                Column(Modifier.wideClick(label = t("Открыть питание"), onClick = onOpenNutrition).padding(vertical = 10.dp)) {
                     HeadLine(
-                        if (left >= 0) "Осталось съесть" else "Сверх нормы",
-                        "съедено ${totals.kcal.roundToInt()} из ${targets.kcal}",
+                        if (left >= 0) t("Осталось съесть") else t("Сверх нормы"),
+                        t("съедено {0} из {1}", totals.kcal.roundToInt(), targets.kcal),
                         MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight(500)),
                     )
                     Row(Modifier.padding(top = 2.dp, bottom = 8.dp)) {
@@ -217,7 +221,7 @@ fun HomeScreen(
                             if (totals.kcal > targets.kcal * 1.1) Palette.Danger else Palette.Big,
                         )
                         Text(
-                            "ккал",
+                            t("ккал"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.TextSecondary,
                             modifier = Modifier.alignByBaseline().padding(start = 6.dp),
@@ -225,32 +229,32 @@ fun HomeScreen(
                     }
                     Meter(ratio(totals.kcal, targets.kcal), Palette.Fill, animated = true, track = Palette.Track)
                     FactLine(
-                        "Белок", "${totals.protein.roundToInt()}", "из ${targets.protein} г",
+                        t("Белок"), "${totals.protein.roundToInt()}", t("из {0} г", targets.protein),
                         Modifier.padding(top = 14.dp),
                         ratio(totals.protein, targets.protein), Palette.ProteinBar,
                     )
                     FactLine(
-                        "Вода", fmt1(water / 1000.0), "из ${fmt1(targets.waterMl / 1000.0)} л",
+                        t("Вода"), fmt1(water / 1000.0), t("из {0} л", fmt1(targets.waterMl / 1000.0)),
                         Modifier.padding(top = 12.dp),
                         ratio(water.toDouble(), targets.waterMl), Palette.WaterBar,
                     )
                 }
                 FactLine(
-                    "Вес",
+                    t("Вес"),
                     formatKg(kg),
-                    "кг, " + (weightChange(weights, todayEpoch) ?: if (weights.isEmpty()) "из анкеты" else "пока одно взвешивание"),
-                    Modifier.wideClick(label = "Открыть прогресс", onClick = onOpenProgress).padding(vertical = 6.dp),
+                    t("кг, ") + (weightChange(weights, todayEpoch) ?: if (weights.isEmpty()) t("из анкеты") else t("пока одно взвешивание")),
+                    Modifier.wideClick(label = t("Открыть прогресс"), onClick = onOpenProgress).padding(vertical = 6.dp),
                 )
             }
         }
 
         item(key = "week") {
-            Block(cardBottom = 14.dp) { Column(Modifier.wideClick(label = "Открыть календарь", onClick = onOpenCalendar).padding(top = if (Look.flat) 30.dp else 0.dp)) {
+            Block(cardBottom = 14.dp) { Column(Modifier.wideClick(label = t("Открыть календарь"), onClick = onOpenCalendar).padding(top = if (Look.flat) 30.dp else 0.dp)) {
                 val plan = program?.program?.daysPerWeek ?: profile.daysPerWeek
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HeadLine(
-                        "Эта неделя",
-                        if (sessions.size > plan) "${sessions.size} при плане $plan" else "${sessions.size} из $plan тренировок",
+                        t("Эта неделя"),
+                        if (sessions.size > plan) t("{0} при плане {1}", sessions.size, plan) else t("{0} из {1} тренировок", sessions.size, plan),
                         MaterialTheme.typography.titleLarge,
                         Modifier.weight(1f),
                     )
@@ -283,11 +287,11 @@ fun HomeScreen(
                 if (Look.flat) Hairline()
                 ListRow(
                     title = if (weekStep != null) {
-                        "Лёгкая неделя до ${com.trenapp.ui.screens.training.dayMonth((weekStep.untilAt ?: 0) - 1)}"
+                        t("Лёгкая неделя до {0}", com.trenapp.ui.screens.training.dayMonth((weekStep.untilAt ?: 0) - 1))
                     } else {
-                        "Прогресс встал: ${stalls.first().exercise.name}" + if (stalls.size > 1) " и ещё ${stalls.size - 1}" else ""
+                        t("Прогресс встал: {0}", stalls.first().exercise.name) + if (stalls.size > 1) t(" и ещё {0}", stalls.size - 1) else ""
                     },
-                    subtitle = if (weekStep != null) "Веса на 10 % ниже и подходов меньше" else "Что попробовать, на вкладке «Тренировки»",
+                    subtitle = if (weekStep != null) t("Веса на 10 % ниже и подходов меньше") else t("Что попробовать, на вкладке «Тренировки»"),
                     onClick = onOpenTraining,
                 )
                 }

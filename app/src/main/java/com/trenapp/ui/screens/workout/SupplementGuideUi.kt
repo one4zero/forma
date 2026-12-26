@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
@@ -67,7 +68,7 @@ internal fun rememberIntakeGuide(s: Supplement, day: Long): IntakeGuide? {
     val t = totals ?: return null
     val creatine = (taken ?: return null)
         .filter { it.supplement == Supplement.CREATINE.name }
-        .sumOf { SupplementGuide.creatineGrams(it.name, it.grams) }
+        .sumOf { SupplementGuide.creatineGrams(it.ruName, it.grams) }
     return SupplementGuide.of(s, p, NutritionCalculator.targets(p).protein - t.protein.roundToInt(), creatine, fastDay)
 }
 
@@ -86,10 +87,10 @@ internal fun SupplementTips() {
     Column(Modifier.padding(top = 16.dp)) {
         HorizontalDivider(thickness = 1.dp, color = Palette.Divider)
         Row(
-            Modifier.fillMaxWidth().wideClick(label = if (open) "Свернуть" else "Развернуть") { open = !open }.heightIn(min = 52.dp),
+            Modifier.fillMaxWidth().wideClick(label = if (open) t("Свернуть") else t("Развернуть")) { open = !open }.heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Какие добавки нужны", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text(t("Какие добавки нужны"), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.rotate(turn))
         }
         AnimatedVisibility(open, enter = Motion.open, exit = Motion.close) {
@@ -98,6 +99,12 @@ internal fun SupplementTips() {
                     HorizontalDivider(thickness = 1.dp, color = Palette.Divider)
                     TipRow(tip.toTip())
                 }
+                Text(
+                    t("Это справка, а не назначение. При беременности, кормлении грудью, болезнях и постоянных лекарствах сначала спросите врача."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.TextHint,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+                )
             }
         }
     }

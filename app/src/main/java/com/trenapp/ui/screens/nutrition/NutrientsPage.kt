@@ -1,5 +1,13 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.percent
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.quoted
+import com.trenapp.i18n.t
+import com.trenapp.i18n.uncap
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.animation.animateContentSize
@@ -81,7 +89,6 @@ import com.trenapp.domain.Nutrients
 import com.trenapp.domain.NutritionCalculator
 import com.trenapp.domain.Supplement
 import com.trenapp.domain.SupplementCalc
-import com.trenapp.domain.ruPlural
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.AppSheet
 import com.trenapp.ui.components.Block
@@ -112,22 +119,22 @@ internal fun DateRow(
     onCalendar: () -> Unit,
     onTurn: (Int) -> Unit,
     /** «день» или «месяц»: чем листают стрелки. */
-    what: String = "день",
+    what: String = t("день"),
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val date: @Composable (Modifier) -> Unit = { modifier ->
         Row(modifier.bleedStart(14.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCalendar) {
-                Icon(Icons.Rounded.CalendarMonth, contentDescription = "Выбрать день", tint = Palette.Ivory, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.CalendarMonth, contentDescription = t("Выбрать день"), tint = Palette.Ivory, modifier = Modifier.size(22.dp))
             }
             IconButton(onClick = { onTurn(-1) }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий $what", tint = Palette.Ivory)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = t("Предыдущий {0}", what), tint = Palette.Ivory)
             }
             OneLine(text, MaterialTheme.typography.titleLarge, Palette.Ivory, Modifier.weight(1f, fill = false))
             IconButton(onClick = { if (forward) onTurn(1) }, enabled = forward) {
                 Icon(
                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = "Следующий $what",
+                    contentDescription = t("Следующий {0}", what),
                     tint = if (forward) Palette.Ivory else Palette.CardHighest,
                 )
             }
@@ -148,7 +155,7 @@ internal fun DateRow(
     }
 }
 
-private val Ru = Locale.forLanguageTag("ru")
+private val Ru get() = I18n.locale
 
 /**
  * «Нутриенты»: витамины, минералы и омега-3 из записанной еды и добавок. Сверху то, чего мало, остальное свёрнуто.
@@ -188,7 +195,7 @@ internal fun NutrientsPage(day: Long, today: Long, onDay: (Long) -> Unit) {
                 forward = if (byMonth) month < current else day < today,
                 onCalendar = { picking = true },
                 onTurn = { by -> if (byMonth) key += by else onDay(day + by) },
-                what = if (byMonth) "месяц" else "день",
+                what = if (byMonth) t("месяц") else t("день"),
             ) {
                 PeriodSwitch(byMonth) { on ->
                     // Открываем тот месяц, на день которого смотрели.
@@ -216,13 +223,13 @@ private class Loaded(val from: Long, val to: Long, val entries: List<MealEntryEn
 
 /** «Декабрь», а у прошлых лет ещё и год. */
 private fun monthName(month: YearMonth, current: YearMonth): String =
-    month.format(DateTimeFormatter.ofPattern(if (month.year == current.year) "LLLL" else "LLL yyyy", Ru)).replaceFirstChar { it.uppercase() }
+    month.format(DateTimeFormatter.ofPattern(if (month.year == current.year) "LLLL" else "LLL yyyy", Ru)).cap()
 
 /** «День» и «Месяц» словами с чертой под выбранным: рядом с датой полноценный переключатель был бы тяжёлым. */
 @Composable
 private fun PeriodSwitch(byMonth: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.selectableGroup()) {
-        listOf("День" to false, "Месяц" to true).forEach { (title, value) ->
+        listOf(t("День") to false, t("Месяц") to true).forEach { (title, value) ->
             val selected = byMonth == value
             val source = remember { MutableInteractionSource() }
             val line by animateFloatAsState(if (selected) 1f else 0f, label = "line")
@@ -263,13 +270,13 @@ private fun DayBody(entries: List<MealEntryEntity>, book: MicroBook, p: UserProf
     val d = remember(entries, book, p) { Nutrients.day(entries, book, p) }
     if (entries.none(Nutrients::isMeal)) {
         val title = when {
-            entries.isEmpty() -> if (isToday) "Сегодня записей ещё нет" else "В этот день записей нет"
-            else -> if (isToday) "Еда сегодня ещё не записана" else "Еда в этот день не записана"
+            entries.isEmpty() -> if (isToday) t("Сегодня записей ещё нет") else t("В этот день записей нет")
+            else -> if (isToday) t("Еда сегодня ещё не записана") else t("Еда в этот день не записана")
         }
         Block(top = 10.dp, bottom = 14.dp) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             Text(
-                "Витамины, минералы и омега-3 считаются из еды, которую вы записали в «Дневнике».",
+                t("Витамины, минералы и омега-3 считаются из еды, которую вы записали в «Дневнике»."),
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -279,7 +286,7 @@ private fun DayBody(entries: List<MealEntryEntity>, book: MicroBook, p: UserProf
     }
     if (d.low.isNotEmpty()) {
         GrowBlock(top = 10.dp, bottom = 6.dp, cardBottom = 6.dp) {
-            Text(if (isToday) "Сегодня пока мало" else "Мало", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            Text(if (isToday) t("Сегодня пока мало") else t("Мало"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             Spacer(Modifier.height(4.dp))
             Folded(d.low, { it.micro }) { MicroRow(it) { onOpen(it.micro) } }
         }
@@ -289,12 +296,12 @@ private fun DayBody(entries: List<MealEntryEntity>, book: MicroBook, p: UserProf
         val micros = d.unclear.map { it.micro }
         val known = remember(entries, book) { Nutrients.coverage(entries, book, micros) }
         val why = when {
-            known < 100 -> "Состав известен только у $known % еды за день."
-            else -> "У добавки не указана доза."
+            known < 100 -> t("Состав известен только у {0} % еды за день.", known)
+            else -> t("У добавки не указана доза.")
         }
         UnclearCard(micros, why) {
             d.unclear.forEach { l ->
-                val value = if (l.have > 0) "не меньше ${l.micro.amountOf(l.have)}" else "неизвестно"
+                val value = if (l.have > 0) t("не меньше {0}", l.micro.amountOf(l.have)) else t("неизвестно")
                 ValueRow(l.micro.title, value, l.share, false, null) { onOpen(l.micro) }
             }
         }
@@ -304,7 +311,7 @@ private fun DayBody(entries: List<MealEntryEntity>, book: MicroBook, p: UserProf
 
 @Composable
 private fun EnoughRows(lines: List<MicroLine>, onOpen: (Micro) -> Unit) =
-    EnoughCard("Хватает: ${lines.size}", Nutrients.names(lines.map { it.micro })) { lines.forEach { MicroRow(it) { onOpen(it.micro) } } }
+    EnoughCard(t("Хватает: {0}", lines.size), Nutrients.names(lines.map { it.micro })) { lines.forEach { MicroRow(it) { onOpen(it.micro) } } }
 
 private const val SHOWN = 5
 
@@ -315,7 +322,7 @@ private fun <X> Folded(list: List<X>, micro: (X) -> Micro, row: @Composable (X) 
     val fold = list.size > SHOWN + 1
     (if (fold && !all) list.take(SHOWN) else list).forEach { row(it) }
     if (fold) {
-        FoldRow(if (all) "Свернуть" else "Ещё ${list.size - SHOWN}", if (all) null else Nutrients.names(list.drop(SHOWN).map(micro)), all) { all = !all }
+        FoldRow(if (all) t("Свернуть") else t("Ещё {0}", list.size - SHOWN), if (all) null else Nutrients.names(list.drop(SHOWN).map(micro)), all) { all = !all }
     }
 }
 
@@ -335,11 +342,11 @@ private fun EnoughCard(title: String, note: String, rows: @Composable () -> Unit
 private fun UnclearCard(names: List<Micro>, why: String?, rows: (@Composable () -> Unit)? = null) {
     val list = Nutrients.names(names)
     if (rows != null) {
-        EnoughCard("Точно не посчитать: ${names.size}", listOfNotNull(why, "$list.").joinToString(" "), rows)
+        EnoughCard(t("Точно не посчитать: {0}", names.size), listOfNotNull(why, "$list.").joinToString(" "), rows)
         return
     }
     Block(top = 12.dp, bottom = 12.dp) {
-        Text("Точно не посчитать: ${names.size}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight(500), color = Palette.Ivory)
+        Text(t("Точно не посчитать: {0}", names.size), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight(500), color = Palette.Ivory)
         Text(listOfNotNull(why, "$list.").joinToString(" "), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
     if (Look.flat) Hairline()
@@ -348,7 +355,7 @@ private fun UnclearCard(names: List<Micro>, why: String?, rows: (@Composable () 
 @Composable
 private fun FoldRow(title: String, note: String?, open: Boolean, onToggle: () -> Unit) {
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
-    LineRow(title, note, Icons.Rounded.KeyboardArrowDown, turn, if (open) "Свернуть" else "Развернуть", Modifier.semantics { stateDescription = if (open) "Развёрнуто" else "Свёрнуто" }, onToggle)
+    LineRow(title, note, Icons.Rounded.KeyboardArrowDown, turn, if (open) t("Свернуть") else t("Развернуть"), Modifier.semantics { stateDescription = if (open) t("Развёрнуто") else t("Свёрнуто") }, onToggle)
 }
 
 /** Строка с пояснением и значком справа: свёрнутый список или добавка. */
@@ -378,13 +385,13 @@ private fun LineRow(
 @Composable
 private fun MicroRow(line: MicroLine, onClick: () -> Unit) = ValueRow(
     line.micro.title, line.micro.outOf(line.have, line.norm), line.share, !line.enough,
-    if (!line.enough) "Есть в ${line.micro.where}" else null, onClick,
+    if (!line.enough) t("Есть в {0}", line.micro.where) else null, onClick,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ValueRow(title: String, value: String, share: Double, low: Boolean, note: String?, onClick: () -> Unit) {
-    Column(Modifier.wideClick(label = "Откуда пришло", onClick = onClick).padding(vertical = 9.dp)) {
+    Column(Modifier.wideClick(label = t("Откуда пришло"), onClick = onClick).padding(vertical = 9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
@@ -414,24 +421,24 @@ private fun MonthBody(
     val m = remember(entries, book, p, today) { Nutrients.month(entries, book, p, today) }
     if (m == null) {
         Block(top = 10.dp, bottom = 14.dp) {
-            Text("В этом месяце еду не записывали", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            Text(t("В этом месяце еду не записывали"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             Text(
-                "Среднее за месяц появится после первого дня с записями.",
+                t("Среднее за месяц появится после первого дня с записями."),
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp),
             )
         }
         return
     }
     val n = m.days.size
-    val days = "$n ${ruPlural(n, "день", "дня", "дней")}"
+    val days = "$n ${plural(n, "день", "дня", "дней")}"
     val few = n < FEW_DAYS
     val head = when {
-        few && current -> "Пока с записями $days: через неделю картина будет точнее"
-        few -> "С записями $days: для выводов этого мало"
-        else -> "В среднем за день от нормы, $days с записями"
+        few && current -> t("Пока с записями {0}: через неделю картина будет точнее", days)
+        few -> t("С записями {0}: для выводов этого мало", days)
+        else -> t("В среднем за день от нормы, {0} с записями", days)
     }
-    val low = if (few) (if (current) "Пока меньше нормы" else "Меньше нормы") else "В среднем мало"
-    val groups = listOf(low to m.low, "Бывает по-разному" to m.varied).filter { it.second.isNotEmpty() }
+    val low = if (few) (if (current) t("Пока меньше нормы") else t("Меньше нормы")) else t("В среднем мало")
+    val groups = listOf(low to m.low, t("Бывает по-разному") to m.varied).filter { it.second.isNotEmpty() }
     groups.forEachIndexed { i, (title, lines) ->
         GrowBlock(top = 10.dp, bottom = 6.dp, cardBottom = 6.dp) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
@@ -442,24 +449,24 @@ private fun MonthBody(
         if (Look.flat) Hairline()
     }
     if (m.enough.isNotEmpty()) {
-        EnoughCard("Обычно хватает: ${m.enough.size}", Nutrients.names(m.enough.map { it.micro })) {
+        EnoughCard(t("Обычно хватает: {0}", m.enough.size), Nutrients.names(m.enough.map { it.micro })) {
             m.enough.forEach { MonthRow(it, low = false) { onOpen(it.micro) } }
         }
     }
-    if (m.unclear.isNotEmpty()) UnclearCard(m.unclear, "Слишком часто в дневнике еда, состав которой неизвестен.")
+    if (m.unclear.isNotEmpty()) UnclearCard(m.unclear, t("Слишком часто в дневнике еда, состав которой неизвестен."))
 }
 
 private const val FEW_DAYS = 5
 
 @Composable
 private fun MonthRow(line: MicroMonthLine, low: Boolean, onClick: () -> Unit) {
-    val percent = "${(line.share * 100).roundToInt()} %"
+    val percent = percent((line.share * 100).roundToInt())
     // С крупным шрифтом название и линия в одну строку не встают.
     if (LocalDensity.current.fontScale > 1.15f) {
         ValueRow(line.micro.title, percent, line.share, low, reachedText(line), onClick)
         return
     }
-    Row(Modifier.wideClick(label = "Откуда пришло", onClick = onClick).padding(vertical = 7.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.wideClick(label = t("Откуда пришло"), onClick = onClick).padding(vertical = 7.dp), verticalAlignment = Alignment.Top) {
         Text(
             line.micro.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight(500), color = Palette.Ivory,
             modifier = Modifier.width(116.dp).padding(end = 10.dp),
@@ -475,7 +482,7 @@ private fun MonthRow(line: MicroMonthLine, low: Boolean, onClick: () -> Unit) {
 }
 
 private fun reachedText(line: MicroMonthLine): String =
-    "норма ${line.reached} из ${line.days} ${ruPlural(line.days, "дня", "дней", "дней")}"
+    t("норма {0} из {1} {2}", line.reached, line.days, plural(line.days, "дня", "дней", "дней"))
 
 /** Капсулы: отмечаются здесь и сразу засчитываются выше. */
 @Composable
@@ -487,7 +494,7 @@ private fun VitaminsCard(day: Long, entries: List<MealEntryEntity>, book: MicroB
     val kinds = listOf(Supplement.OMEGA3, Supplement.VITAMIN_D) + Supplement.VITAMINS.filter { it in taken }
     val rest = Supplement.VITAMINS.filter { it !in taken }
     GrowBlock(top = 16.dp, bottom = 6.dp, cardBottom = 6.dp) {
-        Text("Витамины и добавки", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Витамины и добавки"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(2.dp))
         kinds.forEachIndexed { i, s ->
             if (i > 0) Hairline()
@@ -495,14 +502,14 @@ private fun VitaminsCard(day: Long, entries: List<MealEntryEntity>, book: MicroB
         }
         if (rest.isNotEmpty()) {
             Hairline()
-            LineRow("Другое", rest.joinToString(", ") { it.title.lowercaseFirst() }.replaceFirstChar { it.uppercase() }, Icons.Rounded.Add, 0f, "Добавить") { adding = rest }
+            LineRow(t("Другое"), rest.joinToString(", ") { it.title.uncap() }.cap(), Icons.Rounded.Add, 0f, t("Добавить")) { adding = rest }
         }
         val over = remember(entries, book, p) { Nutrients.tooMuch(entries, book, p) }
         over.forEach { (m, v) ->
             Hairline()
             Text(
-                "${m.title}: ${m.amountOf(v)} за день${if (m.addedOnly) "" else " вместе с едой"}. Каждый день больше ${m.amountOf(m.limit(p) ?: 0.0)} — " +
-                    "только с врачом.",
+                t("{0}: {1} за день{2}. Каждый день больше {3} — " +
+                    "только с врачом.", m.title, m.amountOf(v), if (m.addedOnly) "" else t(" вместе с едой"), m.amountOf(m.limit(p) ?: 0.0)),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Fat, modifier = Modifier.padding(vertical = 10.dp),
             )
         }
@@ -510,48 +517,47 @@ private fun VitaminsCard(day: Long, entries: List<MealEntryEntity>, book: MicroB
     if (adding.isNotEmpty()) {
         SupplementsSheet(
             day = day, onOther = null, onDismiss = { adding = emptyList() },
-            title = adding.singleOrNull()?.title ?: "Витамины и минералы", kinds = adding,
+            title = adding.singleOrNull()?.title ?: t("Витамины и минералы"), kinds = adding,
         )
     }
     editing?.let { e -> SupplementEntryEditor(e, onEditPortion = null, onDismiss = { editing = null }) }
 }
 
-private fun String.lowercaseFirst(): String = replaceFirstChar { it.lowercase() }
 
 @Composable
 private fun TakenRow(s: Supplement, entries: List<MealEntryEntity>, book: MicroBook, onAdd: () -> Unit, onEdit: (MealEntryEntity) -> Unit) {
     if (entries.isEmpty()) {
         val none = when (s) {
-            Supplement.OMEGA3 -> "Ещё не записана"
-            else -> "Ещё не записан"
+            Supplement.OMEGA3 -> t("Ещё не записана")
+            else -> t("Ещё не записан")
         }
-        LineRow(s.title, none, Icons.Rounded.Add, 0f, "Добавить", onClick = onAdd)
+        LineRow(s.title, none, Icons.Rounded.Add, 0f, t("Добавить"), onClick = onAdd)
         return
     }
     var open by rememberSaveable(s) { mutableStateOf(false) }
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
-    LineRow(s.title, entries.joinToString("; ") { takenText(s, it, counted = book.withoutDose(it).isEmpty()) }, Icons.Rounded.KeyboardArrowDown, turn, if (open) "Свернуть" else "Развернуть") { open = !open }
+    LineRow(s.title, entries.joinToString("; ") { takenText(s, it, counted = book.withoutDose(it).isEmpty()) }, Icons.Rounded.KeyboardArrowDown, turn, if (open) t("Свернуть") else t("Развернуть")) { open = !open }
     if (open) {
         entries.forEach { e ->
-            Row(Modifier.fillMaxWidth().wideClick(label = "Изменить запись") { onEdit(e) }.heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().wideClick(label = t("Изменить запись")) { onEdit(e) }.heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(e.name, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.weight(1f))
                 OpenArrow()
             }
         }
-        HeaderButton("Добавить приём", onAdd, Modifier.padding(top = 4.dp, bottom = 12.dp), icon = Icons.Rounded.Add)
+        HeaderButton(t("Добавить приём"), onAdd, Modifier.padding(top = 4.dp, bottom = 12.dp), icon = Icons.Rounded.Add)
     }
 }
 
 /** «2000 МЕ, записан в 9:10». Без дозы посчитать нечего, и об этом говорим сразу. */
 private fun takenText(s: Supplement, e: MealEntryEntity, counted: Boolean): String {
-    val at = e.eatenAt()?.let { "в ${it.clock()}" }
+    val at = e.eatenAt()?.let { t("в {0}", it.clock()) }
     val own = e.name.takeIf { e.foodId != null }
     if (!counted) {
-        val what = listOfNotNull(own, at, "доза не указана").joinToString(", ").replaceFirstChar { it.uppercase() }
-        return "$what: в расчёт не вошло"
+        val what = listOfNotNull(own, at, t("доза не указана")).joinToString(", ").cap()
+        return t("{0}: в расчёт не вошло", what)
     }
-    val parts = SupplementCalc.parts(s, e.name, e.grams)
-    return listOfNotNull(own ?: parts?.let { "${it.powder * it.strength} ${s.strengthUnit}" }, at).joinToString(", ")
+    val parts = SupplementCalc.parts(s, e.ruName, e.grams)
+    return listOfNotNull(own ?: parts?.let { s.dose(it.powder * it.strength) }, at).joinToString(", ")
 }
 
 /** Чего расчёт не знает и на чём он стоит. */
@@ -559,16 +565,16 @@ private fun takenText(s: Supplement, e: MealEntryEntity, counted: Boolean): Stri
 private fun PageNote(unknown: List<FoodMicros>, woman: Boolean, onFix: () -> Unit) {
     Column(Modifier.padding(top = 10.dp)) {
         if (unknown.isNotEmpty()) {
-            val names = unknown.take(3).joinToString(", ") { "«${it.name}»" } + if (unknown.size > 3) " и ещё ${unknown.size - 3}" else ""
+            val names = unknown.take(3).joinToString(", ") { quoted(it.name) } + if (unknown.size > 3) t(" и ещё {0}", unknown.size - 3) else ""
             Text(
-                "Витамины не указаны: $names. На деле их может быть больше.",
+                t("Витамины не указаны: {0}. На деле их может быть больше.", names),
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
             )
-            HeaderButton("Дописать витамины", onFix, Modifier.padding(top = 10.dp, bottom = 14.dp))
+            HeaderButton(t("Дописать витамины"), onFix, Modifier.padding(top = 10.dp, bottom = 14.dp))
         }
         Text(
-            "Расчёт примерный, по средним таблицам USDA. Нормы: МР 2.3.1.0253-21" +
-                (if (woman) ", для беременных и кормящих они другие" else "") + ". Нехватку подтверждают анализы и врач.",
+            t("Расчёт примерный, по средним таблицам USDA. Нормы: МР 2.3.1.0253-21, верхние пределы: EFSA") +
+                (if (woman) t(", для беременных и кормящих они другие") else "") + t(". Нехватку подтверждают анализы и врач."),
             style = MaterialTheme.typography.bodySmall, color = Palette.TextHint,
         )
     }
@@ -580,18 +586,18 @@ private fun MicroSheet(m: Micro, entries: List<MealEntryEntity>, book: MicroBook
     val norm = m.norm(p)
     val got = remember(entries, book, m) { entries.associate { it.id to (book.of(it)[m] ?: 0.0) } }
     val value: (MealEntryEntity) -> Double = { got[it.id] ?: 0.0 }
-    val hint = "Есть в ${m.where}." + when (m) {
-        Micro.D -> " Ещё его даёт солнце, но здесь только еда и капсулы."
-        Micro.A -> " Больше всего его в печени: чаще раза в месяц её лучше не есть, а беременным совсем нельзя."
+    val hint = t("Есть в {0}.", m.where) + when (m) {
+        Micro.D -> t(" Ещё его даёт солнце, но здесь только еда и капсулы.")
+        Micro.A -> t(" Больше всего его в печени: чаще раза в месяц её лучше не есть, а беременным совсем нельзя.")
         else -> ""
     }
-    val empty = "В записанной еде этого почти нет."
+    val empty = t("В записанной еде этого почти нет.")
     if (byMonth) {
         val month = Nutrients.month(entries, book, p, today) ?: return
         val line = (month.low + month.varied + month.enough).firstOrNull { it.micro == m } ?: return
         val days = entries.filter { it.epochDay in line.on }
         SourcesSheet(
-            m.title, "В среднем за день ${m.outOf(line.average, norm)}, ${reachedText(line)}", m.shownUnit,
+            m.title, t("В среднем за день {0}, {1}", m.outOf(line.average, norm), reachedText(line)), m.shownUnit,
             DaySources.average(days, line.days, norm * LEAST, value), empty, onDismiss, m::amountOf, hint,
         )
     } else {
@@ -600,13 +606,13 @@ private fun MicroSheet(m: Micro, entries: List<MealEntryEntity>, book: MicroBook
         val unclear = remember(entries, book, p, m) { Nutrients.day(entries, book, p).unclear.any { it.micro == m } }
         val summary = when {
             !unclear -> m.outOf(sum, norm)
-            sum > 0 -> "Не меньше ${m.amountOf(sum)}, норма ${m.amountOf(norm)}"
-            else -> "Норма ${m.amountOf(norm)}"
+            sum > 0 -> t("Не меньше {0}, норма {1}", m.amountOf(sum), m.amountOf(norm))
+            else -> t("Норма {0}", m.amountOf(norm))
         }
         SourcesSheet(
             m.title, summary, m.shownUnit,
-            DaySources.of(entries, { diaryTitle(plan.slot(it.mealType), plan).lowercase() }, min = norm * LEAST, value = value),
-            if (unclear) "Посчитать нельзя: состав еды или доза добавки неизвестны." else empty, onDismiss, m::amountOf, hint,
+            DaySources.of(entries, { diaryTitle(plan.slot(it.mealType), plan).low() }, min = norm * LEAST, value = value),
+            if (unclear) t("Посчитать нельзя: состав еды или доза добавки неизвестны.") else empty, onDismiss, m::amountOf, hint,
         )
     }
 }
@@ -628,10 +634,10 @@ private fun LackingSheet(eaten: List<FoodMicros>, onDismiss: () -> Unit) {
     // Лист открывается уже со списком, иначе он вырос бы после открытия только наполовину.
     val list = foods ?: return
     AppSheet(onDismiss) {
-        Text("Дописать витамины", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        Text(t("Дописать витамины"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Text(
-            if (list.isEmpty()) "Витамины есть у всех ваших продуктов."
-            else "Посчитать их может любой ИИ. Скопируйте запрос, отправьте ему, а ответ скопируйте и вставьте сюда. Калории и БЖУ не изменятся.",
+            if (list.isEmpty()) t("Витамины есть у всех ваших продуктов.")
+            else t("Посчитать их может любой ИИ. Скопируйте запрос, отправьте ему, а ответ скопируйте и вставьте сюда. Калории и БЖУ не изменятся."),
             style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(12.dp))
@@ -642,22 +648,22 @@ private fun LackingSheet(eaten: List<FoodMicros>, onDismiss: () -> Unit) {
         if (list.isNotEmpty()) {
             Hairline()
             FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeaderButton("Скопировать запрос", {
+                HeaderButton(t("Скопировать запрос"), {
                     val request = FoodJson.microRequest(list.map { FoodDraft(it.name, it.kcal, it.protein, it.fat, it.carbs) })
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("KuwatUp", request))
-                    message = "Запрос скопирован" to true
+                    message = t("Запрос скопирован") to true
                 })
-                HeaderButton("Вставить ответ", {
+                HeaderButton(t("Вставить ответ"), {
                     val text = context.getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }
                         ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                    when (val r = if (text.length > MAX_JSON) FoodJsonResult.Error("Слишком длинный текст. Скопируйте только ответ ИИ.") else FoodJson.parse(text, onlyMicros = true)) {
+                    when (val r = if (text.length > MAX_JSON) FoodJsonResult.Error(t("Слишком длинный текст. Скопируйте только ответ ИИ.")) else FoodJson.parse(text, onlyMicros = true)) {
                         is FoodJsonResult.Error -> message = r.message to false
                         is FoodJsonResult.Ok -> scope.launch {
                             val n = repo.addMicros(r.foods)
                             message = when {
-                                r.foods.none { it.micros.isNotEmpty() } -> "В тексте нет витаминов. Скопируйте ответ ИИ, а не запрос." to false
-                                n == 0 -> "Дописывать нечего: таких названий нет или витамины у них уже есть." to false
-                                else -> (listOf("Готово: витамины есть ещё у $n ${ruPlural(n, "продукта", "продуктов", "продуктов")}.") + r.skipped).joinToString(" ") to r.skipped.isEmpty()
+                                r.foods.none { it.micros.isNotEmpty() } -> t("В тексте нет витаминов. Скопируйте ответ ИИ, а не запрос.") to false
+                                n == 0 -> t("Дописывать нечего: таких названий нет или витамины у них уже есть.") to false
+                                else -> (listOf(t("Готово: витамины есть ещё у {0} {1}.", n, plural(n, "продукта", "продуктов", "продуктов"))) + r.skipped).joinToString(" ") to r.skipped.isEmpty()
                             }
                             done++
                         }

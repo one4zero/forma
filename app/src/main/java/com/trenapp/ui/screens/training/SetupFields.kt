@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -48,7 +50,7 @@ internal data class SetupChoice(val place: TrainPlace, val gear: Set<HomeGear>, 
 }
 
 /** «для дома». */
-internal fun forPlace(place: TrainPlace): String = if (place == TrainPlace.HOME) "для дома" else "для зала"
+internal fun forPlace(place: TrainPlace): String = if (place == TrainPlace.HOME) t("для дома") else t("для зала")
 
 /** «Дом: гантели, резинка» или «Зал». */
 internal fun placeText(place: TrainPlace, gear: Set<HomeGear>): String =
@@ -73,9 +75,9 @@ internal fun GearPills(gear: Set<HomeGear>, onChange: (Set<HomeGear>) -> Unit) {
     }
     FieldNote(
         if (gear.isEmpty()) {
-            "Отметьте, что есть. Без снаряжения хватит своего веса, рюкзака с водой, стула и стены."
+            t("Отметьте, что есть. Без снаряжения хватит своего веса, рюкзака с водой, стула и стены.")
         } else {
-            "Гирю считайте гантелью. Рюкзак с водой, стул и стена пригодятся тоже."
+            t("Гирю считайте гантелью. Рюкзак с водой, стул и стена пригодятся тоже.")
         },
     )
 }
@@ -88,9 +90,9 @@ internal fun AccentPills(accent: Accent, onChange: (Accent) -> Unit) {
     }
     FieldNote(
         when (accent) {
-            Accent.EVEN -> "Всем мышцам поровну."
-            Accent.LOWER -> "Больше работы на ноги и ягодицы, мелких упражнений на верх меньше."
-            Accent.UPPER -> "Больше работы на грудь, спину, плечи и руки, мелких упражнений на ноги меньше."
+            Accent.EVEN -> t("Всем мышцам поровну.")
+            Accent.LOWER -> t("Больше работы на ноги и ягодицы, мелких упражнений на верх меньше.")
+            Accent.UPPER -> t("Больше работы на грудь, спину, плечи и руки, мелких упражнений на ноги меньше.")
         },
     )
 }
@@ -99,17 +101,17 @@ internal fun AccentPills(accent: Accent, onChange: (Accent) -> Unit) {
 @Composable
 internal fun SetupFields(c: SetupChoice, onChange: (SetupChoice) -> Unit) {
     Column {
-        FieldTitle("Где тренируетесь", top = false)
+        FieldTitle(t("Где тренируетесь"), top = false)
         SegmentedPills(TrainPlace.entries.map { it.title }, c.place.ordinal, { onChange(c.copy(place = TrainPlace.entries[it])) }, Modifier.fillMaxWidth())
         if (c.place == TrainPlace.HOME) {
-            FieldTitle("Что есть дома")
+            FieldTitle(t("Что есть дома"))
             GearPills(c.gear) { onChange(c.copy(gear = it)) }
         }
-        FieldTitle("Акцент")
+        FieldTitle(t("Акцент"))
         AccentPills(c.accent) { onChange(c.copy(accent = it)) }
-        FieldTitle("Тренировок в неделю")
+        FieldTitle(t("Тренировок в неделю"))
         DaysPicker(c.days) { onChange(c.copy(days = it)) }
-        FieldNote("Схема «${ProgramAdvisor.splitName(c.days, Setup(c.place, c.gear, c.accent))}»")
+        FieldNote(t("Схема «{0}»", tr(ProgramAdvisor.splitName(c.days, Setup(c.place, c.gear, c.accent)))))
     }
 }
 
@@ -133,24 +135,24 @@ internal fun SetupSheet(
     AppSheet(
         onDismiss,
         bottom = { close ->
-            PillButton(if (back != null) "Собрать новую" else "Собрать программу", { close { onBuild(c.into(profile)) } }, Modifier.fillMaxWidth())
+            PillButton(if (back != null) t("Собрать новую") else t("Собрать программу"), { close { onBuild(c.into(profile)) } }, Modifier.fillMaxWidth())
         },
     ) { close ->
-        Text("Пересобрать программу", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        Text(t("Пересобрать программу"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Spacer(Modifier.height(18.dp))
         SetupFields(c) { c = it }
         Text(
             when {
-                back != null -> "Прежняя программа ${forPlace(c.place)} сохранена вместе с вашими правками. Новая займёт её место."
-                c.place != now -> "Программа ${forPlace(now)} не пропадёт: вернуть её можно будет здесь же."
-                else -> "Текущая программа и ваши правки в ней заменятся новой. История тренировок останется."
+                back != null -> t("Прежняя программа {0} сохранена вместе с вашими правками. Новая займёт её место.", forPlace(c.place))
+                c.place != now -> t("Программа {0} не пропадёт: вернуть её можно будет здесь же.", forPlace(now))
+                else -> t("Текущая программа и ваши правки в ней заменятся новой. История тренировок останется.")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 20.dp),
         )
         if (back != null) {
-            TonalButton("Вернуть прежнюю", { close { onBringBack(back, c.gear) } }, Modifier.fillMaxWidth().padding(top = 12.dp))
+            TonalButton(t("Вернуть прежнюю"), { close { onBringBack(back, c.gear) } }, Modifier.fillMaxWidth().padding(top = 12.dp))
         }
     }
 }

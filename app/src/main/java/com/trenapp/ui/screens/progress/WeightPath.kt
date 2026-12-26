@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,7 +32,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru"))
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMMM", I18n.locale)
 
 /** Меньше этого размаха линия почти ровная: иначе скачок на 200 г выглядел бы обрывом. */
 private const val MIN_SPAN_KG = 1.5
@@ -57,8 +59,8 @@ internal fun topBetween(xs: List<Float>, ys: List<Float>, x0: Float, x1: Float):
 }
 
 private fun dayWord(day: Long, today: Long): String = when (day) {
-    today -> "сегодня"
-    today - 1 -> "вчера"
+    today -> t("сегодня")
+    today - 1 -> t("вчера")
     else -> LocalDate.ofEpochDay(day).format(dayMonth)
 }
 
@@ -73,7 +75,7 @@ fun WeightPath(points: List<WeighIn>, today: Long, modifier: Modifier = Modifier
     val levels = remember(points) { weightLevels(points) }
     val first = points.first()
     val last = points.last()
-    val start = remember(first, today, style) { measurer.measure("${formatKg(first.kg)} кг, ${dayWord(first.epochDay, today)}", style, maxLines = 1) }
+    val start = remember(first, today, style) { measurer.measure(t("{0} кг, {1}", formatKg(first.kg), dayWord(first.epochDay, today)), style, maxLines = 1) }
     val end = remember(last, today, style) { measurer.measure(dayWord(last.epochDay, today), style, maxLines = 1) }
     val caption = with(LocalDensity.current) { maxOf(start.size.height, end.size.height).toDp() }
     val rise = 52.dp
@@ -82,7 +84,7 @@ fun WeightPath(points: List<WeighIn>, today: Long, modifier: Modifier = Modifier
     val pad = if (LocalOnCard.current) CardPad else PagePad
     Canvas(
         modifier.fullBleed(pad).fillMaxWidth().height(caption + gap + rise + 14.dp).semantics {
-            contentDescription = "Вес с ${formatKg(first.kg)} до ${formatKg(last.kg)} кг. Открыть график"
+            contentDescription = t("Вес с {0} до {1} кг. Открыть график", formatKg(first.kg), formatKg(last.kg))
         },
     ) {
         val left = pad.toPx()

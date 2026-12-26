@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.uncap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,7 +38,6 @@ import com.trenapp.domain.StrengthLevel
 import com.trenapp.domain.StrengthLevels
 import com.trenapp.domain.StrengthStanding
 import com.trenapp.domain.formatKg
-import com.trenapp.domain.ruPlural
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.AppSheet
 import com.trenapp.ui.components.BackBar
@@ -69,29 +71,29 @@ internal fun ownResult(now: Double, need: Double?): Int {
 /** Сколько ещё нужно: «12 кг», «3 повтора». Сходится с числами рядом. */
 private fun left(now: Double, need: Double, reps: Boolean): String {
     val v = (ceil(need - 1e-9).toInt() - ownResult(now, need)).coerceAtLeast(1)
-    return if (reps) "$v\u00A0${ruPlural(v, "повтор", "повтора", "повторов")}" else "$v\u00A0кг"
+    return if (reps) "$v\u00A0${plural(v, "повтор", "повтора", "повторов")}" else t("{0}\u00A0кг", v)
 }
 
 private fun amount(v: Double, reps: Boolean): String {
     val n = ceil(v - 1e-9).toInt()
-    return if (reps) "$n\u00A0${ruPlural(n, "повтор", "повтора", "повторов")}" else "$n\u00A0кг"
+    return if (reps) "$n\u00A0${plural(n, "повтор", "повтора", "повторов")}" else t("{0}\u00A0кг", n)
 }
 
 /** Что сделать, чтобы уровень появился или вырос. */
 private fun nextStep(o: OverallStrength): String {
     if (!o.known) {
         val need = OverallStrength.ENOUGH - o.areas.size
-        return "Общий уровень появится, когда будут подходы ещё по $need ${if (need == 1) "группе" else "группам"}. Подойдут любые: " +
+        return t("Общий уровень появится, когда будут подходы ещё по {0} {1}. Подойдут любые: ", need, if (need == 1) t("группе") else t("группам")) +
             o.missing.joinToString(", ") { it.inText } + "."
     }
-    val next = o.next ?: return "Выше уровней нет."
+    val next = o.next ?: return t("Выше уровней нет.")
     val done = ((o.score - o.score.toInt()) * 100).toInt()
-    val behind = o.behind ?: return "До «${next.of}» пройдено $done\u00A0%."
-    val lag = if (behind.area.single) "Отстаёт ${behind.area.inText}: с ней" else "Отстают ${behind.area.inText}: с ними"
-    return "До «${next.of}» пройдено $done\u00A0%. $lag общий уровень вырастет быстрее всего."
+    val behind = o.behind ?: return t("До «{0}» пройдено {1}\u00A0%.", next.of, done)
+    val lag = if (behind.area.single) t("Отстаёт {0}: с ней", behind.area.inText) else t("Отстают {0}: с ними", behind.area.inText)
+    return t("До «{0}» пройдено {1}\u00A0%. {2} общий уровень вырастет быстрее всего.", next.of, done, lag)
 }
 
-private fun levelTitle(o: OverallStrength): String = if (o.known) o.level?.title ?: "Начало" else "Пока мало данных"
+private fun levelTitle(o: OverallStrength): String = if (o.known) o.level?.title ?: t("Начало~~ниже первого уровня силы") else t("Пока мало данных")
 
 /** Пять ступеней подряд: пройденные залиты, на текущей видно, сколько пройдено до следующего уровня. */
 @Composable
@@ -119,8 +121,8 @@ private fun Ladder(score: Double, modifier: Modifier = Modifier) {
 internal fun LevelBlock(o: OverallStrength, onOpen: () -> Unit) {
     Block(top = 20.dp, bottom = 22.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Уровень силы", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            HeaderButton("Все уровни", onOpen, Modifier.padding(start = 10.dp))
+            Text(t("Уровень силы"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            HeaderButton(t("Все уровни"), onOpen, Modifier.padding(start = 10.dp))
         }
         Text(levelTitle(o), style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory, modifier = Modifier.padding(top = 6.dp))
         Ladder(if (o.known) o.score else 0.0, Modifier.padding(top = 10.dp, bottom = 10.dp))
@@ -144,9 +146,9 @@ fun LevelScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
         val o = remember(lifts, p) { overall(lifts, p) }
         LazyColumn(contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd())) {
             item(key = "now") {
-                Text("Уровень силы", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
+                Text(t("Уровень силы"), style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
                 Text(
-                    "По лучшим подходам за 16 недель и вашему весу ${formatKg(p.weightKg)}\u00A0кг",
+                    t("По лучшим подходам за 16 недель и вашему весу {0}\u00A0кг", formatKg(p.weightKg)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
@@ -159,20 +161,20 @@ fun LevelScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             }
             item(key = "areas") {
                 Block(top = 22.dp, bottom = 10.dp, cardBottom = 6.dp) {
-                    Text("Из чего сложился", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(t("Из чего сложился"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                     StrengthArea.entries.forEachIndexed { i, area ->
                         if (i > 0) Hairline()
                         val a = o.areas.firstOrNull { it.area == area }
                         if (a == null) {
-                            val names = area.exercises.take(2).mapNotNull { byId[it]?.name?.replaceFirstChar(Char::lowercase) }
-                            ListRow(area.title, subtitle = "Подойдут ${names.joinToString(", ")}", trailing = "нет данных")
+                            val names = area.exercises.take(2).mapNotNull { byId[it]?.name?.uncap() }
+                            ListRow(area.title, subtitle = t("Подойдут {0}", names.joinToString(", ")), trailing = t("нет данных"))
                         } else {
                             val s = a.standing
                             val next = s.next
                             ListRow(
                                 title = area.title,
-                                subtitle = a.exercise.name + if (next == null) "" else ", до «${s.nextLevel?.of}» ещё ${left(s.value, next, s.reps)}",
-                                trailing = s.level?.title ?: "Начало",
+                                subtitle = a.exercise.name + if (next == null) "" else t(", до «{0}» ещё {1}", s.nextLevel?.of, left(s.value, next, s.reps)),
+                                trailing = s.level?.title ?: t("Начало~~ниже первого уровня силы"),
                                 onClick = { onOpen(a.exercise.id) },
                             )
                         }
@@ -181,13 +183,13 @@ fun LevelScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             }
             item(key = "levels") {
                 Slab(top = 22.dp, bottom = 10.dp) {
-                    Text("Все уровни", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(t("Все уровни"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
                     StrengthLevel.entries.forEachIndexed { i, level ->
                         if (i > 0) Hairline()
                         ListRow(
                             title = level.title,
                             subtitle = level.about,
-                            trailing = if (o.known && o.level == level) "вы здесь" else null,
+                            trailing = if (o.known && o.level == level) t("вы здесь") else null,
                             onClick = { open = level },
                         )
                     }
@@ -195,8 +197,8 @@ fun LevelScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             }
             item(key = "how") {
                 Text(
-                    "Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. " +
-                        "Нормативы по таблицам strengthlevel.com, для тренажёров их нет.",
+                    t("Килограммы на этом экране — максимум на один раз. Приложение считает его по вашим подходам до 15 повторов. " +
+                        "Ступени посчитаны по открытым результатам соревнований OpenPowerlifting, для тренажёров их нет."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 16.dp),
@@ -215,7 +217,7 @@ private fun LevelSheet(level: StrengthLevel, o: OverallStrength, byId: Map<Strin
         Text(level.title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Text(level.about, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp))
         Text(
-            "Сколько нужно при вашем весе ${formatKg(p.weightKg)}\u00A0кг, за один раз. У гантелей вес одной.",
+            t("Сколько нужно при вашем весе {0}\u00A0кг, за один раз. У гантелей вес одной.", formatKg(p.weightKg)),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
@@ -228,9 +230,9 @@ private fun LevelSheet(level: StrengthLevel, o: OverallStrength, byId: Map<Strin
             ListRow(
                 title = e.name,
                 subtitle = when {
-                    now == null -> "Подходов пока нет"
-                    now >= need - 1e-9 -> "Есть, у вас ${shown(now, need, reps)}"
-                    else -> "У вас ${shown(now, need, reps)}, осталось ${left(now, need, reps)}"
+                    now == null -> t("Подходов пока нет")
+                    now >= need - 1e-9 -> t("Есть, у вас {0}", shown(now, need, reps))
+                    else -> t("У вас {0}, осталось {1}", shown(now, need, reps), left(now, need, reps))
                 },
                 trailing = amount(need, reps),
             )
@@ -245,9 +247,9 @@ private fun shown(now: Double, need: Double?, reps: Boolean): String = amount(ow
 internal fun ExerciseLevelsSheet(e: Exercise, s: StrengthStanding, p: UserProfile, onDismiss: () -> Unit) {
     val steps = StrengthLevels.steps(e.id, p.weightKg, p.sex) ?: return
     AppSheet(onDismiss) {
-        Text("Уровни", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        Text(t("Уровни"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Text(
-            if (s.reps) "${e.name}: повторов за подход. У вас ${shown(s.value, s.next, true)}." else "${e.name}: максимум на один раз при вашем весе ${formatKg(p.weightKg)}\u00A0кг. У вас ${shown(s.value, s.next, false)}.",
+            if (s.reps) t("{0}: повторов за подход. У вас {1}.", e.name, shown(s.value, s.next, true)) else t("{0}: максимум на один раз при вашем весе {1}\u00A0кг. У вас {2}.", e.name, formatKg(p.weightKg), shown(s.value, s.next, false)),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
@@ -257,9 +259,9 @@ internal fun ExerciseLevelsSheet(e: Exercise, s: StrengthStanding, p: UserProfil
             ListRow(
                 title = level.title,
                 subtitle = when {
-                    level == s.level -> "Вы здесь"
-                    s.value >= steps[i] - 1e-9 -> "Пройден"
-                    else -> "Осталось ${left(s.value, steps[i], s.reps)}"
+                    level == s.level -> t("Вы здесь")
+                    s.value >= steps[i] - 1e-9 -> t("Пройден")
+                    else -> t("Осталось {0}", left(s.value, steps[i], s.reps))
                 },
                 trailing = amount(steps[i], s.reps),
             )

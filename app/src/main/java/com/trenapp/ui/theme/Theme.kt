@@ -1,5 +1,6 @@
 package com.trenapp.ui.theme
 
+import com.trenapp.i18n.I18n
 import android.graphics.drawable.ColorDrawable
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -265,10 +266,13 @@ object Palette {
     val OnFill: Color get() = now.OnFill
     val Thumb: Color get() = now.Thumb
 
-    /** Нагрузка на мышцу: немного — светло-розовая, полный объём — тёмно-красная, как живая мышца. */
-    val MuscleLight = Color(0xFFF4C3BA)
-    val MuscleMid = Color(0xFFDB5A4F)
-    val MuscleFull = Color(0xFFA3191C)
+    /**
+     * Нагрузка на мышцу: немного — приглушённая, полный объём — густо-красная. Розовой её
+     * делать нельзя: он такой же светлый, как лайм на кнопке, и они спорят.
+     */
+    val MuscleLight = Color(0xFF8A7573)
+    val MuscleMid = Color(0xFFB4544D)
+    val MuscleFull = Color(0xFFB01E22)
 }
 
 private fun Shades.scheme(): ColorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
@@ -322,7 +326,7 @@ private fun style(size: Int, weight: Int, line: Int, spacing: Double = 0.0) = Te
     lineHeight = line.sp,
     letterSpacing = spacing.em,
     // Без языка этот шрифт рисует кириллицу по-болгарски.
-    localeList = LocaleList("ru"),
+    localeList = LocaleList(I18n.lang.tag),
 )
 
 /**

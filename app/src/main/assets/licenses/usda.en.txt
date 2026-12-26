@@ -1,0 +1,12 @@
+Vitamins, minerals and omega-3 of the built-in foods are calculated from open tables.
+
+U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, SR Legacy, 2019. Public domain, CC0 1.0. Foods are matched by meaning, dishes are composed of foods with cooking taken into account, numbers are rounded.
+fdc.nal.usda.gov
+
+Matvaretabellen 2026. Norwegian Food Safety Authority. License CC BY 4.0. It is the source for vitamins A and C in liver, folate and magnesium in lentils, vitamin D in salmon and mackerel.
+www.matvaretabellen.no
+creativecommons.org/licenses/by/4.0
+
+Recommended amounts: Russian guidelines MR 2.3.1.0253-21. Upper limits: EFSA, 2025.
+
+The US and Norwegian agencies are not connected with KuwatUp and have not endorsed it.

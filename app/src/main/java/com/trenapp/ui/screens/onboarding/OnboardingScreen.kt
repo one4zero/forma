@@ -1,5 +1,11 @@
 package com.trenapp.ui.screens.onboarding
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
+import com.trenapp.ui.screens.profile.LanguageSheet
+import com.trenapp.ui.screens.profile.medicalNote
 import androidx.compose.runtime.remember
 import com.trenapp.ui.theme.ControlShape
 import androidx.activity.compose.BackHandler
@@ -22,7 +28,7 @@ import com.trenapp.data.backup.BackupManager
 import com.trenapp.ui.screens.profile.BACKUP_TYPES
 import com.trenapp.ui.screens.profile.NO_FILES
 import com.trenapp.ui.screens.profile.RestoringDialog
-import com.trenapp.ui.screens.profile.OtherAccountDialog
+import com.trenapp.ui.screens.profile.SignInWindows
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.trenapp.ui.screens.profile.SignInFlow
@@ -105,7 +111,6 @@ import com.trenapp.ui.components.ChoiceCard
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.ValueLabel
-import com.trenapp.ui.plural
 import com.trenapp.ui.screens.training.AccentPills
 import com.trenapp.ui.screens.training.GearPills
 import com.trenapp.ui.screens.training.placeText
@@ -136,7 +141,9 @@ class OnboardingViewModel(
         draft = change(draft)
     }
 
-    val age: Int? get() = ageText.toIntOrNull()?.takeIf { it in 14..90 }
+    /** Приложение для взрослых. Тем, кто заполнил анкету раньше, менять профиль это не мешает. */
+    private val youngest = if (initial.onboarded) minOf(ADULT_AGE, initial.age) else ADULT_AGE
+    val age: Int? get() = ageText.toIntOrNull()?.takeIf { it in youngest..90 }
     val height: Int? get() = heightText.toIntOrNull()?.takeIf { it in 120..230 }
     val weight: Double? get() = weightText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 35.0..250.0 }
 
@@ -180,7 +187,7 @@ class OnboardingViewModel(
 
     companion object {
         fun formatWeight(w: Double): String =
-            if (w % 1.0 == 0.0) w.roundToInt().toString() else w.toString().replace('.', ',')
+            if (w % 1.0 == 0.0) w.roundToInt().toString() else w.toString().replace('.', I18n.comma)
     }
 }
 
@@ -229,9 +236,9 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
                     showBack = s > startStep || editing,
                     onBack = back,
                     buttonText = when {
-                        s < LAST_STEP -> "Далее"
-                        editing -> "Сохранить"
-                        else -> "Начать тренироваться"
+                        s < LAST_STEP -> t("Далее")
+                        editing -> t("Сохранить")
+                        else -> t("Начать тренироваться")
                     },
                     buttonEnabled = s != 1 || vm.aboutValid,
                     onNext = {
@@ -253,33 +260,38 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
     }
 }
 
+private const val ADULT_AGE = 18
+
 @Composable
 private fun IntroStep(onStart: () -> Unit, signIn: SignInFlow?) {
+    var language by rememberSaveable { mutableStateOf(false) }
+    if (language) LanguageSheet { language = false }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        QuietLink(I18n.lang.own, { language = true }, Modifier.align(Alignment.End))
         // Прокручивается: на маленьком экране с крупным шрифтом кнопка иначе ушла бы за край.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
             BrandMark(size = 64.dp)
             Spacer(Modifier.height(32.dp))
             Text(
-                "Тренировки, питание и прогресс в одном месте",
+                t("Тренировки, питание и прогресс в одном месте"),
                 style = MaterialTheme.typography.displaySmall,
                 color = Palette.Ivory,
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                "Ответьте на несколько вопросов, и KuwatUp посчитает норму калорий и подскажет, как тренироваться под вашу цель.",
+                t("Ответьте на несколько вопросов, и KuwatUp посчитает норму калорий и подскажет, как тренироваться под вашу цель."),
                 style = MaterialTheme.typography.bodyLarge,
                 color = Palette.TextSecondary,
             )
             Spacer(Modifier.height(32.dp))
-            Feature("Техника", "У каждого упражнения две картинки: начало и конец движения.")
+            Feature(t("Техника"), t("У каждого упражнения две картинки: начало и конец движения."))
             Spacer(Modifier.height(16.dp))
-            Feature("Дневник", "Подходы, рекорды и подсказка, когда прибавить вес.")
+            Feature(t("Дневник"), t("Подходы, рекорды и подсказка, когда прибавить вес."))
             Spacer(Modifier.height(16.dp))
-            Feature("Питание", "Калории, белки, жиры, углеводы и вода с нормой под цель.")
+            Feature(t("Питание"), t("Калории, белки, жиры, углеводы и вода с нормой под цель."))
             Spacer(Modifier.height(16.dp))
         }
-        PillButton("Начать", onStart, Modifier.fillMaxWidth(), enabled = signIn?.busy != true)
+        PillButton(t("Начать"), onStart, Modifier.fillMaxWidth(), enabled = signIn?.busy != true)
         if (signIn != null) HaveAccount(signIn)
         BringData()
     }
@@ -297,7 +309,7 @@ private fun ColumnScope.BringData() {
     (problem ?: (restore as? BackupManager.Restore.Failed)?.message)?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 12.dp))
     }
-    QuietLink("Перенести из копии", {
+    QuietLink(t("Перенести из копии"), {
         problem = null
         container.backup.clearError()
         runCatching { open.launch(BACKUP_TYPES) }.onFailure { problem = NO_FILES }
@@ -318,10 +330,10 @@ private fun ColumnScope.HaveAccount(flow: SignInFlow) {
         if (!container.profileStore.profile.first().onboarded) {
             flow.say(
                 container.account.state.value.problem ?: if (container.account.empty) {
-                    "В аккаунте ${container.account.state.value.email.orEmpty()} ещё нет записей. Если они в другом аккаунте, войдите в него. " +
-                        "Если на другом телефоне, сначала войдите в аккаунт там. Если записывать только начинаете, нажмите «Начать»"
+                    t("В аккаунте {0} ещё нет записей. Если они в другом аккаунте, войдите в него. " +
+                        "Если на другом телефоне, сначала войдите в аккаунт там. Если записывать только начинаете, нажмите «Начать»", container.account.state.value.email.orEmpty())
                 } else {
-                    "Другой телефон ещё загружает записи. Подождите минуту и попробуйте ещё раз"
+                    t("Другой телефон ещё загружает записи. Подождите минуту и попробуйте ещё раз")
                 },
             )
         }
@@ -331,15 +343,15 @@ private fun ColumnScope.HaveAccount(flow: SignInFlow) {
     }
     when {
         flow.busy -> Text(
-            "Загружаю записи…", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
+            t("Загружаю записи…"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp),
         )
-        state.email == null -> QuietLink("Уже есть аккаунт? Войти", { flow.start(activity, after) }, Modifier.align(Alignment.CenterHorizontally))
+        state.email == null -> QuietLink(t("Уже есть аккаунт? Войти"), { flow.start() }, Modifier.align(Alignment.CenterHorizontally))
         else -> {
-            QuietLink("Попробовать ещё раз", { flow.retry(after) }, Modifier.align(Alignment.CenterHorizontally))
-            QuietLink("Войти в другой аккаунт", { flow.change(activity, after) }, Modifier.align(Alignment.CenterHorizontally))
+            QuietLink(t("Попробовать ещё раз"), { flow.retry(after) }, Modifier.align(Alignment.CenterHorizontally))
+            QuietLink(t("Войти в другой аккаунт"), { flow.change(activity, after) }, Modifier.align(Alignment.CenterHorizontally))
         }
     }
-    OtherAccountDialog(flow, after)
+    SignInWindows(flow, after)
 }
 
 @Composable
@@ -368,7 +380,7 @@ private fun StepFrame(
         ) {
             if (showBack) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
                 }
             } else {
                 Spacer(Modifier.width(48.dp))
@@ -386,7 +398,7 @@ private fun StepFrame(
                 }
             }
             Spacer(Modifier.width(16.dp))
-            Text("$step из $LAST_STEP", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
+            Text(t("{0} из {1}", step, LAST_STEP), style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
         }
         Column(
             Modifier
@@ -421,8 +433,8 @@ private fun GroupLabel(text: String) {
 
 @Composable
 private fun AboutStep(vm: OnboardingViewModel) {
-    StepTitle("Расскажите о себе", "Это нужно для расчёта нормы калорий. Без входа в аккаунт данные хранятся на телефоне, а если включено резервное копирование, Android сохраняет копию в ваш аккаунт Google.")
-    GroupLabel("Пол")
+    StepTitle(t("Расскажите о себе"), t("Это нужно для расчёта нормы калорий. Без входа в аккаунт данные хранятся на телефоне, а если включено резервное копирование, Android сохраняет копию в ваш аккаунт Google."))
+    GroupLabel(t("Пол"))
     val sexCard: @Composable (Sex, Modifier) -> Unit = { sex, modifier ->
         ChoiceCard(
             selected = vm.draft.sex == sex,
@@ -438,24 +450,24 @@ private fun AboutStep(vm: OnboardingViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Sex.entries.forEach { sexCard(it, Modifier.weight(1f)) } }
     }
     Spacer(Modifier.height(24.dp))
-    InputField("Имя, если хотите", vm.nameText, { vm.nameText = it }, keyboard = KeyboardType.Text)
+    InputField(t("Имя, если хотите"), vm.nameText, { vm.nameText = it }, keyboard = KeyboardType.Text)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         InputField(
-            "Возраст", vm.ageText, { vm.ageText = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f),
-            suffix = vm.ageText.toIntOrNull()?.let { plural(it, "год", "года", "лет") } ?: "лет", error = vm.ageText.isNotEmpty() && vm.age == null,
+            t("Возраст"), vm.ageText, { vm.ageText = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f),
+            suffix = vm.ageText.toIntOrNull()?.let { plural(it, "год", "года", "лет") } ?: t("лет"), error = vm.ageText.isNotEmpty() && vm.age == null,
         )
         InputField(
-            "Рост", vm.heightText, { vm.heightText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f),
-            suffix = "см", error = vm.heightText.length >= 3 && vm.height == null,
+            t("Рост"), vm.heightText, { vm.heightText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f),
+            suffix = t("см"), error = vm.heightText.length >= 3 && vm.height == null,
         )
     }
     Spacer(Modifier.height(12.dp))
     InputField(
-        "Вес",
+        t("Вес"),
         vm.weightText,
         { v -> vm.weightText = v.filter { it.isDigit() || it == ',' || it == '.' }.take(5) },
-        suffix = "кг",
+        suffix = t("кг"),
         keyboard = KeyboardType.Decimal,
         error = vm.weightText.length >= 2 && vm.weight == null,
         last = true,
@@ -463,7 +475,7 @@ private fun AboutStep(vm: OnboardingViewModel) {
     if (!vm.aboutValid) {
         Spacer(Modifier.height(16.dp))
         Text(
-            "Возраст от 14 до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг.",
+            t("Возраст от 18 до 90 лет, рост от 120 до 230 см, вес от 35 до 250 кг."),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
@@ -523,7 +535,7 @@ private fun goalIcon(goal: Goal): ImageVector = when (goal) {
 
 @Composable
 private fun GoalStep(vm: OnboardingViewModel) {
-    StepTitle("Какая у вас цель?", "От цели зависят калории, белок и схема повторений.")
+    StepTitle(t("Какая у вас цель?"), t("От цели зависят калории, белок и схема повторений."))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Goal.entries.forEach { goal ->
             ChoiceCard(
@@ -539,7 +551,7 @@ private fun GoalStep(vm: OnboardingViewModel) {
 
 @Composable
 private fun ExperienceStep(vm: OnboardingViewModel) {
-    StepTitle("Какой у вас опыт?", "От опыта зависят объём программы и выбор упражнений.")
+    StepTitle(t("Какой у вас опыт?"), t("От опыта зависят объём программы и выбор упражнений."))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Experience.entries.forEach { e ->
             ChoiceCard(
@@ -556,13 +568,13 @@ private fun ExperienceStep(vm: OnboardingViewModel) {
         }
     }
     Spacer(Modifier.height(32.dp))
-    GroupLabel("Был ли перерыв в тренировках?")
+    GroupLabel(t("Был ли перерыв в тренировках?"))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TrainingBreak.entries.forEach { b ->
             ChoiceCard(
                 selected = vm.draft.trainingBreak == b,
                 title = b.title,
-                subtitle = if (b.reentryWeeks > 0) "Первые ${b.reentryWeeks} недели — облегчённый режим" else null,
+                subtitle = if (b.reentryWeeks > 0) t("Первые {0} недели — облегчённый режим", b.reentryWeeks) else null,
                 onClick = { vm.update { it.copy(trainingBreak = b) } },
             )
         }
@@ -571,7 +583,7 @@ private fun ExperienceStep(vm: OnboardingViewModel) {
 
 @Composable
 private fun PlaceStep(vm: OnboardingViewModel) {
-    StepTitle("Где тренируетесь?", "От места и снаряжения зависят упражнения. Поменять можно в любой день.")
+    StepTitle(t("Где тренируетесь?"), t("От места и снаряжения зависят упражнения. Поменять можно в любой день."))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TrainPlace.entries.forEach { p ->
             ChoiceCard(
@@ -585,17 +597,17 @@ private fun PlaceStep(vm: OnboardingViewModel) {
     }
     if (vm.draft.place == TrainPlace.HOME) {
         Spacer(Modifier.height(32.dp))
-        GroupLabel("Что есть дома?")
+        GroupLabel(t("Что есть дома?"))
         GearPills(vm.draft.gear) { gear -> vm.update { it.copy(gear = gear) } }
     }
     Spacer(Modifier.height(32.dp))
-    GroupLabel("На что сделать акцент?")
+    GroupLabel(t("На что сделать акцент?"))
     AccentPills(vm.draft.accent) { accent -> vm.update { it.copy(accent = accent) } }
 }
 
 @Composable
 private fun ScheduleStep(vm: OnboardingViewModel) {
-    StepTitle("Сколько тренировок в неделю?", "Выберите число, которое получится держать стабильно.")
+    StepTitle(t("Сколько тренировок в неделю?"), t("Выберите число, которое получится держать стабильно."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         (2..6).forEach { d ->
             val selected = vm.draft.daysPerWeek == d
@@ -618,12 +630,12 @@ private fun ScheduleStep(vm: OnboardingViewModel) {
     }
     Spacer(Modifier.height(12.dp))
     Text(
-        "Подойдёт схема «${ProgramAdvisor.splitName(vm.draft.daysPerWeek, Setup.of(vm.draft))}»",
+        t("Подойдёт схема «{0}»", tr(ProgramAdvisor.splitName(vm.draft.daysPerWeek, Setup.of(vm.draft)))),
         style = MaterialTheme.typography.bodyMedium,
         color = Palette.TextSecondary,
     )
     Spacer(Modifier.height(32.dp))
-    GroupLabel("Насколько вы активны вне тренировок?")
+    GroupLabel(t("Насколько вы активны вне тренировок?"))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ActivityLevel.entries.forEach { a ->
             ChoiceCard(
@@ -644,54 +656,56 @@ private fun ScheduleStep(vm: OnboardingViewModel) {
 @Composable
 private fun SummaryStep(p: UserProfile) {
     val t = NutritionCalculator.targets(p)
-    StepTitle("Ваш план готов", "Всё можно поменять в профиле. Норма пересчитается, когда изменится вес.")
+    StepTitle(t("Ваш план готов"), t("Всё можно поменять в профиле. Норма пересчитается, когда изменится вес."))
 
     SoftCard {
-        Text("Калории в день", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Калории в день"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text("${t.kcal}", style = MaterialTheme.typography.displayMedium, color = Palette.Ivory)
             Spacer(Modifier.width(8.dp))
-            Text("ккал", style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 8.dp))
+            Text(t("ккал"), style = MaterialTheme.typography.titleMedium, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 8.dp))
         }
         Text(
-            "Поддержание веса — ${t.maintenance} ккал. Для цели «${p.goal.short}» норма ${if (t.kcal < t.maintenance) "ниже" else if (t.kcal > t.maintenance) "выше" else "такая же"}.",
+            t("Поддержание веса — {0} ккал. Для цели «{1}» норма {2}.", t.maintenance, p.goal.short, if (t.kcal < t.maintenance) t("ниже") else if (t.kcal > t.maintenance) t("выше") else t("такая же")),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(20.dp))
         Row {
-            ValueLabel("${t.protein} г", "белок", Modifier.weight(1f), valueColor = Palette.Ivory)
-            ValueLabel("${t.fat} г", "жиры", Modifier.weight(1f), valueColor = Palette.Ivory)
-            ValueLabel("${t.carbs} г", "углеводы", Modifier.weight(1f), valueColor = Palette.Ivory)
+            ValueLabel(t("{0} г", t.protein), t("белок~~в граммах на день"), Modifier.weight(1f), valueColor = Palette.Ivory)
+            ValueLabel(t("{0} г", t.fat), t("жиры"), Modifier.weight(1f), valueColor = Palette.Ivory)
+            ValueLabel(t("{0} г", t.carbs), t("углеводы"), Modifier.weight(1f), valueColor = Palette.Ivory)
         }
         Spacer(Modifier.height(16.dp))
-        ValueLabel("${"%.1f".format(t.waterMl / 1000.0).replace('.', ',')} л", "воды в день", valueColor = Palette.Ivory)
+        ValueLabel(t("{0} л", "%.1f".format(t.waterMl / 1000.0).replace('.', I18n.comma)), t("воды в день"), valueColor = Palette.Ivory)
     }
     Spacer(Modifier.height(12.dp))
     SoftCard {
-        Text("Тренировки", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Тренировки"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(8.dp))
         Text(
-            "${ProgramAdvisor.splitName(p.daysPerWeek, Setup.of(p))}, ${p.daysPerWeek} ${daysWord(p.daysPerWeek)} в неделю",
+            t("{0}, {1} {2} в неделю", tr(ProgramAdvisor.splitName(p.daysPerWeek, Setup.of(p))), p.daysPerWeek, daysWord(p.daysPerWeek)),
             style = MaterialTheme.typography.titleLarge,
             color = Palette.Ivory,
         )
         Spacer(Modifier.height(4.dp))
-        Text(placeText(p.place, p.gear) + ProgramAdvisor.accentText(p.accent) + ". " + ProgramAdvisor.repScheme(p.goal, Setup.of(p)) + ".", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        Text(placeText(p.place, p.gear) + tr(ProgramAdvisor.accentText(p.accent)) + ". " + tr(ProgramAdvisor.repScheme(p.goal, Setup.of(p))) + ".", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         if (p.trainingBreak != TrainingBreak.NONE) {
             Spacer(Modifier.height(16.dp))
             Text(
-                "Первые ${p.trainingBreak.reentryWeeks} недели — облегчённый режим: меньше подходов и запас 3–4 повтора до отказа. Потом полный объём.",
+                t("Первые {0} недели — облегчённый режим: меньше подходов и запас 3–4 повтора до отказа. Потом полный объём.", p.trainingBreak.reentryWeeks),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.Ivory,
             )
         }
     }
+    Spacer(Modifier.height(16.dp))
+    Text(medicalNote(), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
 }
 
 fun daysWord(n: Int): String = when {
-    n % 10 == 1 && n % 100 != 11 -> "день"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "дня"
-    else -> "дней"
+    n % 10 == 1 && n % 100 != 11 -> t("день")
+    n % 10 in 2..4 && n % 100 !in 12..14 -> t("дня")
+    else -> t("дней")
 }

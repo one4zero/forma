@@ -1,5 +1,6 @@
 package com.trenapp.data.repo
 
+import com.trenapp.i18n.tr
 import android.content.Context
 import com.trenapp.data.db.ExerciseDao
 import com.trenapp.data.db.ExerciseEntity
@@ -108,7 +109,7 @@ class ExerciseRepository(
 
         fun ExerciseEntity.toModel() = Exercise(
             id = id,
-            name = name,
+            name = tr(name),
             bodyPart = bodyPart.toEnum(BodyPart.CHEST),
             primary = primaryMuscles.toEnumList(),
             secondary = secondaryMuscles.toEnumList(),
@@ -119,11 +120,11 @@ class ExerciseRepository(
             repsMin = repsMin,
             repsMax = repsMax,
             weightStep = weightStep,
-            steps = steps.lines(),
-            tips = tips.lines(),
-            mistakes = mistakes.lines(),
+            steps = steps.lines().map(::tr),
+            tips = tips.lines().map(::tr),
+            mistakes = mistakes.lines().map(::tr),
             isCustom = isCustom,
-            cautions = cautions.lines(),
+            cautions = cautions.lines().map(::tr),
             highImpact = highImpact,
         )
     }

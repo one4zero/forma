@@ -1,5 +1,6 @@
 package com.trenapp
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,12 +11,15 @@ import com.trenapp.domain.WorkoutLive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.trenapp.i18n.I18n
 import com.trenapp.ui.AppRoot
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.TrenTheme
 import com.trenapp.ui.theme.dress
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(I18n.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         Look.follow(resources.configuration)
         dress()

@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.exercises
 
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -46,7 +48,7 @@ import kotlinx.coroutines.launch
 
 /** «Гантели, те же основные мышцы» или «Тренажёр: грудь, передняя дельта», если основные мышцы совпадают не все. */
 internal fun similarNote(s: SimilarExercise): String =
-    if (s.sameMuscles) "${s.exercise.equipment.title}, те же основные мышцы" else "${s.exercise.equipment.title}: ${s.exercise.primary.joinToString(", ") { it.title.lowercase() }}"
+    if (s.sameMuscles) t("{0}, те же основные мышцы", s.exercise.equipment.title) else "${s.exercise.equipment.title}: ${s.exercise.primary.joinToString(", ") { it.title.low() }}"
 
 /** Место, где упражнение стоит сейчас и где его можно заменить. */
 internal sealed interface Place {
@@ -62,7 +64,7 @@ internal sealed interface Place {
 /** Идущая тренировка и своя программа: куда упражнение можно добавить и где заменить. */
 internal class TrainingNow(val workout: ActiveWorkout?, val program: ActiveProgram?) {
     val canAdd: Boolean get() = workout != null || program != null
-    val addLabel: String get() = if (workout != null) "Добавить" else "В программу"
+    val addLabel: String get() = if (workout != null) t("Добавить") else t("В программу")
 
     fun inWorkout(id: String): WorkoutExercise? = workout?.exercises?.firstOrNull { it.exercise.id == id }
 
@@ -105,11 +107,11 @@ private fun SheetGroup(text: String) {
 @Composable
 internal fun ReplaceWhereSheet(e: Exercise, now: TrainingNow, onDismiss: () -> Unit, onPick: (Place) -> Unit) {
     AppSheet(onDismiss) { close ->
-        SheetTitle("Где заменить?", e.name)
+        SheetTitle(t("Где заменить?"), e.name)
         now.places(e.id).forEach { p ->
             when (p) {
-                is Place.Workout -> SheetAction(Icons.Rounded.SwapHoriz, "В текущей тренировке", "Программа останется прежней") { close { onPick(p) } }
-                is Place.Planned -> SheetAction(Icons.Rounded.SwapHoriz, "В программе", p.day.day.name) { close { onPick(p) } }
+                is Place.Workout -> SheetAction(Icons.Rounded.SwapHoriz, t("В текущей тренировке"), t("Программа останется прежней")) { close { onPick(p) } }
+                is Place.Planned -> SheetAction(Icons.Rounded.SwapHoriz, t("В программе"), p.day.day.name) { close { onPick(p) } }
             }
         }
     }
@@ -136,21 +138,21 @@ internal fun AddExerciseSheet(
     }
     val places = insteadOf?.let { now.places(it.id) }.orEmpty()
     AppSheet(onDismiss) { close ->
-        SheetTitle(e.name, (listOf(e.equipment.title) + e.primary.map { it.title.lowercase() }).joinToString(", "))
+        SheetTitle(e.name, (listOf(e.equipment.title) + e.primary.map { it.title.low() }).joinToString(", "))
         if (insteadOf != null) {
-            SheetAction(Icons.AutoMirrored.Rounded.MenuBook, "Техника выполнения") { close { onOpenExercise(e.id) } }
+            SheetAction(Icons.AutoMirrored.Rounded.MenuBook, t("Техника выполнения")) { close { onOpenExercise(e.id) } }
         }
         val w = now.workout
         if (w != null) {
-            SheetGroup("Текущая тренировка")
+            SheetGroup(t("Текущая тренировка"))
             if (now.inWorkout(e.id) != null) {
-                Text("Это упражнение в ней уже есть", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(vertical = 10.dp))
+                Text(t("Это упражнение в ней уже есть"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.padding(vertical = 10.dp))
             } else {
                 places.filterIsInstance<Place.Workout>().firstOrNull()?.let { p ->
                     SheetAction(
                         Icons.Rounded.SwapHoriz,
-                        "Поставить вместо «${insteadOf?.name}»",
-                        if (p.we.doneSets > 0) "Сделанные подходы сохранятся" else "Программа останется прежней",
+                        t("Поставить вместо «{0}»", insteadOf?.name),
+                        if (p.we.doneSets > 0) t("Сделанные подходы сохранятся") else t("Программа останется прежней"),
                     ) {
                         close {
                             save { container.workouts.replaceExercise(p.sessionId, p.we.order, e.id, it) }
@@ -158,42 +160,42 @@ internal fun AddExerciseSheet(
                         }
                     }
                 }
-                SheetAction(Icons.Rounded.Add, "Добавить в тренировку", "Встанет последним") {
+                SheetAction(Icons.Rounded.Add, t("Добавить в тренировку"), t("Встанет последним")) {
                     close {
                         save { container.workouts.addExercise(w.session.id, e.id, it) }
-                        toast(context, "Добавлено в тренировку")
+                        toast(context, t("Добавлено в тренировку"))
                     }
                 }
             }
         }
         val program = now.program
         if (program != null) {
-            SheetGroup("Программа")
+            SheetGroup(t("Программа"))
             places.filterIsInstance<Place.Planned>().filter { p -> p.day.exercises.none { it.exercise.id == e.id } }.forEach { p ->
-                SheetAction(Icons.Rounded.SwapHoriz, "Поставить вместо «${insteadOf?.name}»", p.day.day.name) {
+                SheetAction(Icons.Rounded.SwapHoriz, t("Поставить вместо «{0}»", insteadOf?.name), p.day.day.name) {
                     close {
                         save { container.programs.replaceExercise(p.planned.item.id, e.id, it) }
-                        toast(context, "Программа изменена")
+                        toast(context, t("Программа изменена"))
                     }
                 }
             }
             // Дни сразу на виду, если больше выбирать не из чего.
             var days by remember { mutableStateOf(insteadOf == null && w == null) }
-            if (!days) SheetAction(Icons.Rounded.Add, "Добавить в программу", "Выбрать день") { days = true }
+            if (!days) SheetAction(Icons.Rounded.Add, t("Добавить в программу"), t("Выбрать день")) { days = true }
             AnimatedVisibility(days, enter = Motion.open, exit = Motion.close) {
                 Column {
-                    Text("Добавить в день", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                    Text(t("Добавить в день"), style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                     program.days.forEachIndexed { i, d ->
                         if (i > 0) Hairline()
                         val has = d.exercises.any { it.exercise.id == e.id }
                         ListRow(
                             d.day.name,
-                            subtitle = if (has) "Уже есть в этом дне" else exercisesCount(d.exercises.size),
+                            subtitle = if (has) t("Уже есть в этом дне") else exercisesCount(d.exercises.size),
                             onClick = if (has) null else ({
                                 close {
                                     save {
                                         val added = container.programs.addExercise(d.day.id, e.id, it)
-                                        toast(context, if (added) "Добавлено в день «${d.day.name}»" else "Этого дня уже нет: программа сменилась")
+                                        toast(context, if (added) t("Добавлено в день «{0}»", d.day.name) else t("Этого дня уже нет: программа сменилась"))
                                     }
                                 }
                             }),

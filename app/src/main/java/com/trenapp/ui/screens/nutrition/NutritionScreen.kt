@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OneLine
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.widthIn
@@ -106,22 +111,22 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val dayFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru"))
+private val dayFormat get() = DateTimeFormatter.ofPattern("d MMMM", I18n.locale)
 
 fun dayTitle(epochDay: Long): String {
     val d = LocalDate.ofEpochDay(epochDay)
     val today = LocalDate.now()
     return when (d) {
-        today -> "Сегодня, ${d.format(dayFormat)}"
-        today.minusDays(1) -> "Вчера, ${d.format(dayFormat)}"
-        else -> d.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ru"))).replaceFirstChar { it.uppercase() }
+        today -> t("Сегодня, {0}", d.format(dayFormat))
+        today.minusDays(1) -> t("Вчера, {0}", d.format(dayFormat))
+        else -> d.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", I18n.locale)).cap()
     }
 }
 
 /** Число с одной цифрой после запятой, без «,0». */
 fun fmt1(v: Double): String {
     val r = (v * 10).roundToInt() / 10.0
-    return if (r % 1.0 == 0.0) r.toInt().toString() else r.toString().replace('.', ',')
+    return if (r % 1.0 == 0.0) r.toInt().toString() else r.toString().replace('.', I18n.comma)
 }
 
 /** Расписание еды на день: в день поста — сухур, ифтар и поздний ужин. */
@@ -155,7 +160,7 @@ fun NutritionScreen(
         if (day == knownToday) day = today
         knownToday = today
     }
-    com.trenapp.ui.components.SectionPages(listOf("Дневник", "Что съесть", "Нутриенты", "Продукты"), section, onSection) { page ->
+    com.trenapp.ui.components.SectionPages(listOf(t("Дневник"), t("Что съесть"), t("Нутриенты"), t("Продукты")), section, onSection) { page ->
         when (page) {
             0 -> Diary(day, { day = it }, clock, onAddFood, onOpenFasting, openDay, onDayShown)
             1 -> FoodAdvicePage()
@@ -242,18 +247,18 @@ private fun Diary(
             Slab(if (Look.flat) Modifier.padding(top = 8.dp, bottom = 14.dp) else Modifier, bottom = 10.dp) {
                 val left = t.kcal - totals.kcal.roundToInt()
                 LeftAndWater(left, { waterSheet = true }, Modifier.goalBurst(DayGoal.KCAL in fresh, Palette.Ivory, 1.4f))
-                Column(Modifier.wideClick(label = "Откуда пришло") { sources = "KCAL" }.padding(top = 4.dp, bottom = 6.dp)) {
+                Column(Modifier.wideClick(label = t("Откуда пришло")) { sources = "KCAL" }.padding(top = 4.dp, bottom = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
-                                if (left >= 0) "ккал осталось" else "ккал сверх нормы",
+                                if (left >= 0) t("ккал осталось") else t("ккал сверх нормы"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight(500),
                                 color = Palette.Ivory,
                                 modifier = Modifier.padding(end = 12.dp).alignByBaseline(),
                             )
                             Text(
-                                "съедено ${totals.kcal.roundToInt()} из ${t.kcal}",
+                                t("съедено {0} из {1}", totals.kcal.roundToInt(), t.kcal),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Palette.TextHint,
                                 modifier = Modifier.alignByBaseline(),
@@ -265,30 +270,30 @@ private fun Diary(
                     QuietLine(totals.kcal.toFloat() / t.kcal.coerceAtLeast(1), KcalLine, Modifier.padding(top = 12.dp))
                 }
                 NormRow(
-                    Nutrient.PROTEIN, whole(totals.protein), t.protein.toDouble(), "г", { sources = Nutrient.PROTEIN.name },
+                    Nutrient.PROTEIN, whole(totals.protein), t.protein.toDouble(), t("г"), { sources = Nutrient.PROTEIN.name },
                     Modifier.goalBurst(DayGoal.PROTEIN in fresh, Palette.Ivory, 1.4f),
                 )
                 NormRow(
-                    Nutrient.WATER, tenth(water / 1000.0), tenth(t.waterMl / 1000.0), "л", { sources = Nutrient.WATER.name },
+                    Nutrient.WATER, tenth(water / 1000.0), tenth(t.waterMl / 1000.0), t("л"), { sources = Nutrient.WATER.name },
                     Modifier.goalBurst(DayGoal.WATER in fresh, Palette.Water, 1.5f),
                 )
                 Column(Modifier.animateContentSize()) {
                     if (showMacros) {
                         Column(Modifier.padding(bottom = 6.dp)) {
-                            NormRow(Nutrient.FAT, whole(totals.fat), t.fat.toDouble(), "г", { sources = Nutrient.FAT.name })
-                            NormRow(Nutrient.CARBS, whole(totals.carbs), t.carbs.toDouble(), "г", { sources = Nutrient.CARBS.name })
+                            NormRow(Nutrient.FAT, whole(totals.fat), t.fat.toDouble(), t("г"), { sources = Nutrient.FAT.name })
+                            NormRow(Nutrient.CARBS, whole(totals.carbs), t.carbs.toDouble(), t("г"), { sources = Nutrient.CARBS.name })
                             NormRow(
-                                Nutrient.FIBER, whole(totals.fiber), t.fiber.toDouble(), "г", { sources = Nutrient.FIBER.name },
+                                Nutrient.FIBER, whole(totals.fiber), t.fiber.toDouble(), t("г"), { sources = Nutrient.FIBER.name },
                                 Modifier.goalBurst(DayGoal.FIBER in burst && day == today, Palette.Ivory, 1.4f),
                             )
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().wideClick(label = if (showMacros) "Свернуть" else "Развернуть") { macros = !macros }.heightIn(min = 46.dp),
+                        Modifier.fillMaxWidth().wideClick(label = if (showMacros) t("Свернуть") else t("Развернуть")) { macros = !macros }.heightIn(min = 46.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (showMacros) "Свернуть" else "Жиры, углеводы, клетчатка",
+                            if (showMacros) t("Свернуть") else t("Жиры, углеводы, клетчатка"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight(500),
                             color = Palette.Ivory,
@@ -321,7 +326,7 @@ private fun Diary(
         }
         item(key = "more") {
             Block(top = 6.dp, cardTop = 2.dp, cardBottom = 2.dp) {
-                com.trenapp.ui.screens.profile.SwitchRow("Пост в этот день", null, fastDay) { on ->
+                com.trenapp.ui.screens.profile.SwitchRow(t("Пост в этот день"), null, fastDay) { on ->
                     if (on) scope.launch { container.profileStore.setFastDay(day, true) } else unfast = true
                 }
                 if (Look.flat) Hairline()
@@ -343,17 +348,17 @@ private fun Diary(
         )
     }
     sources?.let { key ->
-        val meal: (MealEntryEntity) -> String = { diaryTitle(plan.slot(it.mealType), plan).lowercase() }
+        val meal: (MealEntryEntity) -> String = { diaryTitle(plan.slot(it.mealType), plan).low() }
         val close = { sources = null }
         val n = Nutrient.entries.firstOrNull { it.name == key }
         when (n) {
             null -> SourcesSheet(
-                "Калории", "Съедено ${totals.kcal.roundToInt()} из ${t.kcal}", "ккал",
+                t("Калории"), t("Съедено {0} из {1}", totals.kcal.roundToInt(), t.kcal), t("ккал"),
                 DaySources.of(meals, meal) { it.kcal }, NothingEaten, close,
             )
             Nutrient.WATER -> SourcesSheet(
-                n.title, "Выпито ${fmt1(water / 1000.0)} из ${fmt1(t.waterMl / 1000.0)} л", "мл",
-                DaySources.water(meals, water - drinkWater, meal), "В этот день воды ещё нет. Добавьте её кнопкой «Записать воду».", close,
+                n.title, t("Выпито {0} из {1} л", fmt1(water / 1000.0), fmt1(t.waterMl / 1000.0)), t("мл"),
+                DaySources.water(meals, water - drinkWater, meal), t("В этот день воды ещё нет. Добавьте её кнопкой «Записать воду»."), close,
             )
             else -> {
                 val (have, target) = when (n) {
@@ -363,7 +368,7 @@ private fun Diary(
                     else -> totals.fiber to t.fiber
                 }
                 SourcesSheet(
-                    n.title, "Съедено ${have.roundToInt()} из $target г", "г",
+                    n.title, t("Съедено {0} из {1} г", have.roundToInt(), target), t("г"),
                     DaySources.of(meals, meal) {
                         when (n) {
                             Nutrient.PROTEIN -> it.protein
@@ -372,7 +377,7 @@ private fun Diary(
                             else -> it.fiber
                         }
                     },
-                    if (meals.isEmpty()) NothingEaten else "В записанной еде этого нет.", close,
+                    if (meals.isEmpty()) NothingEaten else t("В записанной еде этого нет."), close,
                 )
             }
         }
@@ -394,9 +399,9 @@ private fun Diary(
 
     if (unfast) {
         ConfirmDialog(
-            title = "Снять пост в этот день?",
-            text = "Приёмы пищи снова станут завтраком, обедом и ужином. Записи в дневнике останутся.",
-            confirm = "Снять",
+            title = t("Снять пост в этот день?"),
+            text = t("Приёмы пищи снова станут завтраком, обедом и ужином. Записи в дневнике останутся."),
+            confirm = t("Снять"),
             onConfirm = {
                 unfast = false
                 scope.launch { container.profileStore.setFastDay(day, false) }
@@ -407,9 +412,9 @@ private fun Diary(
 
     deleting?.let { d ->
         ConfirmDialog(
-            title = "Удалить запись?",
-            text = "${d.name}, ${fmt1(d.grams)} г пропадёт из дневника.",
-            confirm = "Удалить",
+            title = t("Удалить запись?"),
+            text = t("{0}, {1} г пропадёт из дневника.", d.name, fmt1(d.grams)),
+            confirm = t("Удалить"),
             destructive = true,
             onConfirm = {
                 deleting = null
@@ -446,12 +451,12 @@ private fun Diary(
 
 /** «Сегодня», «Вчера», «21 декабря». */
 internal fun shortDay(epochDay: Long, today: Long): String = when (epochDay) {
-    today -> "Сегодня"
-    today - 1 -> "Вчера"
+    today -> t("Сегодня")
+    today - 1 -> t("Вчера")
     else -> LocalDate.ofEpochDay(epochDay).format(dayFormat)
 }
 
-private const val NothingEaten = "В этот день еда ещё не записана."
+private val NothingEaten: String get() = t("В этот день еда ещё не записана.")
 
 /** Остаток калорий и рядом кнопка воды. Еду записывают плюсом в плашке приёма, второй кнопки для неё нет. */
 @Composable
@@ -466,7 +471,7 @@ private fun LeftAndWater(left: Int, onWater: () -> Unit, modifier: Modifier = Mo
             modifier = Modifier.heightIn(min = 38.dp),
         ) {
             Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                Text("Записать воду", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight(500), maxLines = 1, softWrap = false)
+                Text(t("Записать воду"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight(500), maxLines = 1, softWrap = false)
             }
         }
     }
@@ -502,10 +507,10 @@ private fun WaterSheet(
             scrimColor = Palette.Scrim,
         ) {
             Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-                Text("Вода", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(t("Вода"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Text(
-                    "${fmt1(water / 1000.0)} из ${fmt1(target / 1000.0)} л" +
-                        if (drinkWater > 0) ", из них $drinkWater мл из напитков" else "",
+                    t("{0} из {1} л", fmt1(water / 1000.0), fmt1(target / 1000.0)) +
+                        if (drinkWater > 0) t(", из них {0} мл из напитков", drinkWater) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                 )
@@ -516,25 +521,25 @@ private fun WaterSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     WaterVolumes.forEach { ml ->
-                        VolumeChip(if (ml >= 1000) "+${ml / 1000} л" else "+$ml мл") {
+                        VolumeChip(if (ml >= 1000) t("+{0} л", ml / 1000) else t("+{0} мл", ml)) {
                             onAdd(ml)
                             onDismiss()
                         }
                     }
-                    VolumeChip("Другой объём") { custom = true }
+                    VolumeChip(t("Другой объём")) { custom = true }
                 }
                 if (last != null) {
                     Spacer(Modifier.height(6.dp))
-                    QuietLink("Убрать последнюю запись", { undo = true }, Modifier.offset(x = (-6).dp))
+                    QuietLink(t("Убрать последнюю запись"), { undo = true }, Modifier.offset(x = (-6).dp))
                 }
             }
         }
     }
     if (undo && last != null) {
         ConfirmDialog(
-            title = "Убрать последнюю запись воды?",
-            text = "Из дня пропадёт запись на ${last.ml} мл.",
-            confirm = "Убрать",
+            title = t("Убрать последнюю запись воды?"),
+            text = t("Из дня пропадёт запись на {0} мл.", last.ml),
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 undo = false
@@ -548,9 +553,9 @@ private fun WaterSheet(
         var text by remember { mutableStateOf("") }
         val ml = text.toIntOrNull()?.takeIf { it in 10..3000 }
         ConfirmDialog(
-            title = "Сколько выпили",
-            text = "От 10 до 3000 мл за раз.",
-            confirm = "Добавить",
+            title = t("Сколько выпили"),
+            text = t("От 10 до 3000 мл за раз."),
+            confirm = t("Добавить"),
             onConfirm = {
                 if (ml != null) {
                     custom = false
@@ -564,8 +569,8 @@ private fun WaterSheet(
                 value = text,
                 onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) },
                 singleLine = true,
-                placeholder = { Text("Например, 400", color = Palette.TextHint) },
-                suffix = { Text("мл", color = Palette.TextSecondary) },
+                placeholder = { Text(t("Например, 400"), color = Palette.TextHint) },
+                suffix = { Text(t("мл"), color = Palette.TextSecondary) },
                 textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Ivory),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                 shape = ControlShape,
@@ -597,7 +602,7 @@ internal fun diaryMeals(plan: MealPlan, meals: List<MealEntryEntity>): List<Meal
     return MealType.entries.filter { it in plan.meals || it == MealType.SUPPLEMENTS || it in used }
 }
 
-internal fun diaryTitle(meal: MealType, plan: MealPlan): String = if (meal == MealType.SUPPLEMENTS) "Спортпит" else plan.title(meal)
+internal fun diaryTitle(meal: MealType, plan: MealPlan): String = if (meal == MealType.SUPPLEMENTS) t("Спортпит") else plan.title(meal)
 
 /**
  * Следит за нормами сегодняшнего дня и возвращает те, что достигнуты только что. Уже отмеченные помнит
@@ -672,7 +677,7 @@ private fun MealRow(
     val picture = when {
         meal == MealType.SUPPLEMENTS -> R.drawable.food_jar
         empty -> R.drawable.food_empty
-        else -> FoodArt.ofMeal(entries.map { it.name to it.kcal }).drawable()
+        else -> FoodArt.ofMeal(entries.map { it.ruName to it.kcal }).drawable()
     }
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
     Column(
@@ -694,10 +699,10 @@ private fun MealRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(
-                    onClickLabel = if (empty) "Добавить: ${title.lowercase()}" else if (expanded) "Свернуть" else "Развернуть",
+                    onClickLabel = if (empty) t("Добавить: {0}", title.low()) else if (expanded) t("Свернуть") else t("Развернуть"),
                     role = Role.Button,
                 ) { if (empty) onAdd() else onToggle() }
-                .semantics { if (!empty) stateDescription = if (expanded) "Развёрнуто" else "Свёрнуто" }
+                .semantics { if (!empty) stateDescription = if (expanded) t("Развёрнуто") else t("Свёрнуто") }
                 .heightIn(min = 70.dp)
                 .padding(horizontal = MealInset, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -706,7 +711,7 @@ private fun MealRow(
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                 Text(
                     listOfNotNull(FoodArt.caption(entries.map { it.name }).takeIf { !empty }, due).joinToString(". ").ifEmpty {
-                        if (meal == MealType.SUPPLEMENTS) "Ещё не записано" else "Ещё не записан"
+                        if (meal == MealType.SUPPLEMENTS) t("Ещё не записано") else t("Ещё не записан")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (empty && due == null) Palette.TextHint else Palette.TextSecondary,
@@ -739,7 +744,7 @@ private fun MealRow(
                 }
                 DiaryEntries(meal, entries, day, onEdit)
                 HeaderButton(
-                    if (meal == MealType.SUPPLEMENTS) "Добавить приём" else "Добавить продукт",
+                    if (meal == MealType.SUPPLEMENTS) t("Добавить приём") else t("Добавить продукт"),
                     onAdd,
                     Modifier.padding(top = 8.dp),
                     icon = Icons.Rounded.Add,
@@ -777,7 +782,7 @@ private fun DiaryEntries(meal: MealType, entries: List<MealEntryEntity>, day: Lo
         Row(
             Modifier
                 .fillMaxWidth()
-                .wideClick(label = "Изменить запись") { onEdit(e) }
+                .wideClick(label = t("Изменить запись")) { onEdit(e) }
                 .heightIn(min = 48.dp)
                 .padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -787,8 +792,8 @@ private fun DiaryEntries(meal: MealType, entries: List<MealEntryEntity>, day: Lo
                 // Спортпит: когда принимали относительно тренировки, а не граммы порошка с водой.
                 val amount = when {
                     meal == MealType.SUPPLEMENTS -> e.intakeTiming(spans).title
-                    e.portion.isNotBlank() -> "${e.portion}, ${fmt1(e.grams)} г"
-                    else -> "${fmt1(e.grams)} г"
+                    e.portion.isNotBlank() -> t("{0}, {1} г", e.portion, fmt1(e.grams))
+                    else -> t("{0} г", fmt1(e.grams))
                 }
                 Text(
                     e.eatenAt()?.let { "${it.clock()}, $amount" } ?: amount,
@@ -812,9 +817,9 @@ private fun DiaryEntries(meal: MealType, entries: List<MealEntryEntity>, day: Lo
 /** «3 продукта: белок 45, жиры 20, углеводы 80 г». */
 internal fun mealSummary(entries: List<MealEntryEntity>): String {
     val n = entries.size
-    val word = com.trenapp.ui.plural(n, "продукт", "продукта", "продуктов")
-    return "$n $word: белок ${entries.sumOf { it.protein }.roundToInt()}, жиры ${entries.sumOf { it.fat }.roundToInt()}, " +
-        "углеводы ${entries.sumOf { it.carbs }.roundToInt()} г"
+    val word = plural(n, "продукт", "продукта", "продуктов")
+    return t("{0} {1}: белок {2}, жиры {3}, " +
+        "углеводы {4} г", n, word, entries.sumOf { it.protein }.roundToInt(), entries.sumOf { it.fat }.roundToInt(), entries.sumOf { it.carbs }.roundToInt())
 }
 
 @Composable
@@ -823,7 +828,7 @@ fun GramsField(value: String, onChange: (String) -> Unit) {
         value = value,
         onValueChange = { v -> onChange(v.filter { it.isDigit() || it == ',' || it == '.' }.take(6)) },
         singleLine = true,
-        suffix = { Text("г", color = Palette.TextSecondary) },
+        suffix = { Text(t("г"), color = Palette.TextSecondary) },
         textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Ivory),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
         shape = ControlShape,

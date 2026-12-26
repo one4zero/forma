@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.low
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.domain.HrStatus
 import androidx.compose.ui.graphics.Color
@@ -402,15 +405,15 @@ fun WorkoutScreen(
         WorkoutTop(w) {
             Row(Modifier.fillMaxWidth().padding(if (Look.flat) PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp) else PaddingValues(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp)), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Свернуть тренировку", tint = Palette.Ivory)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Свернуть тренировку"), tint = Palette.Ivory)
                 }
                 if (w == null) {
                     Spacer(Modifier.weight(1f))
                 } else {
                     WorkoutHeader(
                         when {
-                            warmupStage -> "Разминка"
-                            current != null -> "Упражнение ${w.ordinal(current)} из ${w.exercises.size}"
+                            warmupStage -> t("Разминка")
+                            current != null -> t("Упражнение {0} из {1}", w.ordinal(current), w.exercises.size)
                             else -> w.session.title
                         },
                         w,
@@ -425,11 +428,11 @@ fun WorkoutScreen(
                             timer.pause()
                         }
                     }
-                    if (Look.flat) QuietLink("Пауза", pause, color = Palette.Ivory) else HeaderButton("Пауза", pause)
+                    if (Look.flat) QuietLink(t("Пауза"), pause, color = Palette.Ivory) else HeaderButton(t("Пауза"), pause)
                 }
                 Box {
                     IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "Ещё", tint = Palette.Ivory)
+                        Icon(Icons.Rounded.MoreVert, contentDescription = t("Ещё"), tint = Palette.Ivory)
                     }
                     // Действия с упражнением на экране и с тренировкой стоят в одном меню: вторых точек рядом нет.
                     ExerciseMenu(
@@ -445,18 +448,18 @@ fun WorkoutScreen(
                         if (current != null) HorizontalDivider(color = Palette.CardHighest)
                         if (w?.session?.warmupDone == true) {
                             DropdownMenuItem(
-                                text = { Text("Разминка не сделана") },
+                                text = { Text(t("Разминка не сделана")) },
                                 onClick = { menu = false; warmupSkipped = false; scope.launch { repo.setWarmupDone(sessionId, false) } },
                             )
                         }
                         if (w?.session?.cooldownDone == true) {
                             DropdownMenuItem(
-                                text = { Text("Заминка не сделана") },
+                                text = { Text(t("Заминка не сделана")) },
                                 onClick = { menu = false; scope.launch { repo.setCooldownDone(sessionId, false) } },
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Отменить тренировку", color = Palette.Danger) },
+                            text = { Text(t("Отменить тренировку"), color = Palette.Danger) },
                             onClick = { menu = false; dialog = FinishDialog.CANCEL },
                         )
                     }
@@ -519,7 +522,7 @@ fun WorkoutScreen(
                 item(key = "fasting") {
                     Block(Modifier.animateItem(), bottom = 12.dp, cardTop = 12.dp, cardBottom = 12.dp) {
                         Text(
-                            "Тренировка в пост: веса держим, 2–3 повтора в запасе, кардио спокойное. Голова кружится — остановитесь.",
+                            t("Тренировка в пост: веса держим, 2–3 повтора в запасе, кардио спокойное. Голова кружится — остановитесь."),
                             style = MaterialTheme.typography.bodySmall,
                             color = Palette.TextSecondary,
                         )
@@ -575,7 +578,7 @@ fun WorkoutScreen(
             }
             val later = todo.filter { it.order != current?.order }
             if (later.isNotEmpty()) {
-                item(key = "todo_title") { GroupTitle("Дальше", Modifier.animateItem()) }
+                item(key = "todo_title") { GroupTitle(t("Дальше"), Modifier.animateItem()) }
                 itemsIndexed(later, key = { _, it -> "e${it.order}" }) { i, we ->
                     LaterRow(
                         we,
@@ -591,7 +594,7 @@ fun WorkoutScreen(
                 }
             }
             if (done.isNotEmpty()) {
-                item(key = "done_title") { GroupTitle("Сделано", Modifier.animateItem()) }
+                item(key = "done_title") { GroupTitle(t("Сделано"), Modifier.animateItem()) }
                 itemsIndexed(done, key = { _, it -> "e${it.order}" }) { i, we ->
                     val place = Modifier.animateItem().cardRow(i == 0, i == done.lastIndex)
                     if (we.order in opened) OnCard(!Look.flat) {
@@ -638,11 +641,11 @@ fun WorkoutScreen(
                 Column(Modifier.animateItem()) {
                     if (w.exercises.isEmpty() && !warmupStage) {
                         // Свободная тренировка только началась: кроме этой кнопки здесь пока делать нечего.
-                        PillButton("Добавить упражнение", { onAddExercise(sessionId) }, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp))
+                        PillButton(t("Добавить упражнение"), { onAddExercise(sessionId) }, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp))
                     } else {
                         Block(cardTop = 2.dp, cardBottom = 2.dp) {
                             if (Look.flat) Hairline()
-                            ListRow("Добавить упражнение", onClick = { onAddExercise(sessionId) })
+                            ListRow(t("Добавить упражнение"), onClick = { onAddExercise(sessionId) })
                         }
                     }
                 }
@@ -678,7 +681,7 @@ fun WorkoutScreen(
             // Когда завершены все упражнения, её заменяет большая кнопка наверху.
             if (!w.allFinished) {
                 item(key = "finish") {
-                    TonalButton("Завершить тренировку", { requestFinish() }, Modifier.fillMaxWidth().animateItem().padding(top = if (Look.flat) 18.dp else 4.dp))
+                    TonalButton(t("Завершить тренировку"), { requestFinish() }, Modifier.fillMaxWidth().animateItem().padding(top = if (Look.flat) 18.dp else 4.dp))
                 }
             }
         }
@@ -707,21 +710,21 @@ fun WorkoutScreen(
         FinishDialog.UNDONE -> {
             val left = (w?.totalSets ?: 0) - (w?.doneSets ?: 0) - if (runningSet() != null) 1 else 0
             ConfirmDialog(
-                title = "Завершить тренировку?",
-                text = "Неотмеченные подходы ($left) не сохранятся. Сделанные останутся в истории.",
-                confirm = "Завершить",
+                title = t("Завершить тренировку?"),
+                text = t("Неотмеченные подходы ({0}) не сохранятся. Сделанные останутся в истории.", left),
+                confirm = t("Завершить"),
                 onConfirm = {
                     dialog = FinishDialog.NONE
                     finishWorkout()
                 },
                 onDismiss = { dialog = FinishDialog.NONE },
-                dismiss = "Продолжить",
+                dismiss = t("Продолжить"),
             )
         }
         FinishDialog.EMPTY -> ConfirmDialog(
-            title = "Ни один подход не отмечен",
-            text = "Отмечайте сделанные подходы зелёной кнопкой. Если выйти сейчас, тренировка не сохранится.",
-            confirm = "Выйти без сохранения",
+            title = t("Ни один подход не отмечен"),
+            text = t("Отмечайте сделанные подходы зелёной кнопкой. Если выйти сейчас, тренировка не сохранится."),
+            confirm = t("Выйти без сохранения"),
             destructive = true,
             onConfirm = {
                 dialog = FinishDialog.NONE
@@ -732,12 +735,12 @@ fun WorkoutScreen(
                 }
             },
             onDismiss = { dialog = FinishDialog.NONE },
-            dismiss = "Вернуться",
+            dismiss = t("Вернуться"),
         )
         FinishDialog.CANCEL -> ConfirmDialog(
-            title = "Отменить тренировку?",
-            text = "Тренировка и все отмеченные подходы удалятся.",
-            confirm = "Удалить тренировку",
+            title = t("Отменить тренировку?"),
+            text = t("Тренировка и все отмеченные подходы удалятся."),
+            confirm = t("Удалить тренировку"),
             destructive = true,
             onConfirm = {
                 dialog = FinishDialog.NONE
@@ -748,7 +751,7 @@ fun WorkoutScreen(
                 }
             },
             onDismiss = { dialog = FinishDialog.NONE },
-            dismiss = "Не отменять",
+            dismiss = t("Не отменять"),
         )
         FinishDialog.NONE -> Unit
     }
@@ -805,13 +808,13 @@ private fun KeepScreenOn(paused: Boolean, long: Boolean, doneSets: Int) {
 private fun SignalWarning(notifications: Boolean, onSetup: () -> Unit, onHide: () -> Unit, modifier: Modifier = Modifier) {
     Block(modifier, bottom = 8.dp, cardTop = 12.dp, cardBottom = 4.dp) {
         Text(
-            if (notifications) "Сигнал об отдыхе может опоздать при погашенном экране." else "Уведомления выключены: сигнал об отдыхе не придёт в фоне.",
+            if (notifications) t("Сигнал об отдыхе может опоздать при погашенном экране.") else t("Уведомления выключены: сигнал об отдыхе не придёт в фоне."),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.Fat,
         )
         Row(Modifier.offset(x = (-6).dp)) {
-            QuietLink("Настроить", onSetup, color = Palette.Ivory)
-            QuietLink("Понятно", onHide, color = Palette.TextHint)
+            QuietLink(t("Настроить"), onSetup, color = Palette.Ivory)
+            QuietLink(t("Понятно"), onHide, color = Palette.TextHint)
         }
     }
 }
@@ -831,17 +834,17 @@ private fun AllDoneCard(cooldownDone: Boolean, onFinish: () -> Unit, modifier: M
         }
     }
     Block(modifier, bottom = 22.dp) {
-        FitTitle("Все упражнения сделаны", MaterialTheme.typography.displaySmall, Modifier.fillMaxWidth(), maxLines = 2)
+        FitTitle(t("Все упражнения сделаны"), MaterialTheme.typography.displaySmall, Modifier.fillMaxWidth(), maxLines = 2)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Завершите тренировку, чтобы она попала в историю и прогресс." +
-                if (cooldownDone) "" else " Заминка будет и на следующем экране.",
+            t("Завершите тренировку, чтобы она попала в историю и прогресс.") +
+                if (cooldownDone) "" else t(" Заминка будет и на следующем экране."),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
         Spacer(Modifier.height(18.dp))
         PillButton(
-            "Завершить тренировку",
+            t("Завершить тренировку"),
             onFinish,
             Modifier.fillMaxWidth().graphicsLayer {
                 scaleX = pulse.value
@@ -860,7 +863,7 @@ private fun GroupTitle(text: String, modifier: Modifier = Modifier) {
 private fun WarmupCard(home: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     SoftCard(modifier, padding = PaddingValues(0.dp), animated = true) {
-        StepHeader("Разминка", Warmup.note(home), expanded, { expanded = !expanded }, onDone)
+        StepHeader(t("Разминка"), Warmup.note(home), expanded, { expanded = !expanded }, onDone)
         if (expanded) {
             Warmup.steps(home).forEachIndexed { i, step ->
                 Row(Modifier.padding(top = 6.dp)) {
@@ -878,10 +881,10 @@ private fun WarmupCard(home: Boolean, onDone: () -> Unit, modifier: Modifier = M
 private fun LaterRow(we: WorkoutExercise, line: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = DrawingRow(
     frames = appContainer().exerciseImages.frames(we.exercise.id),
     title = we.exercise.name,
-    note = if (we.doneSets > 0) "сделано ${we.doneSets} из ${we.sets.size}" else planText(we).substringBefore(","),
+    note = if (we.doneSets > 0) t("сделано {0} из {1}", we.doneSets, we.sets.size) else planText(we).substringBefore(","),
     modifier = modifier,
     line = line,
-    label = "Перейти к упражнению",
+    label = t("Перейти к упражнению"),
     onClick = onClick,
 )
 
@@ -894,7 +897,7 @@ private fun DoneRow(we: WorkoutExercise, line: Boolean, onClick: () -> Unit, onE
     Column(modifier) {
         if (line) Hairline()
         Row(
-            Modifier.fillMaxWidth().wideClick(label = "Раскрыть подходы", onClick = onClick).heightIn(min = 62.dp).padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().wideClick(label = t("Раскрыть подходы"), onClick = onClick).heightIn(min = 62.dp).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -955,9 +958,9 @@ fun EffortFaces(effort: Effort?, onEffort: (Effort?) -> Unit, modifier: Modifier
                         }
                         .semantics {
                             contentDescription = when {
-                                !expanded -> "Как прошло: ${e.title.lowercase()}. Изменить"
-                                selected -> "${e.title}, выбрано"
-                                else -> "Как прошло: ${e.title.lowercase()}"
+                                !expanded -> t("Как прошло: {0}. Изменить", e.title.low())
+                                selected -> t("{0}, выбрано", e.title)
+                                else -> t("Как прошло: {0}", e.title.low())
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -975,9 +978,9 @@ private fun summary(we: WorkoutExercise): String = setsSummary(we.exercise, we.s
 internal fun setsSummary(e: Exercise, sets: List<WorkoutSetEntity>): String = when (e.trackType) {
     TrackType.CARDIO -> sets.joinToString(", ") {
         val params = CardioFields.describe(it, CardioFields.of(e.id))
-        "${(it.durationSec + 30) / 60} мин" + if (params.isNotEmpty()) ", $params" else ""
+        t("{0} мин", (it.durationSec + 30) / 60) + if (params.isNotEmpty()) ", $params" else ""
     }
-    TrackType.TIME -> sets.joinToString(", ") { "${it.durationSec} сек" }
+    TrackType.TIME -> sets.joinToString(", ") { t("{0} сек", it.durationSec) }
     TrackType.BODYWEIGHT_REPS -> Progression.describe(sets, bodyweight = true)
     TrackType.WEIGHT_REPS -> Progression.describe(sets, bodyweight = false)
 }
@@ -1059,18 +1062,18 @@ private fun ExerciseBlock(
                     .size(if (main) DpSize(122.dp, 103.dp) else DpSize(72.dp, 54.dp))
                     .clip(ControlShape)
                     .clickable(role = Role.Button, onClick = onTechnique)
-                    .semantics { contentDescription = "Техника упражнения" },
+                    .semantics { contentDescription = t("Техника упражнения") },
                 alignment = Alignment.BottomEnd,
                 fit = if (main) null else DpSize(84.dp, 62.dp),
             )
         }
         if (!main) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                QuietLink("Свернуть", { onCollapse?.invoke() }, Modifier.offset(x = (-6).dp), color = Palette.Ivory)
+                QuietLink(t("Свернуть"), { onCollapse?.invoke() }, Modifier.offset(x = (-6).dp), color = Palette.Ivory)
                 Spacer(Modifier.weight(1f))
                 Box {
                     IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Rounded.MoreHoriz, contentDescription = "Действия с упражнением", tint = Palette.TextSecondary)
+                        Icon(Icons.Rounded.MoreHoriz, contentDescription = t("Действия с упражнением"), tint = Palette.TextSecondary)
                     }
                     ExerciseMenu(we, menu, { menu = false }, onTechnique, onProgress, onRemoveLastSet, onRemoveExercise)
                 }
@@ -1080,7 +1083,7 @@ private fun ExerciseBlock(
             hint?.takeIf { it.isNotBlank() }?.let { HintLines(it) }
             if (ramp != null) {
                 Text(
-                    "Подводящие подходы: $ramp",
+                    t("Подводящие подходы: {0}", ramp),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 4.dp),
@@ -1095,11 +1098,11 @@ private fun ExerciseBlock(
                         exerciseId = we.exercise.id,
                         track = we.exercise.trackType,
                         weightNote = when {
-                            we.exercise.equipment == Equipment.BAND -> "натяжение резинки, если указано"
-                            we.exercise.trackType == TrackType.BODYWEIGHT_REPS -> "дополнительный вес"
+                            we.exercise.equipment == Equipment.BAND -> t("натяжение резинки, если указано")
+                            we.exercise.trackType == TrackType.BODYWEIGHT_REPS -> t("дополнительный вес")
                             we.exercise.trackType != TrackType.WEIGHT_REPS -> null
-                            bare && we.exercise.equipment == Equipment.DUMBBELL -> "дополнительный вес"
-                            StartingWeights.perHand(we.exercise) -> "вес одной гантели"
+                            bare && we.exercise.equipment == Equipment.DUMBBELL -> t("дополнительный вес")
+                            StartingWeights.perHand(we.exercise) -> t("вес одной гантели")
                             else -> null
                         },
                         target = we.repsMin,
@@ -1119,22 +1122,22 @@ private fun ExerciseBlock(
             if (we.isComplete && active == null && onEffort != null && we.exercise.trackType != TrackType.CARDIO) {
                 // Спрашиваем сразу, пока упражнение на экране: от ответа зависит прибавка в следующий раз.
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Как прошло", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
+                    Text(t("Как прошло"), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
                     EffortFaces(effortOf(we), onEffort)
                 }
             }
             Spacer(Modifier.height(12.dp))
             when {
-                active != null && active.isDone -> TonalButton("Готово", { focus.clearFocus(); picked = null; onCloseSet(active) }, Modifier.fillMaxWidth())
+                active != null && active.isDone -> TonalButton(t("Готово"), { focus.clearFocus(); picked = null; onCloseSet(active) }, Modifier.fillMaxWidth())
                 active != null -> PillButton(
-                    if (we.sets.size == 1) "Сделано" else "Подход ${we.sets.indexOf(active) + 1} сделан",
+                    if (we.sets.size == 1) t("Сделано") else t("Подход {0} сделан", we.sets.indexOf(active) + 1),
                     { onToggle(active); picked = null },
                     Modifier.fillMaxWidth(),
                 )
                 // Подходы отмечены: главное теперь — завершить упражнение, ещё один подход рядом.
                 onFinishExercise != null -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Завершить упражнение", onFinishExercise, Modifier.weight(1f).fillMaxHeight())
-                    TonalButton("Ещё подход", onAddSet, Modifier.heightIn(min = 54.dp).fillMaxHeight(), compact = true, container = if (main) Palette.Field else Palette.CardHigh)
+                    PillButton(t("Завершить упражнение"), onFinishExercise, Modifier.weight(1f).fillMaxHeight())
+                    TonalButton(t("Ещё подход"), onAddSet, Modifier.heightIn(min = 54.dp).fillMaxHeight(), compact = true, container = if (main) Palette.Field else Palette.CardHigh)
                 }
             }
             if (active != null || onFinishExercise == null) {
@@ -1144,9 +1147,9 @@ private fun ExerciseBlock(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    QuietLink("Ещё подход", onAddSet, color = Palette.Ivory)
+                    QuietLink(t("Ещё подход"), onAddSet, color = Palette.Ivory)
                     if (onFinishExercise != null && we.doneSets > 0) {
-                        QuietLink("Завершить упражнение", onFinishExercise, color = Palette.Ivory)
+                        QuietLink(t("Завершить упражнение"), onFinishExercise, color = Palette.Ivory)
                     }
                 }
             }
@@ -1165,12 +1168,12 @@ private fun HintLines(hint: String) {
 
 /** Делит подсказку на прошлый результат и совет; если прошлого раза в ней нет, вся она — совет. */
 internal fun splitHint(hint: String): Pair<String?, String?> {
-    if (!hint.startsWith("В прошлый раз") && !hint.startsWith("До разгрузки")) return null to hint
-    // «В прошлый раз 55 сек, цель 60 сек»
-    val goal = hint.indexOf(", цель ")
-    if (goal > 0) return hint.substring(0, goal) to hint.substring(goal + 2).replaceFirstChar { it.uppercase() }
-    // У кардио советов нет, а точка бывает внутри: «пульс 128, макс. 151».
-    if (!hint.startsWith("В прошлый раз: ") && !hint.startsWith("До разгрузки: ")) return hint.removeSuffix(".") to null
+    // «В прошлый раз 55 сек ⏎ Цель 60 сек»
+    if ('\n' in hint) return hint.substringBefore('\n') to hint.substringAfter('\n')
+    if (!hint.startsWith(t("В прошлый раз: ")) && !hint.startsWith(t("До разгрузки: "))) {
+        // У кардио советов нет, а точка бывает внутри: «пульс 128, макс. 151».
+        return if (hint.startsWith(t("В прошлый раз {0} мин").substringBefore("{0}"))) hint.removeSuffix(".") to null else null to hint
+    }
     val dot = hint.indexOf(". ")
     if (dot < 0) return hint.removeSuffix(".") to null
     // «10, 10, 10 повт.»: точка здесь от сокращения, её оставляем.
@@ -1195,27 +1198,27 @@ private fun ExerciseMenu(
     var confirmRemoveSet by remember(we?.order) { mutableStateOf(false) }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = Palette.CardHigh) {
         if (we != null) {
-            DropdownMenuItem(text = { Text("Техника выполнения") }, onClick = { onDismiss(); onTechnique() })
-            DropdownMenuItem(text = { Text("Прогресс упражнения") }, onClick = { onDismiss(); onProgress() })
+            DropdownMenuItem(text = { Text(t("Техника выполнения")) }, onClick = { onDismiss(); onTechnique() })
+            DropdownMenuItem(text = { Text(t("Прогресс упражнения")) }, onClick = { onDismiss(); onProgress() })
             // Все подходы отмечены: заменять уже нечего, только завершить.
             if (onReplace != null && !we.isComplete) {
-                DropdownMenuItem(text = { Text("Заменить упражнение") }, onClick = { onDismiss(); onReplace() })
+                DropdownMenuItem(text = { Text(t("Заменить упражнение")) }, onClick = { onDismiss(); onReplace() })
             }
             if (we.sets.size > 1) {
-                DropdownMenuItem(text = { Text("Убрать последний подход") }, onClick = {
+                DropdownMenuItem(text = { Text(t("Убрать последний подход")) }, onClick = {
                     onDismiss()
                     if (we.sets.last().isDone) confirmRemoveSet = true else onRemoveLastSet()
                 })
             }
-            DropdownMenuItem(text = { Text("Убрать упражнение") }, onClick = { onDismiss(); confirmRemove = true })
+            DropdownMenuItem(text = { Text(t("Убрать упражнение")) }, onClick = { onDismiss(); confirmRemove = true })
         }
         extra()
     }
     if (we != null && confirmRemoveSet) {
         ConfirmDialog(
-            title = "Убрать последний подход?",
-            text = "Он уже отмечен: результат удалится из тренировки.",
-            confirm = "Убрать",
+            title = t("Убрать последний подход?"),
+            text = t("Он уже отмечен: результат удалится из тренировки."),
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 confirmRemoveSet = false
@@ -1226,13 +1229,13 @@ private fun ExerciseMenu(
     }
     if (we != null && confirmRemove) {
         ConfirmDialog(
-            title = "Убрать упражнение?",
+            title = t("Убрать упражнение?"),
             text = if (we.doneSets > 0) {
-                "«${we.exercise.name}» удалится из этой тренировки вместе с ${we.doneSets} ${com.trenapp.domain.ruPlural(we.doneSets, "отмеченным подходом", "отмеченными подходами", "отмеченными подходами")}."
+                t("«{0}» удалится из этой тренировки вместе с {1} {2}.", we.exercise.name, we.doneSets, plural(we.doneSets, "отмеченным подходом", "отмеченными подходами", "отмеченными подходами"))
             } else {
-                "«${we.exercise.name}» пропадёт из этой тренировки. Программа не изменится."
+                t("«{0}» пропадёт из этой тренировки. Программа не изменится.", we.exercise.name)
             },
-            confirm = "Убрать",
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 confirmRemove = false
@@ -1246,14 +1249,16 @@ private fun ExerciseMenu(
 /** «24 кг × 9», «12 раз», «45 сек», «20 мин, 6 км/ч». Повторов ещё нет — показан план; у сделанного подхода всегда записанное. */
 private fun setText(we: WorkoutExercise, set: WorkoutSetEntity): String {
     val plan = rangeText(we.repsMin, we.repsMax)
-    val reps = if (set.reps > 0 || set.isDone) "${set.reps}" else plan
+    val known = set.reps > 0 || set.isDone
+    val reps = if (known) "${set.reps}" else plan
+    val times = if (known) "${set.reps} ${plural(set.reps, "раз", "раза", "раз")}" else t("{0} раз", plan)
     return when (we.exercise.trackType) {
-        TrackType.WEIGHT_REPS -> if (set.weight > 0) "${formatKg(set.weight)} кг × $reps" else "$reps раз"
-        TrackType.BODYWEIGHT_REPS -> if (set.weight > 0) "+${formatKg(set.weight)} кг × $reps" else "$reps раз"
-        TrackType.TIME -> if (set.durationSec > 0 || set.isDone) "${set.durationSec} сек" else "$plan сек"
+        TrackType.WEIGHT_REPS -> if (set.weight > 0) t("{0} кг × {1}", formatKg(set.weight), reps) else times
+        TrackType.BODYWEIGHT_REPS -> if (set.weight > 0) t("+{0} кг × {1}", formatKg(set.weight), reps) else times
+        TrackType.TIME -> if (set.durationSec > 0 || set.isDone) t("{0} сек", set.durationSec) else t("{0} сек", plan)
         TrackType.CARDIO -> {
             val params = CardioFields.describe(set, CardioFields.of(we.exercise.id))
-            (if (set.durationSec > 0 || set.isDone) "${(set.durationSec + 30) / 60} мин" else "$plan мин") + if (params.isNotEmpty()) ", $params" else ""
+            (if (set.durationSec > 0 || set.isDone) t("{0} мин", (set.durationSec + 30) / 60) else t("{0} мин", plan)) + if (params.isNotEmpty()) ", $params" else ""
         }
     }
 }
@@ -1263,15 +1268,15 @@ private fun setText(we: WorkoutExercise, set: WorkoutSetEntity): String {
 private fun SetLine(number: Int, we: WorkoutExercise, set: WorkoutSetEntity, onOpen: () -> Unit, onUndo: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).wideClick(label = "Изменить подход", onClick = onOpen).heightIn(min = 46.dp).padding(vertical = 4.dp),
+            Modifier.weight(1f).wideClick(label = t("Изменить подход"), onClick = onOpen).heightIn(min = 46.dp).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("$number", style = MaterialTheme.typography.titleMedium, color = if (set.isDone) Palette.TextSecondary else Palette.TextHint, modifier = Modifier.width(36.dp))
             Column {
                 Text(setText(we, set), style = MaterialTheme.typography.titleMedium, color = if (set.isDone) Palette.TextSecondary else Palette.TextHint)
                 val notes = listOfNotNull(
-                    if (set.isDone && set.restSec > 0) "отдых ${restLabel(set.restSec)}" else null,
-                    if (set.isDone && set.hrAvg != null && set.hrMax != null) "пульс средний ${set.hrAvg}, максимальный ${set.hrMax}" else null,
+                    if (set.isDone && set.restSec > 0) t("отдых {0}", restLabel(set.restSec)) else null,
+                    if (set.isDone && set.hrAvg != null && set.hrMax != null) t("пульс средний {0}, максимальный {1}", set.hrAvg, set.hrMax) else null,
                 )
                 if (notes.isNotEmpty()) Text(notes.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
             }
@@ -1340,7 +1345,7 @@ private fun ActiveSet(
                             val parsed = if (v.isEmpty()) 0.0 else v.replace(',', '.').toDoubleOrNull()
                             if (parsed != null) onChange(set) { it.copy(weight = parsed) }
                         },
-                        unit = "кг",
+                        unit = t("кг"),
                         decimal = true,
                         big = true,
                         container = container,
@@ -1353,7 +1358,7 @@ private fun ActiveSet(
                             reps = v.take(3)
                             reps.toIntOrNull()?.let { n -> onChange(set) { it.copy(reps = n) } }
                         },
-                        unit = "раз",
+                        unit = t("раз"),
                         big = true,
                         container = container,
                         modifier = Modifier.weight(1f).onFocusChanged { f ->
@@ -1377,12 +1382,12 @@ private fun ActiveSet(
                                 Text(
                                     listOfNotNull(
                                         when {
-                                            watch.paused -> "пауза"
-                                            goal > 0 && elapsed >= goal * 1000L -> "цель выполнена"
-                                            goal > 0 -> "цель ${clock(goal * 1000L)}"
-                                            else -> "идёт"
+                                            watch.paused -> t("пауза")
+                                            goal > 0 && elapsed >= goal * 1000L -> t("цель выполнена")
+                                            goal > 0 -> t("цель {0}", clock(goal * 1000L))
+                                            else -> t("идёт")
                                         },
-                                        bpm?.let { "пульс $it" } ?: if (sensorBlocked) "нет доступа к датчику пульса" else null,
+                                        bpm?.let { t("пульс {0}", it) } ?: if (sensorBlocked) t("нет доступа к датчику пульса") else null,
                                     ).joinToString(", "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Palette.TextSecondary,
@@ -1396,7 +1401,7 @@ private fun ActiveSet(
                                 seconds = v.take(4)
                                 seconds.toIntOrNull()?.let { n -> onChange(set) { it.copy(durationSec = n) } }
                             },
-                            unit = "секунд",
+                            unit = t("секунд"),
                             big = true,
                             container = container,
                             modifier = Modifier.weight(1f).onFocusChanged { f ->
@@ -1414,7 +1419,7 @@ private fun ActiveSet(
                                 minutes = v.take(3)
                                 minutes.toIntOrNull()?.let { n -> onChange(set) { it.copy(durationSec = n * 60) } }
                             },
-                            unit = "минут",
+                            unit = t("минут"),
                             big = true,
                             container = container,
                             modifier = Modifier.weight(1f).onFocusChanged { f ->
@@ -1481,7 +1486,7 @@ private fun SetCheck(number: Int, onClick: () -> Unit, modifier: Modifier = Modi
             .size(44.dp)
             .clip(ControlShape)
             .toggleable(value = true, role = Role.Checkbox, onValueChange = { onClick() })
-            .semantics { contentDescription = "Подход $number сделан" },
+            .semantics { contentDescription = t("Подход {0} сделан", number) },
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Rounded.Check, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(24.dp))
@@ -1518,7 +1523,7 @@ private fun WatchButton(running: Boolean, enabled: Boolean, container: Color, on
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 if (running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                contentDescription = if (running) "Остановить и записать время" else "Запустить секундомер",
+                contentDescription = if (running) t("Остановить и записать время") else t("Запустить секундомер"),
                 tint = if (running) Palette.Ground else if (enabled) Palette.Ivory else Palette.TextHint,
             )
         }

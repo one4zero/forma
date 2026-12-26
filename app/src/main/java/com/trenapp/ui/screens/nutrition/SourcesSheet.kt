@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.percent
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,5 +74,5 @@ private fun rounded(v: Double): String = if (v < 10) fmt1(v) else "${v.roundToIn
 
 internal fun share(value: Double, total: Double): String {
     val p = if (total > 0) (value * 100 / total).roundToInt() else 0
-    return if (p < 1) "меньше 1 %" else "$p %"
+    return if (p < 1) t("меньше 1 %") else percent(p)
 }

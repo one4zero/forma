@@ -6,7 +6,7 @@ import org.junit.Test
 
 class DaySourcesTest {
     private fun entry(name: String, meal: String, grams: Double, fat: Double, water: Double = 0.0, supplement: String = "") = MealEntryEntity(
-        epochDay = 1, mealType = meal, name = name, grams = grams, kcal = 100.0, protein = 1.0, fat = fat, carbs = 0.0,
+        epochDay = 1, mealType = meal, ruName = name, grams = grams, kcal = 100.0, protein = 1.0, fat = fat, carbs = 0.0,
         createdAt = 0, waterMl = water, supplement = supplement,
     )
 

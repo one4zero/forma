@@ -1,5 +1,9 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.percent
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -73,13 +77,13 @@ fun DigestFigure(digest: WorkoutDigest, width: Dp, height: Dp, modifier: Modifie
         Box(
             Modifier
                 .size(width, height + art.captionHeight.dp)
-                .semantics { contentDescription = "Куда ушла нагрузка: " + digest.percents.joinToString(", ") { (m, p) -> "${m.title.lowercase()} $p%" } },
+                .semantics { contentDescription = t("Куда ушла нагрузка: ") + digest.percents.joinToString(", ") { (m, p) -> "${m.title.low()} ${percent(p)}" } },
         ) {
             if (live) {
                 LiveFigure(digest, width, height, onFail = { live = false }, onPlan = { plan = it })
                 val hidden by appContainer().profileStore.hiddenTips.collectAsStateWithLifecycle(initialValue = null)
                 if (plan != null && hidden?.contains(TURN_TIP) == false) {
-                    Text("Фигуру можно повернуть", style = DigestType.note, color = Palette.TextHint, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter))
+                    Text(t("Фигуру можно повернуть"), style = DigestType.note, color = Palette.TextHint, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter))
                 }
             } else {
                 FlatFigure(digest, width, height, art) { plan = it }
@@ -95,15 +99,15 @@ fun DigestFigure(digest: WorkoutDigest, width: Dp, height: Dp, modifier: Modifie
                         .clip(ControlShape)
                         .clickable(
                             remember { MutableInteractionSource() }, ripple(), role = Role.Button,
-                            onClickLabel = if (open) "Свернуть список мышц" else "Показать список",
+                            onClickLabel = if (open) t("Свернуть список мышц") else t("Показать список"),
                         ) { open = !open }
-                        .semantics { contentDescription = "${DigestArt.restName(p)}, ${p.restPercent}%" },
+                        .semantics { contentDescription = "${DigestArt.restName(p)}, ${percent(p.restPercent)}" },
                 )
             }
         }
         AnimatedVisibility(open && rest.size > 1) {
             Text(
-                rest.joinToString(", ") { (m, p) -> "${m.title.lowercase()}\u00a0$p%" }.replaceFirstChar(Char::uppercase),
+                rest.joinToString(", ") { (m, p) -> "${m.title.low()}\u00a0${percent(p)}" }.cap(),
                 style = DigestType.row,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(top = 10.dp),
@@ -125,7 +129,7 @@ private fun FlatFigure(digest: WorkoutDigest, width: Dp, height: Dp, art: Digest
     if (failed) {
         // Памяти не хватило и на плоскую: проценты важнее рисунка.
         Text(
-            digest.percents.joinToString("\n") { (m, p) -> "${m.title}\u00a0$p%" },
+            digest.percents.joinToString("\n") { (m, p) -> "${m.title}\u00a0${percent(p)}" },
             style = DigestType.row,
             color = Palette.TextSecondary,
         )

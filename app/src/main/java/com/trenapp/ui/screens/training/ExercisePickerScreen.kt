@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,7 +57,7 @@ internal fun ExercisePickerScreen(
             color = Palette.Ivory,
             modifier = Modifier.padding(start = PagePad, end = PagePad, bottom = if (note == null && old == null) 16.dp else 4.dp),
         )
-        val lines = listOfNotNull(old?.let { "Вместо «${it.name}»" }, note)
+        val lines = listOfNotNull(old?.let { t("Вместо «{0}»", it.name) }, note)
         if (lines.isNotEmpty()) {
             Text(
                 lines.joinToString(". "),

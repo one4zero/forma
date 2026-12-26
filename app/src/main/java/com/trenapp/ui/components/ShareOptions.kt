@@ -1,5 +1,8 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,14 +24,17 @@ import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.theme.Palette
 
 /** Что можно убрать с картинки, которой делятся. */
-enum class SharePart(val title: String) {
-    TITLE("Заголовок"),
-    DATE("Дата"),
-    RECORDS("Рекорды"),
-    COMPARE("Сравнение"),
-    MONTH("Месяц"),
-    WEIGHT("Вес тела"),
+enum class SharePart(private val ruTitle: String) {
+    TITLE(k("Заголовок")),
+    DATE(k("Дата")),
+    RECORDS(k("Рекорды")),
+    COMPARE(k("Сравнение")),
+    MONTH(k("Месяц")),
+    WEIGHT(k("Вес тела")),
     ;
+
+    val title: String get() = tr(ruTitle)
+
 
     companion object {
         /** Скрытое, как оно лежит в настройках; незнакомое пропускаем. */
@@ -57,7 +63,7 @@ internal fun ShareWordsField(text: String, onText: (String) -> Unit) {
     TextField(
         value = text,
         onValueChange = { onText(shareWords(it)) },
-        placeholder = { Text("Добавить своё: ощущения, мысли", style = MaterialTheme.typography.bodyLarge) },
+        placeholder = { Text(t("Добавить своё: ощущения, мысли"), style = MaterialTheme.typography.bodyLarge) },
         maxLines = 3,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),

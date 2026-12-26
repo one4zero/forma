@@ -1,5 +1,7 @@
 package com.trenapp.domain
 
+import com.trenapp.BuildConfig
+import com.trenapp.i18n.t
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -147,24 +149,18 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
         }
     }
 
-    val supported: Boolean get() = manager?.adapter != null &&
+    /** Раньше Android 12 поиск по Bluetooth требовал точного местоположения, а просить его ради датчика незачем. */
+    val oldAndroid: Boolean get() = Build.VERSION.SDK_INT < 31
+
+    val supported: Boolean get() = !oldAndroid && manager?.adapter != null &&
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 
-    fun permissions(): Array<String> = if (Build.VERSION.SDK_INT >= 31) {
-        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-    } else {
-        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    }
+    fun permissions(): Array<String> =
+        if (oldAndroid) emptyArray() else arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
-    fun hasPermission(): Boolean = permissions().all {
+    fun hasPermission(): Boolean = !oldAndroid && permissions().all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
-
-    /** До Android 12 поиск по Bluetooth молчит, если выключена геолокация. */
-    val locationOn: Boolean
-        get() = Build.VERSION.SDK_INT > 30 ||
-            context.getSystemService(android.location.LocationManager::class.java)
-                ?.let { androidx.core.location.LocationManagerCompat.isLocationEnabled(it) } ?: true
 
     val bluetoothOn: Boolean get() = manager?.adapter?.isEnabled == true
 
@@ -284,7 +280,7 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
                 } catch (_: SecurityException) {
                     null
                 }
-                found[d.address] = FoundSensor(d.address, n?.takeIf { it.isNotBlank() } ?: "Датчик пульса")
+                found[d.address] = FoundSensor(d.address, n?.takeIf { it.isNotBlank() } ?: t("Датчик пульса"))
                 trySend(found.values.toList())
             }
         }
@@ -387,6 +383,9 @@ class HeartRateMonitor(private val context: Context, private val scope: Coroutin
  * для кардио подтягивается и позже, при следующем открытии приложения.
  */
 class HealthPulse(private val context: Context) {
+    /** В сборке для Google Play доступа к Health Connect нет, и предлагать его незачем. */
+    val offered: Boolean get() = !BuildConfig.STORE
+
     // Не сразу: это имя тянет за собой десятки классов Health Connect, а нужно оно не при каждом запуске.
     val permission: String by lazy { HealthPermission.getReadPermission(HeartRateRecord::class) }
 
@@ -400,7 +399,7 @@ class HealthPulse(private val context: Context) {
     // «Нет» не запоминаем: Health Connect могут установить, пока приложение открыто.
     private var cached: HealthConnectClient? = null
     private val client: HealthConnectClient?
-        get() = cached ?: if (sdkStatus() == HealthConnectClient.SDK_AVAILABLE) {
+        get() = cached ?: if (offered && sdkStatus() == HealthConnectClient.SDK_AVAILABLE) {
             HealthConnectClient.getOrCreate(context).also { cached = it }
         } else {
             null

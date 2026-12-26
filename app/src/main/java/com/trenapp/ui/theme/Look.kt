@@ -1,5 +1,7 @@
 package com.trenapp.ui.theme
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.tr
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
@@ -9,16 +11,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Какое оформление выбрал человек. */
-enum class LookMode(val title: String) {
-    SYSTEM("Системная"),
-    LIGHT("Светлая"),
-    DARK("Тёмная"),
+enum class LookMode(private val ruTitle: String) {
+    SYSTEM(k("Системная")),
+    LIGHT(k("Светлая")),
+    DARK(k("Тёмная")),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /** Как лежат разделы: карточками с тенью или прямо на листе, разделённые полосами. */
-enum class LookStyle(val title: String) {
-    CARDS("Карточки"),
-    FLAT("Ровный"),
+enum class LookStyle(private val ruTitle: String) {
+    CARDS(k("Карточки")),
+    FLAT(k("Ровный")),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /**

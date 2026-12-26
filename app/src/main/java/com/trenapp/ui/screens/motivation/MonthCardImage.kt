@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.uncap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,7 +19,6 @@ import com.trenapp.ui.components.ShareFormat
 import com.trenapp.ui.components.SharePart
 import com.trenapp.ui.components.ShareSheet
 import com.trenapp.ui.components.painted
-import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Shades
 import java.time.format.TextStyle
 import java.util.Locale
@@ -22,12 +26,12 @@ import java.util.Locale
 /** Итоги месяца картинкой: сторис, публикация или квадрат. */
 object MonthCardImage {
     private const val PAD = 72f
-    private val ru = Locale.forLanguageTag("ru")
+    private val ru get() = I18n.locale
 
     /** @param words свои слова человека; пусто — их нет */
     suspend fun draw(context: Context, r: MonthReport, format: ShareFormat, shades: Shades, hidden: Set<SharePart>, words: String): Bitmap {
         val s = ShareSheet(context, format, shades)
-        val month = r.month.month.getDisplayName(TextStyle.FULL_STANDALONE, ru).replaceFirstChar { it.uppercase() }
+        val month = r.month.month.getDisplayName(TextStyle.FULL_STANDALONE, ru).cap()
         val square = format == ShareFormat.SQUARE
         val top = s.top + if (square) 84f else 100f
         val under = if (square) 52f else 66f
@@ -81,8 +85,8 @@ object MonthCardImage {
         val hours = r.minutes / 60.0
         return listOf(
             "${r.workouts}" to plural(r.workouts, "тренировка", "тренировки", "тренировок"),
-            (if (hours >= 10) "${Math.round(hours)}" else formatKg(Math.round(hours * 10) / 10.0)) to "ч тренировок",
-            (if (r.volume >= 1000) formatKg(Math.round(r.volume / 100) / 10.0) else "${r.volume.toInt()}") to (if (r.volume >= 1000) "т поднято" else "кг поднято"),
+            (if (hours >= 10) "${Math.round(hours)}" else formatKg(Math.round(hours * 10) / 10.0)) to t("ч тренировок"),
+            (if (r.volume >= 1000) formatKg(Math.round(r.volume / 100) / 10.0) else "${r.volume.toInt()}") to (if (r.volume >= 1000) t("т поднято") else t("кг поднято")),
             "${r.sets}" to plural(r.sets, "подход", "подхода", "подходов"),
         )
     }
@@ -91,13 +95,13 @@ object MonthCardImage {
 
     /** Рекорды, а без них — питание. Вес, если его показать попросили, всегда помещается. */
     private fun rows(r: MonthReport, hidden: Set<SharePart>): List<Row> = buildList {
-        if (SharePart.WEIGHT !in hidden) r.weight?.let { (a, b) -> add(Row("Вес тела", "${formatKg(b)} кг", formatKg(a))) }
-        if (SharePart.RECORDS !in hidden) r.records.take(3).forEach { add(Row("Рекорд, ${it.name.replaceFirstChar(Char::lowercase)}", "${formatKg(it.weight)} кг", formatKg(it.before))) }
-        if (r.proteinDays > 0) add(Row("Норма белка", days(r.proteinDays)))
-        if (r.waterDays > 0) add(Row("Норма воды", days(r.waterDays)))
+        if (SharePart.WEIGHT !in hidden) r.weight?.let { (a, b) -> add(Row(t("Вес тела"), t("{0} кг", formatKg(b)), formatKg(a))) }
+        if (SharePart.RECORDS !in hidden) r.records.take(3).forEach { add(Row(t("Рекорд, {0}", it.name.uncap()), t("{0} кг", formatKg(it.weight)), formatKg(it.before))) }
+        if (r.proteinDays > 0) add(Row(t("Норма белка"), days(r.proteinDays)))
+        if (r.waterDays > 0) add(Row(t("Норма воды"), days(r.waterDays)))
         if (isEmpty()) {
             val n = r.muscles.count { it.value > 0 }
-            add(Row("Нагрузку получили", "$n ${plural(n, "мышца", "мышцы", "мышц")} из ${MuscleWeek.shown.size}"))
+            add(Row(t("Нагрузку получили"), t("{0} {1} из {2}", n, plural(n, "мышца", "мышцы", "мышц"), MuscleWeek.shown.size)))
         }
     }
 

@@ -1,5 +1,12 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.percent
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
+import com.trenapp.i18n.uncap
+import com.trenapp.i18n.uncapDate
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,12 +96,12 @@ internal fun FoodsPage(day: Long, today: Long) {
     val foods = loaded ?: return
     val me = profile ?: return
 
-    val groups = remember(foods) { foods.groupBy { it.category }.toList().sortedBy { (c, _) -> categoryPlace(c) } }
+    val groups = remember(foods) { foods.groupBy { it.ruCategory }.toList().sortedBy { (c, _) -> categoryPlace(c) } }
     // Последний продукт группы могли убрать: тогда снова видно всё.
     val group = category?.takeIf { c -> groups.any { it.first == c } }
     val needle = searchKey(query.trim())
     val found = remember(foods, needle, group) {
-        (if (needle.isEmpty()) foods else WordSearch.find(foods, needle, { it.name }, { it.category })).filter { group == null || it.category == group }
+        (if (needle.isEmpty()) foods else WordSearch.find(foods, needle, { it.name }, { it.category })).filter { group == null || it.ruCategory == group }
     }
     val pills = rememberLazyListState()
 
@@ -112,32 +119,32 @@ internal fun FoodsPage(day: Long, today: Long) {
                 contentPadding = PaddingValues(horizontal = PagePad, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item { FilterPill("Все", group == null, { category = null }) }
-                items(groups, key = { it.first }) { (c, _) -> FilterPill(c, group == c, { category = if (group == c) null else c }) }
+                item { FilterPill(t("Все"), group == null, { category = null }) }
+                items(groups, key = { it.first }) { (c, _) -> FilterPill(tr(c), group == c, { category = if (group == c) null else c }) }
             }
         }
         item(key = "own") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TonalButton("Свой продукт", { creating = 0 }, icon = Icons.Rounded.Add, compact = true)
-                TonalButton("Из JSON", { creating = 1 }, icon = Icons.Rounded.DataObject, compact = true)
+                TonalButton(t("Свой продукт"), { creating = 0 }, icon = Icons.Rounded.Add, compact = true)
+                TonalButton(t("Из JSON"), { creating = 1 }, icon = Icons.Rounded.DataObject, compact = true)
             }
             Spacer(Modifier.height(8.dp))
         }
         when {
             found.isEmpty() -> item(key = "none") {
                 Text(
-                    "Ничего не нашлось. Попробуйте одно слово из названия или создайте свой продукт по этикетке.",
+                    t("Ничего не нашлось. Попробуйте одно слово из названия или создайте свой продукт по этикетке."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
             needle.isNotEmpty() -> {
-                item(key = "found") { GroupTitle("Найдено: ${found.size}") }
+                item(key = "found") { GroupTitle(t("Найдено: {0}", found.size)) }
                 foodRows("f", found) { opened = it.id }
             }
             else -> groups.filter { group == null || it.first == group }.forEach { (c, list) ->
-                item(key = "c$c") { GroupTitle(c) }
+                item(key = "c$c") { GroupTitle(tr(c)) }
                 foodRows("a", list) { opened = it.id }
             }
         }
@@ -165,8 +172,8 @@ internal fun FoodsPage(day: Long, today: Long) {
             day = entryDay,
             onDismiss = { picked = null },
             note = listOfNotNull(
-                "Запишется в «Спортпит».".takeIf { meal == MealType.SUPPLEMENTS },
-                "Запись за другой день: ${dayTitle(entryDay).replaceFirstChar { it.lowercase() }}.".takeIf { entryDay != today },
+                t("Запишется в «Спортпит».").takeIf { meal == MealType.SUPPLEMENTS },
+                t("Запись за другой день: {0}.", dayTitle(entryDay).uncapDate()).takeIf { entryDay != today },
             ).joinToString(" ").ifEmpty { null },
             meal = if (meal == MealType.SUPPLEMENTS) null else ({ MealRow(meal, plan) { meal = it } }),
             onConfirm = { r ->
@@ -174,9 +181,9 @@ internal fun FoodsPage(day: Long, today: Long) {
                 val to = meal
                 scope.launch {
                     if (r.saveToFood && r.values != null) repo.saveFoodValues(f.id, r.values)
-                    repo.addEntry(entryDay, to, f, r.grams, portion = portionLabel(r.grams, f.servingName, f.servingGrams), values = r.values, at = r.at)
+                    repo.addEntry(entryDay, to, f, r.grams, portion = portionLabel(r.grams, f.ruServingName, f.servingGrams), values = r.values, at = r.at)
                     // Дневник на соседней вкладке: без ответа непонятно, записалось ли.
-                    Toast.makeText(context, "Записано: ${if (to == MealType.SUPPLEMENTS) "спортпит" else plan.title(to).lowercase()}, ${fmt1(r.grams)} г", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, t("Записано: {0}, {1} г", if (to == MealType.SUPPLEMENTS) t("спортпит") else plan.title(to).low(), fmt1(r.grams)), Toast.LENGTH_SHORT).show()
                 }
             },
         )
@@ -184,7 +191,7 @@ internal fun FoodsPage(day: Long, today: Long) {
     creating?.let { mode ->
         FoodFormDialog(
             initial = null,
-            initialName = query.trim().replaceFirstChar { it.uppercase() },
+            initialName = query.trim().cap(),
             initialMode = mode,
             mealTitle = null,
             onDismiss = { creating = null },
@@ -206,7 +213,7 @@ internal fun FoodsPage(day: Long, today: Long) {
     editing?.let { f -> FoodEditDialog(f) { editing = null } }
 }
 
-private fun isSupplement(f: FoodEntity): Boolean = (if (f.seedKey != null) Supplement.forSeedKey(f.seedKey) else Supplement.detect(f.name)) != null
+private fun isSupplement(f: FoodEntity): Boolean = (if (f.seedKey != null) Supplement.forSeedKey(f.seedKey) else Supplement.detect(f.ruName)) != null
 
 private fun categoryPlace(category: String): Int = NutritionRepository.CATEGORY_ORDER.indexOf(category).let { if (it < 0) 99 else it }
 
@@ -222,48 +229,48 @@ private fun FoodSheet(f: FoodEntity, p: UserProfile, onDismiss: () -> Unit, onLo
     AppSheet(
         onDismiss,
         bottom = { close ->
-            PillButton("Записать в дневник", { close(onLog) }, Modifier.fillMaxWidth())
+            PillButton(t("Записать в дневник"), { close(onLog) }, Modifier.fillMaxWidth())
         },
     ) { close ->
         Text(f.name, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Text(
-            "На 100 г" + if (f.servingGrams > 0 && f.servingName.isNotBlank()) ", ${f.servingName} — ${fmt1(f.servingGrams)} г" else "",
+            t("На 100 г") + if (f.servingGrams > 0 && f.servingName.isNotBlank()) t(", {0} — {1} г", f.servingName, fmt1(f.servingGrams)) else "",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
         Row(Modifier.padding(top = 12.dp)) {
             FigureText("${f.kcal.roundToInt()}", Figure.calm, Modifier.weight(1f, fill = false).alignByBaseline())
-            Text("ккал", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.alignByBaseline().padding(start = 6.dp))
+            Text(t("ккал"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.alignByBaseline().padding(start = 6.dp))
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOfNotNull(
-                f.protein to "белки", f.fat to "жиры", f.carbs to "углеводы",
-                (f.fiber to "клетчатка").takeIf { f.fiber > 0 },
+                f.protein to t("белки"), f.fat to t("жиры"), f.carbs to t("углеводы"),
+                (f.fiber to t("клетчатка")).takeIf { f.fiber > 0 },
             ).forEach { (v, label) ->
                 Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Text("${fmt1(v)} г", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                    Text(t("{0} г", fmt1(v)), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                     Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 }
             }
         }
-        HeadLine("Витамины и минералы", if (rich.isEmpty()) "" else "доля нормы на день", MaterialTheme.typography.titleMedium, Modifier.padding(top = 22.dp))
+        HeadLine(t("Витамины и минералы"), if (rich.isEmpty()) "" else t("доля нормы на день"), MaterialTheme.typography.titleMedium, Modifier.padding(top = 22.dp))
         // Одну строку ради «Ещё 1» не прячем.
         val fold = rich.size > SHOWN + 1
         (if (fold && !all) rich.take(SHOWN) else rich).forEach { (m, v, share) ->
             Column(Modifier.padding(top = 10.dp).semantics(mergeDescendants = true) {}) {
-                HeadLine(m.title, "${m.amountOf(v)}, $share %", MaterialTheme.typography.bodyMedium)
+                HeadLine(m.title, "${m.amountOf(v)}, ${percent(share)}", MaterialTheme.typography.bodyMedium)
                 QuietLine(share / 100f, KcalLine, Modifier.padding(top = 5.dp))
             }
         }
-        if (fold && !all) QuietLink("Ещё ${rich.size - SHOWN}", { all = true }, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
+        if (fold && !all) QuietLink(t("Ещё {0}", rich.size - SHOWN), { all = true }, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
         val note = when {
-            f.micros.isBlank() -> "У этого продукта не указаны. Их можно добавить вместе с продуктом через «Из JSON»."
-            rich.isEmpty() -> "Каждого меньше $NOTABLE % дневной нормы."
+            f.micros.isBlank() -> t("У этого продукта не указаны. Их можно добавить вместе с продуктом через «Из JSON».")
+            rich.isEmpty() -> t("Каждого меньше {0} % дневной нормы.", NOTABLE)
             rest.isEmpty() || fold && !all -> null
-            else -> "Меньше $NOTABLE %: ${Nutrients.names(rest.map { it.first }).replaceFirstChar { it.lowercase() }}."
+            else -> t("Меньше {0} %: {1}.", NOTABLE, Nutrients.names(rest.map { it.first }).uncap())
         }
         if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 10.dp))
-        QuietLink("Изменить продукт", { close(onEdit) }, Modifier.padding(top = 8.dp).offset(x = (-6).dp))
+        QuietLink(t("Изменить продукт"), { close(onEdit) }, Modifier.padding(top = 8.dp).offset(x = (-6).dp))
     }
 }
 

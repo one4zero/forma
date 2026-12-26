@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.CardGap
 import com.trenapp.ui.components.PanelShape
 import com.trenapp.ui.components.OnCard
@@ -80,7 +81,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun WarmupStage(home: Boolean, onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
     Block(modifier, cardBottom = 6.dp) {
-        FitTitle("Разминка", Figure.small, Modifier.fillMaxWidth().padding(top = onSheet(8.dp)))
+        FitTitle(t("Разминка"), Figure.small, Modifier.fillMaxWidth().padding(top = onSheet(8.dp)))
         Text(
             Warmup.note(home),
             style = MaterialTheme.typography.bodySmall,
@@ -94,8 +95,8 @@ internal fun WarmupStage(home: Boolean, onDone: () -> Unit, onSkip: () -> Unit, 
                     Text(step, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
                 }
             }
-            PillButton("Приступить к упражнениям", onDone, Modifier.fillMaxWidth().padding(top = 6.dp))
-            QuietLink("Начать без разминки", onSkip, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
+            PillButton(t("Приступить к упражнениям"), onDone, Modifier.fillMaxWidth().padding(top = 6.dp))
+            QuietLink(t("Начать без разминки"), onSkip, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
         }
     }
 }
@@ -131,7 +132,7 @@ internal fun RowScope.WorkoutHeader(title: String, w: ActiveWorkout, open: Boole
         Modifier
             .weight(1f)
             .clip(ControlShape)
-            .clickable(role = Role.Button, onClickLabel = if (open) "Скрыть подробности" else "Подробности тренировки", onClick = onToggle)
+            .clickable(role = Role.Button, onClickLabel = if (open) t("Скрыть подробности") else t("Подробности тренировки"), onClick = onToggle)
             .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -174,17 +175,17 @@ private fun StatusLine(w: ActiveWorkout, now: () -> Long) {
     val left = minutesLeft(w, wall)
     OneLine(
         clock(w.activeMs(wall)) + when {
-            w.isPaused -> ", пауза"
+            w.isPaused -> t(", пауза")
             w.exercises.isEmpty() -> ""
-            w.totalSets > 0 && w.doneSets == w.totalSets -> ", всё сделано"
-            else -> ", ещё ≈ $left мин"
+            w.totalSets > 0 && w.doneSets == w.totalSets -> t(", всё сделано")
+            else -> t(", ещё ≈ {0} мин", left)
         },
         MaterialTheme.typography.bodySmall.tabular(),
         Palette.TextSecondary,
     )
 }
 
-private val hourFormat = DateTimeFormatter.ofPattern("H:mm")
+private val hourFormat get() = DateTimeFormatter.ofPattern("H:mm")
 
 private fun hour(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(hourFormat)
 
@@ -197,19 +198,19 @@ internal fun WorkoutDetails(open: Boolean, w: ActiveWorkout, onHide: () -> Unit,
         val rests = remember(w) { w.exercises.flatMap { it.sets }.mapNotNull { s -> s.restSec.takeIf { s.isDone && it > 0 } } }
         val paused = w.session.pausedMs + (w.session.pausedAt?.let { (wall - it).coerceAtLeast(0) } ?: 0L)
         val facts = buildList {
-            add(clock(w.activeMs(wall)) to "идёт, начало в ${hour(w.session.startedAt)}")
-            if (left > 0) add("≈ $left мин" to "осталось, до ${hour(wall + left * 60_000L)}")
-            add("${w.doneSets} из ${w.totalSets}" to "подходов")
-            add("${w.doneExercises} из ${w.exercises.size}" to "упражнений")
-            if (w.volume > 0) add(formatVolume(w.volume) to "поднято")
-            if (rests.isNotEmpty()) add(formatTimer(rests.average().toLong() * 1000) to "отдых в среднем")
-            if (paused >= 1000) add(clock(paused) to "на паузе")
+            add(clock(w.activeMs(wall)) to t("идёт, начало в {0}", hour(w.session.startedAt)))
+            if (left > 0) add(t("≈ {0} мин", left) to t("осталось, до {0}", hour(wall + left * 60_000L)))
+            add(t("{0} из {1}", w.doneSets, w.totalSets) to t("подходов"))
+            add(t("{0} из {1}", w.doneExercises, w.exercises.size) to t("упражнений"))
+            if (w.volume > 0) add(formatVolume(w.volume) to t("поднято"))
+            if (rests.isNotEmpty()) add(formatTimer(rests.average().toLong() * 1000) to t("отдых в среднем"))
+            if (paused >= 1000) add(clock(paused) to t("на паузе"))
         }
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(Palette.Slab)
-                .clickable(onClickLabel = "Скрыть подробности", onClick = onHide)
+                .clickable(onClickLabel = t("Скрыть подробности"), onClick = onHide)
                 .padding(start = StripPad, end = StripPad, top = if (Look.flat) 14.dp else 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -285,7 +286,7 @@ private fun RestStrip(state: RestState, now: () -> Long, onMinus: () -> Unit, on
         )
         Row(Modifier.padding(start = StripPad, end = StripPad, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                OneLine(if (over) "отдых закончился" else "отдых", MaterialTheme.typography.bodySmall, Palette.TextSecondary)
+                OneLine(if (over) t("отдых закончился") else t("отдых"), MaterialTheme.typography.bodySmall, Palette.TextSecondary)
                 // Крупный шрифт на узком экране: кнопки времени уходят под число, а не сжимаются.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -295,14 +296,14 @@ private fun RestStrip(state: RestState, now: () -> Long, onMinus: () -> Unit, on
                         maxLines = 1,
                     )
                     Row {
-                        if (!over) QuietLink("−15", onMinus, Modifier.semantics { contentDescription = "Убавить 15 секунд" }, color = Palette.Ivory)
-                        QuietLink("+15", onPlus, Modifier.semantics { contentDescription = "Добавить 15 секунд" }, color = Palette.Ivory)
+                        if (!over) QuietLink("−15", onMinus, Modifier.semantics { contentDescription = t("Убавить 15 секунд") }, color = Palette.Ivory)
+                        QuietLink("+15", onPlus, Modifier.semantics { contentDescription = t("Добавить 15 секунд") }, color = Palette.Ivory)
                     }
                 }
             }
             Spacer(Modifier.width(8.dp))
             // Лаймовая кнопка на экране одна — «Подход сделан».
-            TonalButton("Начать подход", onStart, compact = true, container = Palette.Field)
+            TonalButton(t("Начать подход"), onStart, compact = true, container = Palette.Field)
         }
     }
 }
@@ -313,10 +314,10 @@ private fun PauseBar(pausedMs: () -> Long, onResume: () -> Unit) {
     Column(Modifier.strip()) {
         Row(Modifier.padding(start = StripPad, end = StripPad, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("пауза", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                Text(t("пауза"), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 Text(clock(pausedMs()), style = Figure.timer.capped().tabular(), color = Palette.Big, maxLines = 1)
             }
-            PillButton("Продолжить", onResume, compact = true)
+            PillButton(t("Продолжить"), onResume, compact = true)
         }
     }
 }

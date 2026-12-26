@@ -1,5 +1,8 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.data.db.WorkoutSetEntity
 import com.trenapp.data.model.Equipment
 import com.trenapp.data.model.TrackType
@@ -75,16 +78,16 @@ object Progression {
             if (ctx.fastingNow) {
                 // В пост без воды долгое кардио обезвоживает: спокойно и коротко.
                 val minutes = minOf(lastMin ?: repsMin, FAST_CARDIO_MIN)
-                return Suggestion(null, List(count) { minutes }, "Пост: спокойный темп, не дольше $FAST_CARDIO_MIN минут")
+                return Suggestion(null, List(count) { minutes }, t("Пост: спокойный темп, не дольше {0} минут", FAST_CARDIO_MIN))
             }
             return Suggestion(
                 weight = null,
                 // Время в программе подняли: прошлые минуты его не перебивают.
                 reps = List(count) { maxOf(lastMin ?: 0, repsMin) },
                 message = when {
-                    lastMin == null -> "Спокойный темп, можно говорить"
-                    params.isNotEmpty() -> "В прошлый раз $lastMin мин, $params"
-                    else -> "В прошлый раз $lastMin мин"
+                    lastMin == null -> t("Спокойный темп, можно говорить")
+                    params.isNotEmpty() -> t("В прошлый раз {0} мин, {1}", lastMin, params)
+                    else -> t("В прошлый раз {0} мин", lastMin)
                 },
             )
         }
@@ -103,25 +106,25 @@ object Progression {
                 weight = null,
                 reps = List(count) { target },
                 message = when {
-                    best == null -> "Держите ровную линию тела"
-                    ctx.fastingNow -> "Пост: держим $target сек, без отказа"
-                    after != null -> "Последний раз ${gapText(ctx.gapDays)}, было $best сек: начните с $target сек, без отказа"
-                    else -> "В прошлый раз $best сек, цель $target сек"
+                    best == null -> t("Держите ровную линию тела")
+                    ctx.fastingNow -> t("Пост: держим {0} сек, без отказа", target)
+                    after != null -> t("Последний раз {0}, было {1} сек: начните с {2} сек, без отказа", gapText(ctx.gapDays), best, target)
+                    else -> t("В прошлый раз {0} сек", best) + "\n" + t("Цель {0} сек", target)
                 },
             )
         }
 
         val bodyweight = exercise.trackType == TrackType.BODYWEIGHT_REPS || (ctx.noWeight && last.all { it.weight == 0.0 })
         if (last.isEmpty() && start != null && !bodyweight) {
-            val hand = if (StartingWeights.perHand(exercise)) " в каждой руке" else ""
+            val hand = if (StartingWeights.perHand(exercise)) t(" в каждой руке") else ""
             return Suggestion(
                 weight = start,
                 reps = List(count) { repsMin },
-                message = "Первый раз: ориентир ${formatKg(start)} кг$hand по вашему весу и опыту. " +
+                message = t("Первый раз: ориентир {0} кг{1} по вашему весу и опыту. ", formatKg(start), hand) +
                     if (reentry) {
-                        "После перерыва оставляйте 3–4 повтора в запасе"
+                        t("После перерыва оставляйте 3–4 повтора в запасе")
                     } else {
-                        "Если в запасе больше 3 повторов, прибавьте; если меньше 1, сбавьте"
+                        t("Если в запасе больше 3 повторов, прибавьте; если меньше 1, сбавьте")
                     },
             )
         }
@@ -130,9 +133,9 @@ object Progression {
                 weight = null,
                 reps = List(count) { repsMin },
                 message = if (reentry) {
-                    "Первый раз после перерыва: без отягощения, остановитесь за 3–4 повтора до отказа"
+                    t("Первый раз после перерыва: без отягощения, остановитесь за 3–4 повтора до отказа")
                 } else {
-                    "Первый раз: без отягощения, остановитесь за 1–2 повтора до отказа. Запишите, сколько получилось"
+                    t("Первый раз: без отягощения, остановитесь за 1–2 повтора до отказа. Запишите, сколько получилось")
                 },
             )
         }
@@ -141,9 +144,9 @@ object Progression {
                 weight = null,
                 reps = List(count) { repsMin },
                 message = if (reentry) {
-                    "Первый раз после перерыва: возьмите вес, с которым остаётся 3–4 повтора в запасе"
+                    t("Первый раз после перерыва: возьмите вес, с которым остаётся 3–4 повтора в запасе")
                 } else {
-                    "Первый раз: подберите вес, с которым остаётся 2–3 повтора в запасе"
+                    t("Первый раз: подберите вес, с которым остаётся 2–3 повтора в запасе")
                 },
             )
         }
@@ -153,12 +156,12 @@ object Progression {
         val bar = barWeight(exercise, top)
         // Ниже одного шага облегчать некуда: 0 кг на блоке — это уже не упражнение. Без отягощения ноль — обычное дело.
         val floor = if (bodyweight) 0.0 else maxOf(bar, minOf(step, top))
-        val summary = ((if (ctx.afterDeload) "До разгрузки: " else "В прошлый раз: ") + describe(last, bodyweight)).removeSuffix(".")
+        val summary = ((if (ctx.afterDeload) t("До разгрузки: ") else t("В прошлый раз: ")) + describe(last, bodyweight)).removeSuffix(".")
 
         if (ctx.carried && top > 0 && (ctx.noWeight || exercise.trackType == TrackType.BODYWEIGHT_REPS)) {
             val easy = afterBreak(ctx.gapDays) != null || ctx.deload != null || ctx.fastingNow
             val goal = if (easy) repsMin else repsMax
-            return Suggestion(0.0, List(count) { goal }, "$summary. Сегодня без веса: ${if (easy) "$goal повторов, без отказа" else "до $goal повторов, с запасом в 1–2"}")
+            return Suggestion(0.0, List(count) { goal }, t("{0}. Сегодня без веса: {1}", summary, if (easy) t("{0} повторов, без отказа", goal) else t("до {0} повторов, с запасом в 1–2", goal)))
         }
         afterBreak(ctx.gapDays)?.takeIf { top > 0 || bodyweight }?.let { part ->
             val w = if (top > 0) maxOf(Plateau.floorTo(top * part, step), floor) else top
@@ -167,35 +170,35 @@ object Progression {
             return Suggestion(
                 w, List(count) { reps },
                 if (top > 0) {
-                    "Последний раз $ago, было ${formatKg(top)} кг. Начните с ${formatKg(w)} кг, без отказа: вес вернётся быстро"
+                    t("Последний раз {0}, было {1} кг. Начните с {2} кг, без отказа: вес вернётся быстро", ago, formatKg(top), formatKg(w))
                 } else {
-                    "Последний раз $ago. Начните с $reps повторов, без отказа"
+                    t("Последний раз {0}. Начните с {1} повторов, без отказа", ago, reps)
                 },
             )
         }
         ctx.rangeStart?.takeIf { it > 0 }?.let { w ->
-            return Suggestion(w, List(count) { repsMin }, "${if (ctx.rangeBack) "Снова" else "Новый диапазон"} ${rangeText(repsMin, repsMax)}: начните с ${formatKg(w)} кг")
+            return Suggestion(w, List(count) { repsMin }, t("{0} {1}: начните с {2} кг", if (ctx.rangeBack) t("Снова") else t("Новый диапазон"), rangeText(repsMin, repsMax), formatKg(w)))
         }
         ctx.deload?.let { kind ->
-            val title = if (kind == DeloadKind.WEEK) "Лёгкая неделя" else "Разгрузка"
+            val title = if (kind == DeloadKind.WEEK) t("Лёгкая неделя") else t("Разгрузка")
             if (top <= 0) {
                 val reps = (last.map { it.reps }.average().toInt() - 3).coerceAtLeast(repsMin.coerceAtMost(5))
-                return Suggestion(top, List(count) { reps }, "$title: $reps повторов, на 3 меньше обычного, без отказа")
+                return Suggestion(top, List(count) { reps }, t("{0}: {1} повторов, на 3 меньше обычного, без отказа", title, reps))
             }
             val w = maxOf(Plateau.deloadWeight(top, step), floor)
             // Лёгкие гантели: на шаг меньше — это уже минус треть. Тогда вес прежний, а повторов меньше.
             if (w >= top || (!bodyweight && w < top * LIGHTER)) {
                 val reps = (repsMin - 2).coerceAtLeast(3)
-                return Suggestion(top, List(count) { reps }, "$title: ${formatKg(top)} кг на $reps повторов, без отказа")
+                return Suggestion(top, List(count) { reps }, t("{0}: {1} кг на {2} повторов, без отказа", title, formatKg(top), reps))
             }
-            return Suggestion(w, List(count) { repsMin }, "$title: ${formatKg(w)} кг вместо ${formatKg(top)}, без отказа. Потом снова ${formatKg(top)} кг")
+            return Suggestion(w, List(count) { repsMin }, t("{0}: {1} кг вместо {2}, без отказа. Потом снова {2} кг", title, formatKg(w), formatKg(top)))
         }
         if (!bodyweight && top == 0.0) {
             // Вес не записали: прибавлять не от чего, иначе подсказка предложит 2,5 кг на штангу.
             return Suggestion(
                 weight = null,
                 reps = List(count) { repsMin },
-                message = "$summary. Вес не был записан: укажите его, тогда появятся подсказки",
+                message = t("{0}. Вес не был записан: укажите его, тогда появятся подсказки", summary),
             )
         }
         val atTop = last.filter { it.weight == top }
@@ -204,16 +207,16 @@ object Progression {
         val mostlyBelowMin = lastReps.count { it < repsMin } * 2 > lastReps.size
         // После перерыва вес тоже растёт, если верх диапазона взят: так он и возвращается
         // постепенно. Меньше подходов и запас повторов задаются отдельно.
-        val reserve = if (reentry) ", без отказа" else ""
+        val reserve = if (reentry) t(", без отказа") else ""
         val sameReps = List(count) { i -> (lastReps.getOrNull(i) ?: lastReps.last()).coerceIn(repsMin, repsMax) }
 
         // Пост: сил и воды меньше, прибавлять не время. Держим вес и повторы с запасом.
         if (ctx.fastingNow && !mostlyBelowMin) {
-            return Suggestion(top, sameReps, "$summary. Пост: держим ${if (top > 0) formatKg(top) + " кг" else "результат"}, 2–3 повтора в запасе")
+            return Suggestion(top, sameReps, t("{0}. Пост: держим {1}, 2–3 повтора в запасе", summary, if (top > 0) formatKg(top) + t(" кг") else t("результат")))
         }
         // Недобор в пост — не повод снижать вес.
         if (ctx.lastFasting && mostlyBelowMin) {
-            return Suggestion(top, List(count) { repsMin }, "$summary. Это было в пост: вес оставляем, доберите до $repsMin повторов")
+            return Suggestion(top, List(count) { repsMin }, t("{0}. Это было в пост: вес оставляем, доберите до {1} повторов", summary, repsMin))
         }
         val heldBefore = ctx.previous.isNotEmpty() && ctx.previous.maxOf { it.weight } == top &&
             ctx.previous.filter { it.weight == top }.all { it.reps >= repsMax }
@@ -222,15 +225,15 @@ object Progression {
                 // Через ступень — только когда это не больше десятой части: с гантелей 6 кг сразу на 10 не перейти.
                 val far = 2 * step <= top * 0.1 + 1e-9
                 val next = if (far) top + 2 * step else top + step
-                return Suggestion(next, List(count) { repsMin }, "$summary. Было легко: ${if (far) "сразу " else ""}${formatKg(next)} кг на $repsMin+ повторов$reserve")
+                return Suggestion(next, List(count) { repsMin }, t("{0}. Было легко: {1}{2} кг на {3}+ повторов{4}", summary, if (far) t("сразу ") else "", formatKg(next), repsMin, reserve))
             } else if (!allAtMax && !mostlyBelowMin) {
                 val reps = List(count) { i -> ((lastReps.getOrNull(i) ?: lastReps.last()) + 2).coerceIn(repsMin, repsMax) }
-                return Suggestion(top, reps, "$summary. Было легко: на 2 повтора больше")
+                return Suggestion(top, reps, t("{0}. Было легко: на 2 повтора больше", summary))
             }
             Effort.HARD -> if (allAtMax && !heldBefore) {
-                return Suggestion(top, List(count) { repsMax }, "$summary. Верх взят, но было тяжело: закрепите ${if (top > 0) formatKg(top) + " кг" else "результат"} ещё раз")
+                return Suggestion(top, List(count) { repsMax }, t("{0}. Верх взят, но было тяжело: закрепите {1} ещё раз", summary, if (top > 0) formatKg(top) + t(" кг") else t("результат")))
             } else if (!allAtMax && !mostlyBelowMin) {
-                return Suggestion(top, sameReps, "$summary. Было тяжело: повторите результат чисто, без отказа")
+                return Suggestion(top, sameReps, t("{0}. Было тяжело: повторите результат чисто, без отказа", summary))
             }
             else -> Unit
         }
@@ -242,14 +245,14 @@ object Progression {
                         weight = top,
                         reps = List(count) { repsMax },
                         message = "$summary. " + when {
-                            exercise.equipment == Equipment.BAND -> "Верх диапазона взят: возьмите резинку туже или короче"
+                            exercise.equipment == Equipment.BAND -> t("Верх диапазона взят: возьмите резинку туже или короче")
                             // Два раза подряд: верх не случайный, ступень пройдена.
-                            ctx.harder != null && ctx.effort == Effort.EASY -> "Было легко: пора заменить на «${ctx.harder}»"
-                            ctx.harder != null && heldBefore -> "Верх взят дважды: пора заменить на «${ctx.harder}»"
-                            ctx.harder != null -> "Верх диапазона взят: повторите так же ещё раз, потом возьмите «${ctx.harder}»"
-                            ctx.noWeight -> "Верх диапазона взят: наденьте рюкзак с водой или замедлите опускание"
-                            exercise.weightStep > 0 -> "Верх диапазона взят: добавьте отягощение ${formatKg(step)} кг или замедлите опускание"
-                            else -> "Верх диапазона взят: опускайтесь 3 секунды и держите паузу внизу"
+                            ctx.harder != null && ctx.effort == Effort.EASY -> t("Было легко: пора заменить на «{0}»", ctx.harder)
+                            ctx.harder != null && heldBefore -> t("Верх взят дважды: пора заменить на «{0}»", ctx.harder)
+                            ctx.harder != null -> t("Верх диапазона взят: повторите так же ещё раз, потом возьмите «{0}»", ctx.harder)
+                            ctx.noWeight -> t("Верх диапазона взят: наденьте рюкзак с водой или замедлите опускание")
+                            exercise.weightStep > 0 -> t("Верх диапазона взят: добавьте отягощение {0} кг или замедлите опускание", formatKg(step))
+                            else -> t("Верх диапазона взят: опускайтесь 3 секунды и держите паузу внизу")
                         },
                     )
                 } else {
@@ -257,8 +260,8 @@ object Progression {
                     Suggestion(
                         weight = next,
                         reps = List(count) { repsMin },
-                        message = "$summary. Прибавьте вес: ${formatKg(next)} кг на $repsMin+ повторов$reserve" +
-                            if (ctx.home) ". Тяжелее нет — опускайте 3 секунды" else "",
+                        message = t("{0}. Прибавьте вес: {1} кг на {2}+ повторов{3}", summary, formatKg(next), repsMin, reserve) +
+                            if (ctx.home) t(". Тяжелее нет — опускайте 3 секунды") else "",
                     )
                 }
             }
@@ -275,9 +278,9 @@ object Progression {
                     weight = down,
                     reps = List(count) { repsMin },
                     message = if (down < top) {
-                        "$summary. Вес был тяжеловат: ${formatKg(down)} кг и чистая техника"
+                        t("{0}. Вес был тяжеловат: {1} кг и чистая техника", summary, formatKg(down))
                     } else {
-                        "$summary. Оставьте вес и доберите повторы до $repsMin"
+                        t("{0}. Оставьте вес и доберите повторы до {1}", summary, repsMin)
                     },
                 )
             }
@@ -285,9 +288,9 @@ object Progression {
                 weight = top,
                 reps = List(count) { i -> ((lastReps.getOrNull(i) ?: lastReps.last()) + 1).coerceIn(repsMin, repsMax) },
                 message = if (reentry) {
-                    "$summary. Тот же вес, на повтор больше, без отказа"
+                    t("{0}. Тот же вес, на повтор больше, без отказа", summary)
                 } else {
-                    "$summary. Тот же вес, попробуйте на повтор больше"
+                    t("{0}. Тот же вес, попробуйте на повтор больше", summary)
                 },
             )
         }
@@ -299,7 +302,7 @@ object Progression {
         return if (sameWeight) {
             val w = sets.first().weight
             val reps = sets.joinToString(", ") { it.reps.toString() }
-            if (w == 0.0) "$reps повт." else "${formatKg(w)} кг × $reps"
+            if (w == 0.0) t("{0} повт.", reps) else t("{0} кг × {1}", formatKg(w), reps)
         } else {
             sets.joinToString(", ") { "${formatKg(it.weight)}×${it.reps}" }
         }
@@ -314,7 +317,7 @@ object Progression {
 
     private fun gapText(days: Int): String {
         val months = (days / 30).coerceAtLeast(2)
-        return "${if (months > 12) "больше года" else "$months ${ruPlural(months, "месяц", "месяца", "месяцев")}"} назад"
+        return t("{0} назад", if (months > 12) t("больше года") else "$months ${plural(months, "месяц", "месяца", "месяцев")}")
     }
 
     /** Легче пустого грифа штангу не сделать. Кто пишет только блины (вес меньше грифа), того не трогаем. */
@@ -338,5 +341,8 @@ object Progression {
 
 fun formatKg(w: Double): String {
     val rounded = (w * 100).roundToInt() / 100.0
-    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString().replace('.', ',')
+    return if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString().replace('.', I18n.comma)
 }
+
+/** «12 повт.»; один повтор в английском стоит в другом числе. */
+fun repsText(n: Int): String = if (n == 1) t("1 повт.") else t("{0} повт.", n)

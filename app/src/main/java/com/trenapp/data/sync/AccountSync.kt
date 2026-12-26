@@ -1,5 +1,6 @@
 package com.trenapp.data.sync
 
+import com.trenapp.i18n.t
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.pm.PackageManager
@@ -151,9 +152,9 @@ class AccountSync(
             if (current()) _state.update { it.copy(running = false) }
             throw e
         } catch (e: CloudException.NoAccount) {
-            lose("Аккаунт удалён. Записи остались на этом телефоне", ::current)
+            lose(t("Аккаунт удалён. Записи остались на этом телефоне"), ::current)
         } catch (e: CloudException.SignedOut) {
-            lose("Вход больше не действует. Войдите снова", ::current)
+            lose(t("Вход больше не действует. Войдите снова"), ::current)
         } catch (e: Exception) {
             // Профиля ещё нет — телефон новый, и ждали мы загрузки, а не отправки.
             explain(e, if (profile.profile.first().onboarded) SAVED else NOT_LOADED)
@@ -200,7 +201,7 @@ class AccountSync(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return SignIn.Failed(explain(e, "Попробуйте войти ещё раз"))
+            return SignIn.Failed(explain(e, t("Попробуйте войти ещё раз")))
         }
         if (store.owner.isNotEmpty() && store.owner != session.uid) return SignIn.OtherAccount(session, again = session.email == store.ownerEmail)
         confirm(session)
@@ -259,8 +260,8 @@ class AccountSync(
     suspend fun delete(googleToken: String): String {
         job?.cancel()
         return mutex.withLock {
-            val mine = store.session ?: return "Вы уже вышли из аккаунта"
-            val other = "Это другой аккаунт. Выберите ${mine.email}"
+            val mine = store.session ?: return t("Вы уже вышли из аккаунта")
+            val other = t("Это другой аккаунт. Выберите {0}", mine.email)
             val session = try {
                 withContext(Dispatchers.IO) { cloud.signIn(googleToken, create = false) }
             } catch (e: CancellationException) {
@@ -268,9 +269,9 @@ class AccountSync(
             } catch (e: CloudException.NoAccount) {
                 if (emailOf(googleToken) != mine.email) return other
                 forget()
-                return "Аккаунт уже удалён. Записи остались на этом телефоне"
+                return t("Аккаунт уже удалён. Записи остались на этом телефоне")
             } catch (e: Exception) {
-                return explain(e, "Аккаунт не удалён, попробуйте ещё раз")
+                return explain(e, t("Аккаунт не удалён, попробуйте ещё раз"))
             }
             if (session.uid != mine.uid) return other
             // Выходим до удаления: если оно оборвётся на середине, телефон не должен отправить всё обратно или
@@ -285,7 +286,7 @@ class AccountSync(
                     cloud.deleteUser(session)
                 }
                 if (store.session == null) store.lost = null
-                "Аккаунт и записи на сервере удалены"
+                t("Аккаунт и записи на сервере удалены")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -304,13 +305,13 @@ class AccountSync(
 
     /** @param then что с записями или что делать дальше */
     private fun explain(e: Exception, then: String): String = when (e) {
-        is IOException -> "Нет связи с сервером. $then"
-        is CloudException.Quota -> "Сервер сегодня перегружен. $then"
-        is CloudException.Conflict -> "Другой телефон сейчас тоже синхронизируется. Попробуйте ещё раз"
-        is CloudException.TokenExpired -> "Сервер не принял вход. Проверьте, верно ли идут часы телефона"
-        is CloudException.Refused -> "Сервер пока не принимает записи этого аккаунта. Они остались на телефоне, попробуйте позже"
-        is CloudException.Failed -> "Сервер ответил ошибкой ${e.code}: ${e.message}. $then"
-        else -> "Не получилось: ${e.message ?: e.javaClass.simpleName}"
+        is IOException -> t("Нет связи с сервером. {0}", then)
+        is CloudException.Quota -> t("Сервер сегодня перегружен. {0}", then)
+        is CloudException.Conflict -> t("Другой телефон сейчас тоже синхронизируется. Попробуйте ещё раз")
+        is CloudException.TokenExpired -> t("Сервер не принял вход. Проверьте, верно ли идут часы телефона")
+        is CloudException.Refused -> t("Сервер пока не принимает записи этого аккаунта. Они остались на телефоне, попробуйте позже")
+        is CloudException.Failed -> t("Сервер ответил ошибкой {0}: {1}. {2}", e.code, e.message, then)
+        else -> t("Не получилось: {0}", e.message ?: e.javaClass.simpleName)
     }
 
     private inner class Home : SyncHome {
@@ -328,11 +329,11 @@ class AccountSync(
         /** Пауза после правки: подход за подходом не должен гонять сеть. */
         const val PAUSE_MS = 8_000L
 
-        const val SAVED = "Записи сохранены на телефоне и уйдут, когда вы откроете приложение со связью"
+        val SAVED: String get() = t("Записи сохранены на телефоне и уйдут, когда вы откроете приложение со связью")
 
-        const val NOT_LOADED = "Записи из аккаунта ещё не загрузились. Попробуйте ещё раз чуть позже"
+        val NOT_LOADED: String get() = t("Записи из аккаунта ещё не загрузились. Попробуйте ещё раз чуть позже")
 
-        const val UNFINISHED = "Удаление не закончено, часть записей могла остаться на сервере. Войдите в этот аккаунт ещё раз и повторите удаление"
+        val UNFINISHED: String get() = t("Удаление не закончено, часть записей могла остаться на сервере. Войдите в этот аккаунт ещё раз и повторите удаление")
 
         /** Открыли снова так скоро — забирать ещё нечего. */
         const val FRESH_MS = 60_000L

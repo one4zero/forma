@@ -1,5 +1,7 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.DayKcal
 import com.trenapp.data.db.DayWater
 import com.trenapp.data.db.SessionSummary
@@ -8,12 +10,15 @@ import java.time.ZoneId
 import kotlin.math.abs
 
 /** За какой срок считать средние в календаре. [days] null — срок задаётся иначе. */
-enum class StatPeriod(val title: String, val days: Long?) {
-    WEEK("Неделя", 7),
-    MONTH("Месяц", 30),
-    QUARTER("3 месяца", 90),
-    ALL("Всё время", null),
-    CUSTOM("Свой период", null),
+enum class StatPeriod(private val ruTitle: String, val days: Long?) {
+    WEEK(k("Неделя"), 7),
+    MONTH(k("Месяц"), 30),
+    QUARTER(k("3 месяца"), 90),
+    ALL(k("Всё время"), null),
+    CUSTOM(k("Свой период"), null),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /** Дни с [from] по [to] включительно (epochDay). */

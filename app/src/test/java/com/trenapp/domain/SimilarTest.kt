@@ -83,7 +83,7 @@ class SimilarTest {
     fun `the exercise number follows the order they were started in, not the place in the list`() {
         // Сделали 1-е и 7-е, теперь выбрали 6-е: для человека оно третье.
         val w = ActiveWorkout(
-            WorkoutSessionEntity(id = 1, title = "День", startedAt = 0),
+            WorkoutSessionEntity(id = 1, ruTitle = "День", startedAt = 0),
             listOf(we(0, 100, 200), we(1, null), we(2, null), we(3, null), we(4, null), we(5, null, null), we(6, 300), we(7, null)),
         )
         assertEquals(3, w.ordinal(w.exercises[5]))

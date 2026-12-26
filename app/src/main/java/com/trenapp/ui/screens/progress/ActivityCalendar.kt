@@ -1,5 +1,11 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.Lang
+import com.trenapp.i18n.k
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +57,6 @@ import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.HeaderButton
 import com.trenapp.ui.components.Slab
 import com.trenapp.ui.components.StatTile
-import com.trenapp.ui.plural
 import com.trenapp.ui.components.listEnd
 import com.trenapp.ui.components.onSheet
 import com.trenapp.ui.theme.Look
@@ -68,11 +73,14 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-enum class CalendarMode(val title: String) {
-    TRAINING("Тренировки"),
-    FOOD("Питание"),
-    WATER("Вода"),
-    SUPPLEMENTS("Добавки"),
+enum class CalendarMode(private val ruTitle: String) {
+    TRAINING(k("Тренировки")),
+    FOOD(k("Питание")),
+    WATER(k("Вода")),
+    SUPPLEMENTS(k("Добавки")),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /** За сколько дней назад искать приёмы, чтобы посчитать «дней подряд». */
@@ -88,8 +96,8 @@ private const val KCAL_PER_KG_FAT = 7700.0
 /** Сколько недель показывает график посещаемости. */
 private const val WEEKS_IN_CHART = 8
 
-private val ru = Locale.forLanguageTag("ru")
-private val weekStartFormat = DateTimeFormatter.ofPattern("d.MM", ru)
+private val ru get() = I18n.locale
+private val weekStartFormat get() = DateTimeFormatter.ofPattern(if (I18n.lang == Lang.EN) "d/MM" else "d.MM", ru)
 
 /**
  * Календарь: сверху месяц и сетка, ниже показатели за месяц с графиком и средние показатели.
@@ -216,7 +224,7 @@ internal fun CalendarPage(
                 )
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Legend(mode, Modifier.weight(1f))
-                    if (month != currentMonth) HeaderButton("Сегодня", { turn(((currentMonth.year * 12 + currentMonth.monthValue - 1) - monthKey)) })
+                    if (month != currentMonth) HeaderButton(t("Сегодня"), { turn(((currentMonth.year * 12 + currentMonth.monthValue - 1) - monthKey)) })
                 }
                 if (mode == CalendarMode.SUPPLEMENTS && kinds.size > 1) {
                     Spacer(Modifier.height(10.dp))
@@ -225,7 +233,7 @@ internal fun CalendarPage(
             }
 
             Slab(Modifier.padding(top = onSheet(10.dp))) {
-                Text("За месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(t("За месяц"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Spacer(Modifier.height(12.dp))
                 when (mode) {
                     CalendarMode.TRAINING -> {
@@ -280,7 +288,7 @@ internal fun CalendarPage(
                 }
                 when (mode) {
                     CalendarMode.TRAINING -> {
-                        ChartTitle("Тренировки по неделям", "пунктир — план $planPerWeek")
+                        ChartTitle(t("Тренировки по неделям"), t("пунктир — план {0}", planPerWeek))
                         val counts = IntArray(WEEKS_IN_CHART)
                         recent.forEach { s ->
                             val d = Instant.ofEpochMilli(s.startedAt).atZone(zone).toLocalDate()
@@ -294,7 +302,7 @@ internal fun CalendarPage(
                                 Bar(
                                     value = counts[w].toFloat(),
                                     color = if (counts[w] >= plan) Palette.Ivory else Palette.Ivory.copy(alpha = 0.4f),
-                                    label = if (w == WEEKS_IN_CHART - 1) "эта" else weeksStart.plusWeeks(w.toLong()).format(weekStartFormat),
+                                    label = if (w == WEEKS_IN_CHART - 1) t("эта") else weeksStart.plusWeeks(w.toLong()).format(weekStartFormat),
                                 )
                             },
                             target = plan.toFloat(),
@@ -302,7 +310,7 @@ internal fun CalendarPage(
                         )
                     }
                     CalendarMode.FOOD -> if (kcalByDay.keys.any { it < todayEpoch }) {
-                        ChartTitle("Разница с нормой по дням")
+                        ChartTitle(t("Разница с нормой по дням"))
                         DeltaBars(
                             bars = (1..days).map { d ->
                                 val epoch = month.atDay(d).toEpochDay()
@@ -310,13 +318,13 @@ internal fun CalendarPage(
                                 val delta = if (epoch >= todayEpoch) null else kcalByDay[epoch]?.let { (it.kcal - kcalTarget).toFloat() }
                                 Bar(value = delta, color = kcalColor(delta, kcalTarget), label = dayLabel(d))
                             },
-                            normLabel = "норма $kcalTarget ккал",
+                            normLabel = t("норма {0} ккал", kcalTarget),
                             selected = selectedIndex,
                             onSelect = selectByIndex,
                         )
                     }
                     CalendarMode.WATER -> if (waterByDay.isNotEmpty()) {
-                        ChartTitle("Выпито по дням", "пунктир — норма ${formatLiters(waterTarget)}")
+                        ChartTitle(t("Выпито по дням"), t("пунктир — норма {0}", formatLiters(waterTarget)))
                         LevelBars(
                             bars = (1..days).map { d ->
                                 val ml = waterByDay[month.atDay(d).toEpochDay()]
@@ -332,7 +340,7 @@ internal fun CalendarPage(
                         )
                     }
                     CalendarMode.SUPPLEMENTS -> if (intakes.isNotEmpty()) {
-                        ChartTitle("Как принимали")
+                        ChartTitle(t("Как принимали"))
                         SupplementBreakdown(intakes, kinds)
                     }
                 }
@@ -356,10 +364,10 @@ private fun ChartTitle(text: String, note: String? = null) {
 @Composable
 internal fun Legend(mode: CalendarMode, modifier: Modifier = Modifier) {
     val items = when (mode) {
-        CalendarMode.TRAINING -> listOf(Palette.Ivory to "была тренировка")
-        CalendarMode.FOOD -> listOf(Palette.Protein to "меньше нормы", Palette.Ivory to "в норме", Palette.Fat to "больше")
-        CalendarMode.WATER -> listOf(Palette.Water to "норма выпита", Palette.Water.copy(alpha = 0.4f) to "часть нормы")
-        CalendarMode.SUPPLEMENTS -> listOf(SupplementColor to "был приём", Palette.Ivory to "тренировка")
+        CalendarMode.TRAINING -> listOf(Palette.Ivory to t("была тренировка"))
+        CalendarMode.FOOD -> listOf(Palette.Protein to t("меньше нормы"), Palette.Ivory to t("в норме"), Palette.Fat to t("больше"))
+        CalendarMode.WATER -> listOf(Palette.Water to t("норма выпита"), Palette.Water.copy(alpha = 0.4f) to t("часть нормы"))
+        CalendarMode.SUPPLEMENTS -> listOf(SupplementColor to t("был приём"), Palette.Ivory to t("тренировка"))
     }
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEach { (color, text) ->
@@ -396,22 +404,22 @@ private fun TrainingSummary(trainedDays: Int, sessions: Int, daysPerWeek: Int, c
         .coerceAtLeast(trainedDays)
     if (plannedSoFar == 0) {
         Text(
-            "В этом месяце программы ещё не было.",
+            t("В этом месяце программы ещё не было."),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
         )
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile("$sessions", plural(sessions, "тренировка", "тренировки", "тренировок") + " за месяц", Modifier.weight(1f))
-        StatTile("$trainedDays из $plannedSoFar", if (YearMonth.from(today) == month) "дней по плану на сегодня" else "дней по плану", Modifier.weight(1f))
+        StatTile("$sessions", t("{0} за месяц", plural(sessions, "тренировка", "тренировки", "тренировок")), Modifier.weight(1f))
+        StatTile(t("{0} из {1}", trainedDays, plannedSoFar), if (YearMonth.from(today) == month) t("дней по плану на сегодня") else t("дней по плану"), Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
     Meter(trainedDays / plannedSoFar.toFloat(), Palette.Ivory, height = 6.dp)
     Spacer(Modifier.height(6.dp))
     Text(
-        "За месяц по плану $planned ${plural(planned, "тренировка", "тренировки", "тренировок")}" +
-            if (countFrom > month.atDay(1)) ", считая с ${countFrom.format(DateTimeFormatter.ofPattern("d MMMM", ru))}." else ".",
+        t("За месяц по плану {0} {1}", planned, plural(planned, "тренировка", "тренировки", "тренировок")) +
+            if (countFrom > month.atDay(1)) t(", считая с {0}.", countFrom.format(DateTimeFormatter.ofPattern("d MMMM", ru))) else ".",
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextHint,
     )
@@ -422,11 +430,11 @@ private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, m
     if (days.isEmpty()) {
         Text(
             if (past) {
-                "В этом месяце еда не записана."
+                t("В этом месяце еда не записана.")
             } else if (todayLogged) {
-                "Итог за месяц появится завтра: сегодняшний день ещё не закончился. Норма $target ккал в день."
+                t("Итог за месяц появится завтра: сегодняшний день ещё не закончился. Норма {0} ккал в день.", target)
             } else {
-                "Записывайте еду в разделе «Питание», и здесь появится разница с нормой за каждый день."
+                t("Записывайте еду в разделе «Питание», и здесь появится разница с нормой за каждый день.")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
@@ -439,11 +447,11 @@ private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, m
     // Вес меняет разница с тем, сколько тело тратит, а не с нормой под цель: в норму похудения дефицит уже заложен.
     val change = days.sumOf { it - maintenance } / KCAL_PER_KG_FAT
     val kg = "%.1f".format(ru, abs(change))
-    val kgSign = if (kg == "0,0") "" else if (change > 0) "+" else "−"
+    val kgSign = if ((abs(change) * 10).roundToInt() == 0) "" else if (change > 0) "+" else "−"
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatTile(
             sign + formatThousands(abs(balance)),
-            "ккал к норме за месяц",
+            t("ккал к норме за месяц"),
             Modifier.weight(1f),
             valueColor = when {
                 balance > target * KCAL_TOLERANCE -> Palette.Fat
@@ -451,21 +459,21 @@ private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, m
                 else -> Palette.Ivory
             },
         )
-        StatTile("$kgSign$kg кг", "к весу примерно", Modifier.weight(1f))
-        StatTile("$inRange из ${days.size}", "дней в норме", Modifier.weight(1f))
+        StatTile(t("{0}{1} кг", kgSign, kg), t("к весу примерно"), Modifier.weight(1f))
+        StatTile(t("{0} из {1}", inRange, days.size), t("дней в норме"), Modifier.weight(1f))
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        "Если записано всё съеденное. Сегодня попадёт в итог, когда день закончится. Норма $target ккал, для веса без изменений нужно $maintenance.",
+        t("Если записано всё съеденное. Сегодня попадёт в итог, когда день закончится. Норма {0} ккал, для веса без изменений нужно {1}.", target, maintenance),
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextHint,
     )
 }
 
 /** 12345 -> «12 345» с узким неразрывным пробелом. */
-internal fun formatThousands(n: Int): String = "%,d".format(ru, n).replace(' ', ' ').replace(',', ' ')
+internal fun formatThousands(n: Int): String = "%,d".format(ru, n).replace('\u00A0', ' ')
 
-internal fun formatLiters(ml: Int): String = "%.1f".format(ru, ml / 1000.0) + " л"
+internal fun formatLiters(ml: Int): String = "%.1f".format(ru, ml / 1000.0) + t(" л")
 
 @Composable
 private fun WaterSummary(waterByDay: Map<Long, Int>, target: Int, past: Boolean) {
@@ -473,9 +481,9 @@ private fun WaterSummary(waterByDay: Map<Long, Int>, target: Int, past: Boolean)
     if (daysWithRecords == 0) {
         Text(
             if (past) {
-                "В этом месяце вода не отмечена."
+                t("В этом месяце вода не отмечена.")
             } else {
-                "Итог за месяц появится завтра или раньше, если норма выпита сегодня. Норма $target мл в день."
+                t("Итог за месяц появится завтра или раньше, если норма выпита сегодня. Норма {0} мл в день.", target)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
@@ -485,10 +493,10 @@ private fun WaterSummary(waterByDay: Map<Long, Int>, target: Int, past: Boolean)
     val reached = waterByDay.values.count { it >= target }
     val avg = waterByDay.values.filter { it > 0 }.average() / 1000.0
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile("$reached из $daysWithRecords", "дней с нормой", Modifier.weight(1f))
+        StatTile(t("{0} из {1}", reached, daysWithRecords), t("дней с нормой"), Modifier.weight(1f))
         StatTile(
-            "${"%.1f".format(ru, avg)} л",
-            "в среднем за день",
+            t("{0} л", "%.1f".format(ru, avg)),
+            t("в среднем за день"),
             Modifier.weight(1f),
             valueColor = if (avg * 1000 >= target) Palette.Water else Palette.Ivory,
         )

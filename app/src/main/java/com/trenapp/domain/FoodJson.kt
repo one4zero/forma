@@ -1,5 +1,8 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.quoted
+import com.trenapp.i18n.t
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -33,9 +36,9 @@ sealed interface FoodJsonResult {
  */
 object FoodJson {
 
-    const val TEMPLATE = """[
+    private const val SHAPE = """[
   {
-    "name": "Творог 5%",
+    "name": "%NAME%",
     "kcal": 121,
     "protein": 17.2,
     "fat": 5,
@@ -51,20 +54,22 @@ object FoodJson {
   }
 ]"""
 
-    private const val MICRO_RULES = "micro — на 100 г, единицы стоят в названиях полей: mcg — микрограммы, mg — миллиграммы. " +
+    val TEMPLATE: String get() = SHAPE.replace("%NAME%", t("Творог 5%"))
+
+    private val MICRO_RULES: String get() = t("micro — на 100 г, единицы стоят в названиях полей: mcg — микрограммы, mg — миллиграммы. " +
         "Для блюда сложи состав продуктов из таблиц (USDA) с учётом готовки. a — ретиноловый эквивалент, pp — ниациновый, " +
-        "b9 — фолаты, epa_dha — сумма EPA и DHA, ala — альфа-линоленовая кислота. Чего совсем не знаешь, то поле пропусти, а не ставь 0."
+        "b9 — фолаты, epa_dha — сумма EPA и DHA, ala — альфа-линоленовая кислота. Чего совсем не знаешь, то поле пропусти, а не ставь 0.")
 
     /** Что копируется кнопкой «Скопировать шаблон»: просьба для ИИ и сам шаблон. */
-    const val PROMPT = "Посчитай КБЖУ, витамины и минералы на 100 г и верни продукты в JSON по шаблону. " +
+    val PROMPT: String get() = t("Посчитай КБЖУ, витамины и минералы на 100 г и верни продукты в JSON по шаблону. " +
         "grams — сколько съедено, если не знаешь — не пиши. Для штучных продуктов добавь piece_g — вес одной штуки, " +
-        "для напитков drink: true.\n" + MICRO_RULES + "\n\n" + TEMPLATE
+        "для напитков drink: true.") + "\n" + MICRO_RULES + "\n\n" + TEMPLATE
 
     const val MAX_ITEMS = 50
 
     /** Просьба дописать витамины продуктам, у которых их ещё нет. Ответ читает [parse], КБЖУ в нём не важны. */
-    fun microRequest(foods: List<FoodDraft>): String = "Допиши этим продуктам витамины и минералы. Верни тот же JSON с теми же " +
-        "названиями и числами, у каждого продукта заполни micro. Поля в нём: " + MICRO_KEYS + ".\n" + MICRO_RULES + "\n\n" +
+    fun microRequest(foods: List<FoodDraft>): String = t("Допиши этим продуктам витамины и минералы. Верни тот же JSON с теми же " +
+        "названиями и числами, у каждого продукта заполни micro. Поля в нём: {0}.", MICRO_KEYS) + "\n" + MICRO_RULES + "\n\n" +
         foods.joinToString(",\n", "[\n", "\n]") { f ->
             "  {\"name\": ${JSONObject.quote(f.name)}, \"kcal\": ${plain(f.kcal)}, \"protein\": ${plain(f.protein)}, \"fat\": ${plain(f.fat)}, " +
                 "\"carbs\": ${plain(f.carbs)}, \"micro\": {}}"
@@ -91,7 +96,7 @@ object FoodJson {
      * пропускаем, чтобы из-за него не пропали остальные
      */
     fun parse(text: String, onlyMicros: Boolean = false): FoodJsonResult {
-        val unreadable = FoodJsonResult.Error("JSON не читается: проверьте скобки, кавычки и запятые.")
+        val unreadable = FoodJsonResult.Error(t("JSON не читается: проверьте скобки, кавычки и запятые."))
         val chunks = ArrayList<List<Any?>>()
         var at = 0
         while (true) {
@@ -118,17 +123,17 @@ object FoodJson {
             at = if (end < 0) start + 1 else end + 1
         }
         if (chunks.isEmpty()) {
-            return if (text.any { it == '[' || it == '{' }) unreadable else FoodJsonResult.Error("Не нашёл JSON. Вставьте объект {…} или список […], как в шаблоне.")
+            return if (text.any { it == '[' || it == '{' }) unreadable else FoodJsonResult.Error(t("Не нашёл JSON. Вставьте объект {…} или список […], как в шаблоне."))
         }
         // Списки без единого объекта рядом с настоящими — тоже текст: сноска «[1]».
         val items = chunks.filter { c -> c.any { it is JSONObject } }.ifEmpty { chunks.take(1) }.flatten()
-        if (items.isEmpty()) return FoodJsonResult.Error("Список пустой.")
-        if (items.size > MAX_ITEMS) return FoodJsonResult.Error("За раз — не больше $MAX_ITEMS продуктов.")
+        if (items.isEmpty()) return FoodJsonResult.Error(t("Список пустой."))
+        if (items.size > MAX_ITEMS) return FoodJsonResult.Error(t("За раз — не больше {0} продуктов.", MAX_ITEMS))
         val out = ArrayList<FoodDraft>(items.size)
         val skipped = ArrayList<String>()
         items.forEachIndexed { i, item ->
-            val label = if (items.size > 1) "Продукт ${i + 1}" else "Продукт"
-            val o = item as? JSONObject ?: return FoodJsonResult.Error("$label: нужен объект {…}.")
+            val label = if (items.size > 1) t("Продукт {0}", i + 1) else t("Продукт")
+            val o = item as? JSONObject ?: return FoodJsonResult.Error(t("{0}: нужен объект {…}.", label))
             val draft = if (onlyMicros) vitamins(o, label) else draft(o, label)
             out += draft.getOrElse {
                 if (!onlyMicros) return FoodJsonResult.Error(it.message.orEmpty())
@@ -160,30 +165,30 @@ object FoodJson {
 
     private fun vitamins(o: JSONObject, label: String): Result<FoodDraft> = runCatching {
         val name = text(o, NAME)?.trim()
-        require(!name.isNullOrBlank()) { "$label: нет названия (name)." }
-        FoodDraft(name, 0.0, 0.0, 0.0, 0.0, micros = micros(o, "«$name»"))
+        require(!name.isNullOrBlank()) { t("{0}: нет названия (name).", label) }
+        FoodDraft(name, 0.0, 0.0, 0.0, 0.0, micros = micros(o, quoted(name)))
     }
 
     private fun draft(o: JSONObject, label: String): Result<FoodDraft> = runCatching {
-        val name = text(o, NAME)?.trim()?.take(80)?.replaceFirstChar { it.uppercase() }
-        require(!name.isNullOrBlank()) { "$label: нет названия (name)." }
-        val who = "«$name»"
+        val name = text(o, NAME)?.trim()?.take(80)?.cap()
+        require(!name.isNullOrBlank()) { t("{0}: нет названия (name).", label) }
+        val who = quoted(name)
         fun need(keys: List<String>, field: String, max: Double): Double {
-            val v = number(o, keys) ?: throw IllegalArgumentException("$who: нет поля $field.")
-            require(v in 0.0..max) { "$who: $field должно быть от 0 до ${max.toInt()}." }
+            val v = number(o, keys) ?: throw IllegalArgumentException(t("{0}: нет поля {1}.", who, field))
+            require(v in 0.0..max) { t("{0}: {1} должно быть от 0 до {2}.", who, field, max.toInt()) }
             return v
         }
         val kcal = need(KCAL, "kcal", 950.0)
         val protein = need(PROTEIN, "protein", 100.0)
         val fat = need(FAT, "fat", 100.0)
         val carbs = need(CARBS, "carbs", 100.0)
-        require(protein + fat + carbs <= 101.0) { "$who: белков, жиров и углеводов вместе больше 100 г на 100 г." }
+        require(protein + fat + carbs <= 101.0) { t("{0}: белков, жиров и углеводов вместе больше 100 г на 100 г.", who) }
         val fiber = number(o, FIBER) ?: 0.0
-        require(fiber in 0.0..100.0) { "$who: fiber должно быть от 0 до 100." }
+        require(fiber in 0.0..100.0) { t("{0}: fiber должно быть от 0 до 100.", who) }
         val piece = number(o, PIECE)?.takeIf { it > 0 }
-        require(piece == null || piece <= 2000) { "$who: piece_g больше 2000 г." }
+        require(piece == null || piece <= 2000) { t("{0}: piece_g больше 2000 г.", who) }
         val grams = number(o, GRAMS)?.takeIf { it > 0 }
-        require(grams == null || grams <= 5000) { "$who: grams больше 5000 г." }
+        require(grams == null || grams <= 5000) { t("{0}: grams больше 5000 г.", who) }
         FoodDraft(name, kcal, protein, fat, carbs, fiber, piece, flag(o, DRINK), grams, micros(o, who))
     }
 
@@ -281,9 +286,9 @@ object FoodJson {
                 else -> return
             }
             val v = number * scale
-            require(v >= 0) { "$who: ${micro.title} меньше нуля." }
+            require(v >= 0) { t("{0}: {1} меньше нуля.", who, micro.title) }
             // Больше даже в печени и рыбьем жире не бывает: перепутали миллиграммы с микрограммами.
-            require(v <= micro.most) { "$who: ${micro.title} — ${micro.amountOf(v)} на 100 г, так не бывает. Проверьте единицы." }
+            require(v <= micro.most) { t("{0}: {1} — {2} на 100 г, так не бывает. Проверьте единицы.", who, micro.title, micro.amountOf(v)) }
             if (micro !in out) out[micro] = v
         }
         o.keys().asSequence().toList().forEach { key ->

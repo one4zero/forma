@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.fasting
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.uncap
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
@@ -99,9 +104,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val ru = Locale.forLanguageTag("ru")
-private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", ru)
-private val dayMonthYear = DateTimeFormatter.ofPattern("d MMMM yyyy", ru)
+private val ru get() = I18n.locale
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMMM", ru)
+private val dayMonthYear get() = DateTimeFormatter.ofPattern("d MMMM yyyy", ru)
 
 /** Текущее время, обновляется раз в [periodMs]: для обратного отсчёта до ифтара. */
 @Composable
@@ -129,31 +134,31 @@ fun rememberFastSettings(): FastSettings {
 }
 
 /** «Сухур до 6:31, ифтар в 15:58». */
-fun timesLine(t: FastTimes): String = "Сухур до ${FastingAdvice.hm(t.suhoorEnd)}, ифтар в ${FastingAdvice.hm(t.iftar)}"
+fun timesLine(t: FastTimes): String = t("Сухур до {0}, ифтар в {1}", FastingAdvice.hm(t.suhoorEnd), FastingAdvice.hm(t.iftar))
 
 /** Что сейчас с постом, одной строкой: заголовок, справа подпись, под ними шкала дня. */
 data class FastState(val title: String, val trailing: String?, val progress: Float?)
 
 /** Строка поста для выбранного дня. Без города времени нет: просим выбрать. */
 fun fastState(settings: FastSettings, day: LocalDate, now: LocalDateTime): FastState {
-    val times = settings.times(day) ?: return FastState("Пост", if (settings.city == null) "выберите город" else "нет времени заката", null)
+    val times = settings.times(day) ?: return FastState(t("Пост"), if (settings.city == null) t("выберите город") else t("нет времени заката"), null)
     if (day != now.toLocalDate()) {
-        return FastState("Пост", "сухур до ${FastingAdvice.hm(times.suhoorEnd)}, ифтар в ${FastingAdvice.hm(times.iftar)}", null)
+        return FastState(t("Пост"), t("сухур до {0}, ифтар в {1}", FastingAdvice.hm(times.suhoorEnd), FastingAdvice.hm(times.iftar)), null)
     }
     val t = now.toLocalTime()
     return when {
-        t < times.suhoorEnd -> FastState("Сухур до ${FastingAdvice.hm(times.suhoorEnd)}", "осталось ${FastingAdvice.left(t, times.suhoorEnd)}", null)
+        t < times.suhoorEnd -> FastState(t("Сухур до {0}", FastingAdvice.hm(times.suhoorEnd)), t("осталось {0}", FastingAdvice.left(t, times.suhoorEnd)), null)
         t < times.iftar -> {
             val total = Duration.between(times.suhoorEnd, times.iftar).toMinutes().coerceAtLeast(1)
             val gone = Duration.between(times.suhoorEnd, t).toMinutes().coerceIn(0, total)
-            FastState("Ифтар в ${FastingAdvice.hm(times.iftar)}", "через ${FastingAdvice.left(t, times.iftar)}", gone.toFloat() / total)
+            FastState(t("Ифтар в {0}", FastingAdvice.hm(times.iftar)), t("через {0}", FastingAdvice.left(t, times.iftar)), gone.toFloat() / total)
         }
         else -> {
             val tomorrow = day.plusDays(1)
             val next = if (settings.isFastDay(tomorrow.toEpochDay())) settings.times(tomorrow) else null
             FastState(
-                "Ифтар был в ${FastingAdvice.hm(times.iftar)}",
-                next?.let { "завтра сухур до ${FastingAdvice.hm(it.suhoorEnd)}" } ?: "завтра без поста",
+                t("Ифтар был в {0}", FastingAdvice.hm(times.iftar)),
+                next?.let { t("завтра сухур до {0}", FastingAdvice.hm(it.suhoorEnd)) } ?: t("завтра без поста"),
                 null,
             )
         }
@@ -217,22 +222,22 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
         scope.launch {
             when (val r = DeviceLocation.find(context)) {
                 is DeviceLocation.Result.Found -> store.setFastCity(Cities.locate(r.lat, r.lon))
-                DeviceLocation.Result.Off -> locateNote = "Местоположение выключено в настройках телефона. Включите его или выберите город из списка."
-                DeviceLocation.Result.NotFound -> locateNote = "Не получилось определить место. Попробуйте ещё раз или выберите город из списка."
+                DeviceLocation.Result.Off -> locateNote = t("Местоположение выключено в настройках телефона. Включите его или выберите город из списка.")
+                DeviceLocation.Result.NotFound -> locateNote = t("Не получилось определить место. Попробуйте ещё раз или выберите город из списка.")
             }
             locating = false
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) locate() else locateNote = "Без доступа к местоположению город выбирается из списка."
+        if (granted) locate() else locateNote = t("Без доступа к местоположению город выбирается из списка.")
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
             }
-            Text("Пост", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+            Text(t("Пост"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         }
         Column(
             Modifier
@@ -243,7 +248,8 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(onSheet(12.dp)),
         ) {
             Text(
-                "В дни поста еда — сухур до рассвета и ифтар после заката. Время считается по городу.",
+                t("В дни поста еда — сухур до рассвета и ифтар после заката. Время считается по городу.") + " " +
+                    t("При диабете, беременности, кормлении грудью, болезнях почек и постоянных лекарствах сначала посоветуйтесь с врачом."),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(bottom = 12.dp - onSheet(12.dp)),
@@ -252,17 +258,17 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
             SoftCard(padding = PaddingValues(top = 6.dp, bottom = 12.dp)) {
                 val todayTimes = s.times(today)
                 ListRow(
-                    title = s.city?.name ?: "Город не выбран",
-                    subtitle = todayTimes?.let { "Сегодня: " + timesLine(it).replaceFirstChar { c -> c.lowercase() } }
+                    title = s.city?.name ?: t("Город не выбран"),
+                    subtitle = todayTimes?.let { t("Сегодня: ") + timesLine(it).uncap() }
                         ?: if (s.city == null) {
-                            "Нужен для времени сухура и ифтара"
+                            t("Нужен для времени сухура и ифтара")
                         } else {
-                            "Солнце здесь сейчас не заходит или не восходит. Время поста узнайте в местной мечети"
+                            t("Солнце здесь сейчас не заходит или не восходит. Время поста узнайте в местной мечети")
                         },
                     onClick = { cityPicker = true },
                 )
                 TonalButton(
-                    if (locating) "Определяю место" else "Определить по местоположению",
+                    if (locating) t("Определяю место") else t("Определить по местоположению"),
                     {
                         if (DeviceLocation.hasPermission(context)) locate()
                         else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -271,27 +277,35 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                     enabled = !locating,
                     compact = true,
                 )
+                if (s.city == null) {
+                    Text(
+                        t("Место берётся один раз и примерно, с точностью около 5 км: по нему считаются рассвет и закат."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                        modifier = Modifier.padding(top = 8.dp, end = 8.dp),
+                    )
+                }
                 locateNote?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 8.dp, end = 8.dp))
                 }
             }
             // Когда пост.
             SoftCard(padding = PaddingValues(top = 14.dp, bottom = 8.dp)) {
-                Text("Когда пост", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                Text(t("Когда пост"), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                 Text(
-                    "Отдельный день включается внизу экрана «Питание». Здесь то, что повторяется.",
+                    t("Отдельный день включается внизу экрана «Питание». Здесь то, что повторяется."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(end = 8.dp),
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("По дням недели", style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+                Text(t("По дням недели"), style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
                 Spacer(Modifier.height(8.dp))
                 // Семь кружков в ряд, как неделя на главной: светлый — день поста.
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp)) {
                     DayOfWeek.entries.forEach { d ->
                         val on = d in s.weekdays
-                        val name = d.getDisplayName(TextStyle.SHORT, ru).replaceFirstChar { it.uppercase() }
+                        val name = d.getDisplayName(TextStyle.SHORT, ru).cap()
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             Surface(
                                 onClick = { scope.launch { store.setFastWeekdays(if (on) s.weekdays - d else s.weekdays + d) } },
@@ -301,7 +315,7 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                                 modifier = Modifier
                                     .size(42.dp)
                                     .semantics {
-                                        contentDescription = d.getDisplayName(TextStyle.FULL, ru) + if (on) ", день поста" else ""
+                                        contentDescription = d.getDisplayName(TextStyle.FULL, ru) + if (on) t(", день поста") else ""
                                     },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -318,28 +332,28 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(ramadan.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
                             Text(
-                                "${periodText(ramadan)}. Начало может сдвинуться на день",
+                                t("{0}. Начало может сдвинуться на день", periodText(ramadan)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Palette.TextSecondary,
                             )
                         }
                         if (ramadanAdded != null) {
-                            QuietLink("Убрать", { removePeriod = ramadanAdded })
+                            QuietLink(t("Убрать"), { removePeriod = ramadanAdded })
                         } else {
-                            TonalButton("Добавить", { scope.launch { store.addFastPeriod(ramadan) } }, compact = true)
+                            TonalButton(t("Добавить"), { scope.launch { store.addFastPeriod(ramadan) } }, compact = true)
                         }
                     }
                 }
                 s.periods.filter { it.end >= today.toEpochDay() - 30 && it.start != ramadan?.start }.forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(p.name.ifBlank { "Пост" }, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+                            Text(p.name.ifBlank { t("Пост") }, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
                             Text(periodText(p), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                         }
-                        QuietLink("Убрать", { removePeriod = p })
+                        QuietLink(t("Убрать"), { removePeriod = p })
                     }
                 }
-                QuietLink("Другие даты подряд", { addPeriod = true }, Modifier.offset(x = (-6).dp))
+                QuietLink(t("Другие даты подряд"), { addPeriod = true }, Modifier.offset(x = (-6).dp))
             }
             // Сверка с мечетью: метод и поправки нужны редко, поэтому свёрнуты.
             SoftCard(padding = PaddingValues(top = 2.dp, bottom = 2.dp), animated = true) {
@@ -354,17 +368,17 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Сверить с мечетью", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                        Text(t("Сверить с мечетью"), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                         Text(
-                            if (adjusted) "${s.method.title}, сухур −${s.suhoorOffsetMin} мин, ифтар +${s.iftarOffsetMin} мин"
-                            else "Если время в расписании вашей мечети другое",
+                            if (adjusted) t("{0}, сухур −{1} мин, ифтар +{2} мин", s.method.title, s.suhoorOffsetMin, s.iftarOffsetMin)
+                            else t("Если время в расписании вашей мечети другое"),
                             style = MaterialTheme.typography.bodySmall,
                             color = Palette.TextSecondary,
                         )
                     }
                     Icon(
                         if (mosque) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = if (mosque) "Свернуть" else "Развернуть",
+                        contentDescription = if (mosque) t("Свернуть") else t("Развернуть"),
                         tint = Palette.TextHint,
                     )
                 }
@@ -372,13 +386,13 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                     HorizontalDivider(color = Palette.Divider)
                     ListRow(
                         title = s.method.title,
-                        subtitle = "Рассвет, когда солнце на ${formatAngle(s.method.angle)}° под горизонтом",
+                        subtitle = t("Рассвет, когда солнце на {0}° под горизонтом", formatAngle(s.method.angle)),
                         onClick = { methodPicker = true },
                     )
                     Column(Modifier.padding(bottom = 8.dp)) {
                         StepperRow(
-                            "Сухур раньше рассвета",
-                            "${s.suhoorOffsetMin} мин",
+                            t("Сухур раньше рассвета"),
+                            t("{0} мин", s.suhoorOffsetMin),
                             onMinus = { scope.launch { store.setFastOffsets((s.suhoorOffsetMin - 1).coerceAtLeast(0), s.iftarOffsetMin) } },
                             onPlus = { scope.launch { store.setFastOffsets((s.suhoorOffsetMin + 1).coerceAtMost(40), s.iftarOffsetMin) } },
                             canMinus = s.suhoorOffsetMin > 0,
@@ -386,8 +400,8 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
                             valueWidth = 80.dp,
                         )
                         StepperRow(
-                            "Ифтар позже заката",
-                            "${s.iftarOffsetMin} мин",
+                            t("Ифтар позже заката"),
+                            t("{0} мин", s.iftarOffsetMin),
                             onMinus = { scope.launch { store.setFastOffsets(s.suhoorOffsetMin, (s.iftarOffsetMin - 1).coerceAtLeast(0)) } },
                             onPlus = { scope.launch { store.setFastOffsets(s.suhoorOffsetMin, (s.iftarOffsetMin + 1).coerceAtMost(20)) } },
                             canMinus = s.iftarOffsetMin > 0,
@@ -426,9 +440,9 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
     }
     removePeriod?.let { p ->
         ConfirmDialog(
-            title = "Убрать период?",
-            text = "${p.name.ifBlank { "Пост" }}, ${periodText(p)}. Отметки дней из него пропадут, записи в дневнике останутся.",
-            confirm = "Убрать",
+            title = t("Убрать период?"),
+            text = t("{0}, {1}. Отметки дней из него пропадут, записи в дневнике останутся.", p.name.ifBlank { t("Пост") }, periodText(p)),
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 removePeriod = null
@@ -439,12 +453,12 @@ fun FastingSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-private fun formatAngle(a: Double): String = if (a % 1.0 == 0.0) a.toInt().toString() else a.toString().replace('.', ',')
+private fun formatAngle(a: Double): String = if (a % 1.0 == 0.0) a.toInt().toString() else a.toString().replace('.', I18n.comma)
 
 fun periodText(p: FastPeriod): String {
     val a = LocalDate.ofEpochDay(p.start)
     val b = LocalDate.ofEpochDay(p.end)
-    return if (a.year == b.year) "${a.format(dayMonth)} — ${b.format(dayMonthYear)}" else "${a.format(dayMonthYear)} — ${b.format(dayMonthYear)}"
+    return if (a.year == b.year) "${a.format(dayMonth)} – ${b.format(dayMonthYear)}" else "${a.format(dayMonthYear)} – ${b.format(dayMonthYear)}"
 }
 
 @Composable
@@ -459,17 +473,17 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
             onDismissRequest = onDismiss,
             containerColor = Palette.Card,
             shape = MaterialTheme.shapes.large,
-            title = { Text(if (custom) "Свои координаты" else "Город", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            title = { Text(if (custom) t("Свои координаты") else t("Город"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
             text = {
                 if (custom) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Широта и долгота в градусах, например 55,75 и 37,62. Их можно взять в картах: долгое нажатие на точку.",
+                            t("Широта и долгота в градусах, например 55,75 и 37,62. Их можно взять в картах: долгое нажатие на точку."),
                             style = MaterialTheme.typography.bodySmall,
                             color = Palette.TextSecondary,
                         )
-                        CoordField("Широта", lat) { lat = it }
-                        CoordField("Долгота", lon) { lon = it }
+                        CoordField(t("Широта"), lat) { lat = it }
+                        CoordField(t("Долгота"), lon) { lon = it }
                     }
                 } else {
                     Column {
@@ -477,13 +491,13 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            placeholder = { Text("Найти город", color = Palette.TextHint) },
+                            placeholder = { Text(t("Найти город"), color = Palette.TextHint) },
                             colors = fieldColors(),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
                         LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                            items(found, key = { it.name }) { c ->
+                            items(found, key = { it.ru }) { c ->
                                 val selected = current != null && Cities.isNear(current, c)
                                 Surface(onClick = { onPick(c) }, color = if (selected) Palette.CardHighest else Palette.CardHigh, shape = ControlShape) {
                                     Text(
@@ -497,7 +511,7 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
                             if (found.isEmpty()) {
                                 item {
                                     Text(
-                                        "Такого города нет в списке. Выберите ближайший или введите координаты.",
+                                        t("Такого города нет в списке. Выберите ближайший или введите координаты."),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Palette.TextSecondary,
                                         modifier = Modifier.padding(vertical = 12.dp),
@@ -514,15 +528,15 @@ private fun CityPickerDialog(current: City?, onPick: (City) -> Unit, onDismiss: 
                     val lo = lon.replace(',', '.').toDoubleOrNull()
                     val ok = la != null && lo != null && la in -70.0..70.0 && lo in -180.0..180.0
                     TextButton(onClick = { if (ok) onPick(Cities.custom(la!!, lo!!)) }, enabled = ok) {
-                        Text("Готово", color = if (ok) Palette.Lime else Palette.TextHint)
+                        Text(t("Готово"), color = if (ok) Palette.Lime else Palette.TextHint)
                     }
                 } else {
-                    TextButton(onClick = { custom = true }) { Text("Свои координаты", color = Palette.TextSecondary) }
+                    TextButton(onClick = { custom = true }) { Text(t("Свои координаты"), color = Palette.TextSecondary) }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { if (custom) custom = false else onDismiss() }) {
-                    Text(if (custom) "К списку" else "Отмена", color = Palette.TextSecondary)
+                    Text(if (custom) t("К списку") else t("Отмена"), color = Palette.TextSecondary)
                 }
             },
         )
@@ -560,11 +574,11 @@ private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDi
             onDismissRequest = onDismiss,
             containerColor = Palette.Card,
             shape = MaterialTheme.shapes.large,
-            title = { Text("Как считать рассвет", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            title = { Text(t("Как считать рассвет"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
             text = {
                 Column {
                     Text(
-                        "Духовные управления считают рассвет при разном положении солнца. Выберите то, по которому составлено расписание вашей мечети.",
+                        t("Духовные управления считают рассвет при разном положении солнца. Выберите то, по которому составлено расписание вашей мечети."),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )
@@ -587,7 +601,7 @@ private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDi
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть", color = Palette.TextSecondary) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(t("Закрыть"), color = Palette.TextSecondary) } },
         )
     }
 }
@@ -595,9 +609,9 @@ private fun MethodDialog(current: FajrMethod, onPick: (FajrMethod) -> Unit, onDi
 @Composable
 private fun PeriodDialog(onPick: (FastPeriod) -> Unit, onDismiss: () -> Unit) {
     com.trenapp.ui.components.DateRangeDialog(
-        title = "Дни поста",
-        confirm = "Добавить",
-        onPick = { from, to -> onPick(FastPeriod(from, to, "Пост")) },
+        title = t("Дни поста"),
+        confirm = t("Добавить"),
+        onPick = { from, to -> onPick(FastPeriod(from, to, k("Пост"))) },
         onDismiss = onDismiss,
     )
 }
@@ -612,12 +626,12 @@ fun FastDayPill(fasting: Boolean, onClick: () -> Unit) {
         contentColor = if (fasting) Palette.Ground else Palette.TextSecondary,
         modifier = Modifier
             .heightIn(min = 32.dp)
-            .semantics { contentDescription = if (fasting) "День поста, снять отметку" else "Отметить день постом" },
+            .semantics { contentDescription = if (fasting) t("День поста, снять отметку") else t("Отметить день постом") },
     ) {
         Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.NightsStay, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Пост", style = MaterialTheme.typography.labelLarge)
+            Text(t("Пост"), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

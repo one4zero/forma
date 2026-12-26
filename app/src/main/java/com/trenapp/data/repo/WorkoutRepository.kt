@@ -1,5 +1,6 @@
 package com.trenapp.data.repo
 
+import com.trenapp.i18n.k
 import com.trenapp.domain.DeloadKind
 import com.trenapp.domain.Effort
 import com.trenapp.domain.ExerciseSession
@@ -247,7 +248,7 @@ class WorkoutRepository(
         val session = WorkoutSessionEntity(
             programId = day.day.programId,
             programDayId = day.day.id,
-            title = day.day.name,
+            ruTitle = day.day.ruName,
             startedAt = System.currentTimeMillis(),
             fasting = fasting,
             home = place.home,
@@ -277,7 +278,7 @@ class WorkoutRepository(
         val place = Setup.of(store.profile.first())
         dao.insertSession(
             WorkoutSessionEntity(
-                title = "Свободная тренировка", startedAt = System.currentTimeMillis(), fasting = fastingNow(),
+                ruTitle = k("Свободная тренировка"), startedAt = System.currentTimeMillis(), fasting = fastingNow(),
                 home = place.home, dumbbells = place.home && !place.noDumbbells,
             ),
         )

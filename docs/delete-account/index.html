@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deleting your KuwatUp account</title>
+<meta name="description" content="Deleting your KuwatUp account">
+<link rel="icon" href="../site-icon.png">
+<style>
+@font-face{font-family:Kuwat;src:url(../site.woff) format("woff");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--ground:#ECEFF2;--ink:#12171B;--soft:#4B565F;--line:#D3D9DE;--ring:#12171B;--lime:#8DBF00;--pair:#12171B}
+@media(prefers-color-scheme:dark){:root{--ground:#14181C;--ink:#F2F4F6;--soft:#AEB8C1;--line:#2B3238;--ring:#fff;--lime:#C5F82A;--pair:#fff}}
+*{box-sizing:border-box;margin:0}
+body{font-family:Kuwat,system-ui,sans-serif;font-size:18px;line-height:1.55;background:var(--ground);color:var(--ink);padding:28px 24px 72px}
+main,header,footer{max-width:660px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;margin-bottom:56px}
+.name{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;color:inherit;text-decoration:none}
+nav{display:flex;gap:18px;font-size:16px}
+nav a,footer a{color:var(--soft)}
+nav a[aria-current]{color:var(--ink);text-decoration:none}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.14;font-weight:600;letter-spacing:-.01em;margin-bottom:28px;text-wrap:balance}
+h2{font-size:21px;line-height:1.3;font-weight:600;margin:36px 0 8px}
+p{margin-bottom:14px;color:var(--soft);overflow-wrap:anywhere}
+a{color:var(--ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:2px}
+.pair{display:flex;align-items:flex-end;gap:6%;margin:0 0 40px}
+.pair img{width:44%;max-width:250px;height:auto}
+.pair img:first-child{opacity:.45}
+@media(prefers-color-scheme:light){.pair img{filter:invert(1) hue-rotate(180deg)}}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 22px;font-size:16px}
+</style>
+<header><a class="name" href="../"><svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke-width="20"><path d="M83.162 72.368A40 40 0 1 1 47.210 10.097" stroke="var(--ring)"/><path d="M52.790 10.097A40 40 0 0 1 85.952 67.535" stroke="var(--lime)"/></g><circle cx="50" cy="50" r="10" fill="var(--ring)"/></svg>KuwatUp</a><nav><a href="./" hreflang="en" lang="en" aria-current=page>English</a><a href="ru.html" hreflang="ru" lang="ru">Русский</a><a href="tr.html" hreflang="tr" lang="tr">Türkçe</a></nav></header>
+<main>
+<h1>Deleting your KuwatUp account</h1>
+<h2>In the app</h2>
+<p>Open Profile, then Account, and tap “Delete account”. The records on the server, your name and email are deleted right away.</p>
+<h2>Without the app</h2>
+<p>Write to <a href="https://github.com/one4zero/kuwatup/issues">github.com/one4zero/kuwatup/issues</a> from the email you signed in with and ask to delete the account. We will do it within 30 days.</p>
+<h2>What is deleted</h2>
+<p>All synced records: workouts and heart rate, nutrition, water, supplements, body weight and measurements, profile, fasting days and city. Also your name, email and account ID.</p>
+<h2>What stays</h2>
+<p>A technical mark stays on the server: an internal number and the time of deletion, with no records, name or email. It stops an old sign-in on another phone from writing the data back. Copies in the backups of Google’s sign-in service are gone within 180 days.</p>
+<h2>Records on the phone</h2>
+<p>They are not touched. To delete them, delete the app. If Android backup is on, remove the copy in the phone settings: Google, Backup.</p>
+</main>
+<footer><a href="../privacy/">Privacy policy</a><a href="../delete-account/">Account deletion</a><a href="https://github.com/one4zero/kuwatup">Source code on GitHub</a></footer>
+</html>

@@ -1,5 +1,7 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePickerDefaults
@@ -22,8 +24,8 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val ru = Locale.forLanguageTag("ru")
-private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", ru)
+private val ru get() = I18n.locale
+private val dayMonth get() = DateTimeFormatter.ofPattern("d MMMM", ru)
 
 private fun Long.toDay(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
@@ -70,7 +72,7 @@ fun DateRangeDialog(
                     enabled = a != null,
                 ) { Text(confirm, color = if (a != null) Palette.Lime else Palette.TextHint) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = Palette.TextSecondary) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(t("Отмена"), color = Palette.TextSecondary) } },
             colors = DatePickerDefaults.colors(containerColor = Palette.CardHigh),
         ) {
             DateRangePicker(
@@ -89,9 +91,9 @@ fun DateRangeDialog(
                     val b = state.selectedEndDateMillis?.toDay()
                     Text(
                         when {
-                            a == null -> "Первый день"
-                            b == null -> "${a.format(dayMonth)} — последний день"
-                            else -> "${a.format(dayMonth)} — ${b.format(dayMonth)}"
+                            a == null -> t("Первый день")
+                            b == null -> t("{0} — последний день", a.format(dayMonth))
+                            else -> "${a.format(dayMonth)} – ${b.format(dayMonth)}"
                         },
                         style = MaterialTheme.typography.titleLarge,
                         color = Palette.Ivory,

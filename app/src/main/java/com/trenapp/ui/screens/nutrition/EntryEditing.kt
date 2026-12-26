@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.clickable
@@ -65,7 +66,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
+private val clockFormat get() = DateTimeFormatter.ofPattern("HH:mm")
 
 fun LocalTime.clock(): String = format(clockFormat)
 
@@ -74,7 +75,7 @@ fun LocalTime.clock(): String = format(clockFormat)
  * Пока время не указано (запись задним числом), показывает «не указано».
  */
 @Composable
-fun TimeRow(time: LocalTime?, onChange: (LocalTime) -> Unit, label: String = "Во сколько") {
+fun TimeRow(time: LocalTime?, onChange: (LocalTime) -> Unit, label: String = t("Во сколько")) {
     var picking by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -88,7 +89,7 @@ fun TimeRow(time: LocalTime?, onChange: (LocalTime) -> Unit, label: String = "В
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.padding(end = 6.dp))
                 Text(
-                    time?.clock() ?: "не указано",
+                    time?.clock() ?: t("не указано"),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (time != null) Palette.Ivory else Palette.TextSecondary,
                 )
@@ -124,7 +125,7 @@ fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Приём пищи", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.padding(end = 8.dp))
+        Text(t("Приём пищи"), style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.padding(end = 8.dp))
         Box {
             Surface(onClick = { open = true }, shape = ControlShape, color = Palette.CardHighest) {
                 Row(
@@ -134,7 +135,7 @@ fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
                     Text(plan.title(meal), style = MaterialTheme.typography.labelLarge, color = Palette.Ivory)
                     Icon(
                         Icons.Rounded.ExpandMore,
-                        contentDescription = "Перенести в другой приём пищи",
+                        contentDescription = t("Перенести в другой приём пищи"),
                         tint = Palette.TextSecondary,
                         modifier = Modifier.padding(start = 2.dp).size(18.dp),
                     )
@@ -145,7 +146,7 @@ fun MealRow(meal: MealType, plan: MealPlan, onChange: (MealType) -> Unit) {
                     DropdownMenuItem(
                         text = { Text(plan.title(m), color = Palette.Ivory) },
                         trailingIcon = if (m == meal) {
-                            { Icon(Icons.Rounded.Check, contentDescription = "Сейчас здесь", tint = Palette.Ivory) }
+                            { Icon(Icons.Rounded.Check, contentDescription = t("Сейчас здесь"), tint = Palette.Ivory) }
                         } else null,
                         onClick = {
                             open = false
@@ -167,7 +168,7 @@ fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) ->
             onDismissRequest = onDismiss,
             containerColor = Palette.Card,
             shape = MaterialTheme.shapes.large,
-            title = { Text("Во сколько", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
+            title = { Text(t("Во сколько"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory) },
             text = {
                 TimeInput(
                     state = state,
@@ -181,12 +182,12 @@ fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) ->
             },
             confirmButton = {
                 TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)) }) {
-                    Text("Готово", style = MaterialTheme.typography.labelLarge, color = Palette.Lime)
+                    Text(t("Готово"), style = MaterialTheme.typography.labelLarge, color = Palette.Lime)
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена", style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
+                    Text(t("Отмена"), style = MaterialTheme.typography.labelLarge, color = Palette.TextSecondary)
                 }
             },
         )
@@ -194,7 +195,7 @@ fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) ->
 }
 
 /** «, клетчатка 2,4 г» — только если она есть. */
-fun fiberNote(fiber: Double): String = if (fiber >= 0.05) ", клетчатка ${fmt1(fiber)} г" else ""
+fun fiberNote(fiber: Double): String = if (fiber >= 0.05) t(", клетчатка {0} г", fmt1(fiber)) else ""
 
 /** Черновик КБЖУ на 100 г: строки полей ввода и разбор в числа. */
 @Stable
@@ -239,21 +240,21 @@ fun MacroEditor(
     onRememberChange: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("На 100 г, как на этикетке", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
-        SmallField("Калории, ккал", draft.kcal, { draft.kcal = it.numeric() }, KeyboardType.Decimal)
+        Text(t("На 100 г, как на этикетке"), style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
+        SmallField(t("Калории, ккал"), draft.kcal, { draft.kcal = it.numeric() }, KeyboardType.Decimal)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallField("Белки", draft.protein, { draft.protein = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
-            SmallField("Жиры", draft.fat, { draft.fat = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
-            SmallField("Углев.", draft.carbs, { draft.carbs = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+            SmallField(t("Белки"), draft.protein, { draft.protein = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+            SmallField(t("Жиры"), draft.fat, { draft.fat = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+            SmallField(t("Углев."), draft.carbs, { draft.carbs = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallField("Клетчатка", draft.fiber, { draft.fiber = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
+            SmallField(t("Клетчатка"), draft.fiber, { draft.fiber = it.numeric() }, KeyboardType.Decimal, Modifier.weight(1f))
             Spacer(Modifier.weight(1f))
         }
         val v = draft.value
         if (v == null) {
             Text(
-                "Заполните калории, белки, жиры и углеводы числами. Клетчатку можно оставить пустой.",
+                t("Заполните калории, белки, жиры и углеводы числами. Клетчатку можно оставить пустой."),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.Danger,
             )
@@ -262,7 +263,7 @@ fun MacroEditor(
             val byMacros = v.protein * 4 + v.fat * 9 + v.carbs * 4
             if (byMacros > 20 && abs(byMacros - v.kcal) > byMacros * 0.2) {
                 Text(
-                    "По белкам, жирам и углеводам выходит около ${byMacros.roundToInt()} ккал. Проверьте калории.",
+                    t("По белкам, жирам и углеводам выходит около {0} ккал. Проверьте калории.", byMacros.roundToInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.Fat,
                 )
@@ -271,9 +272,9 @@ fun MacroEditor(
         if (canRemember) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Запомнить для продукта", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
+                    Text(t("Запомнить для продукта"), style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
                     Text(
-                        if (rememberForFood) "В следующий раз будут эти значения" else "Только для этой записи",
+                        if (rememberForFood) t("В следующий раз будут эти значения") else t("Только для этой записи"),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )
@@ -317,7 +318,7 @@ fun AmountDialog(
     onDismiss: () -> Unit,
     onConfirm: (AmountResult) -> Unit,
     initialGrams: Double? = null,
-    confirm: String = "Добавить",
+    confirm: String = t("Добавить"),
     note: String? = null,
     /** Выбор приёма пищи, если он ещё не известен. */
     meal: (@Composable () -> Unit)? = null,
@@ -337,11 +338,11 @@ fun AmountDialog(
     ConfirmDialog(
         title = food.name,
         text = when {
-            g == null -> "Введите вес порции в граммах"
-            p == null -> "Проверьте калории и БЖУ"
-            else -> "${p.kcal.roundToInt()} ккал: белки ${fmt1(p.protein)} г, жиры ${fmt1(p.fat)} г, углеводы ${fmt1(p.carbs)} г" +
+            g == null -> t("Введите вес порции в граммах")
+            p == null -> t("Проверьте калории и БЖУ")
+            else -> t("{0} ккал: белки {1} г, жиры {2} г, углеводы {3} г", p.kcal.roundToInt(), fmt1(p.protein), fmt1(p.fat), fmt1(p.carbs)) +
                 fiberNote(p.fiber) +
-                (if (food.waterPer100 > 0) ". В воду за день: +${(food.waterPer100 * g / 100).roundToInt()} мл" else "")
+                (if (food.waterPer100 > 0) t(". В воду за день: +{0} мл", (food.waterPer100 * g / 100).roundToInt()) else "")
         },
         confirm = confirm,
         onConfirm = {
@@ -365,7 +366,7 @@ fun AmountDialog(
                 Spacer(Modifier.height(12.dp))
             }
             if (food.servingGrams > 0 && food.servingName.isNotBlank()) {
-                PiecesStepper(food.servingName, food.servingGrams, g) { grams = it }
+                PiecesStepper(food.ruServingName, food.servingGrams, g) { grams = it }
                 Spacer(Modifier.height(12.dp))
             }
             GramsField(grams) { grams = it }
@@ -375,7 +376,7 @@ fun AmountDialog(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(50.0, 100.0, 200.0).filter { it != food.servingGrams }.forEach { v ->
-                        FilterPill("${v.toInt()} г", g == v, { grams = fmt1(v) })
+                        FilterPill(t("{0} г", v.toInt()), g == v, { grams = fmt1(v) })
                     }
                 }
             }
@@ -386,7 +387,7 @@ fun AmountDialog(
                 Spacer(Modifier.height(8.dp))
                 MacroEditor(draft, canRemember = true, rememberForFood = saveToFood, onRememberChange = { saveToFood = it })
             } else {
-                DialogLink("Поправить калории и БЖУ", { editing = true })
+                DialogLink(t("Поправить калории и БЖУ"), { editing = true })
             }
         }
     }
@@ -428,18 +429,18 @@ fun EntryEditDialog(
     ConfirmDialog(
         title = e.name,
         text = when {
-            g == null -> "Введите вес порции"
-            p == null -> "Проверьте калории и БЖУ"
-            else -> "${p.kcal.roundToInt()} ккал: белки ${fmt1(p.protein)} г, жиры ${fmt1(p.fat)} г, углеводы ${fmt1(p.carbs)} г" +
+            g == null -> t("Введите вес порции")
+            p == null -> t("Проверьте калории и БЖУ")
+            else -> t("{0} ккал: белки {1} г, жиры {2} г, углеводы {3} г", p.kcal.roundToInt(), fmt1(p.protein), fmt1(p.fat), fmt1(p.carbs)) +
                 fiberNote(p.fiber)
         },
-        confirm = "Сохранить",
+        confirm = t("Сохранить"),
         onConfirm = {
             if (g != null && values != null) {
                 val custom = editing && draft.changed
                 onSave(
                     g,
-                    f?.let { portionLabel(g, it.servingName, it.servingGrams) }.orEmpty(),
+                    f?.let { portionLabel(g, it.ruServingName, it.servingGrams) }.orEmpty(),
                     if (custom) values else null,
                     custom && saveToFood && food != null,
                     if (timeTouched) time?.let { atTime(e.epochDay, it) } else null,
@@ -451,7 +452,7 @@ fun EntryEditDialog(
     ) {
         Column {
             if (f != null) {
-                PiecesStepper(f.servingName, f.servingGrams, g) { grams = it }
+                PiecesStepper(f.ruServingName, f.servingGrams, g) { grams = it }
                 Spacer(Modifier.height(12.dp))
             }
             GramsField(grams) { grams = it }
@@ -471,8 +472,8 @@ fun EntryEditDialog(
             }
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow {
-                if (!editing) DialogLink("Поправить калории и БЖУ", { editing = true }, Modifier.padding(end = 12.dp))
-                DialogLink("Удалить запись", onDelete)
+                if (!editing) DialogLink(t("Поправить калории и БЖУ"), { editing = true }, Modifier.padding(end = 12.dp))
+                DialogLink(t("Удалить запись"), onDelete)
             }
         }
     }
@@ -484,7 +485,7 @@ private fun DrinkVolumes(grams: Double?, onGrams: (String) -> Unit) {
     // Поровну и с узкими полями: при крупном шрифте «500 мл» не рвётся на две строки.
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(250.0, 330.0, 500.0).forEach { v ->
-            FilterPill("${v.toInt()} мл", grams == v, { onGrams(fmt1(v)) }, Modifier.weight(1f), inset = 8.dp)
+            FilterPill(t("{0} мл", v.toInt()), grams == v, { onGrams(fmt1(v)) }, Modifier.weight(1f), inset = 8.dp)
         }
     }
 }

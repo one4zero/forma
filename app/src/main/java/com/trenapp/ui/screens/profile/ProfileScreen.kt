@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -93,7 +98,7 @@ fun ProfileScreen(section: Int, onSection: (Int) -> Unit, links: ProfileLinks) {
 
     // Разделов было три: место, сохранённое до обновления, может указывать на третий.
     val open = section.coerceIn(0, 1)
-    SectionPages(listOf("Профиль", "Настройки"), open, onSection) { page ->
+    SectionPages(listOf(t("Профиль"), t("Настройки")), open, onSection) { page ->
         if (page == 0) You(profile, links, shown = open == 0) else LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd(28.dp)),
@@ -129,8 +134,8 @@ private fun You(profile: UserProfile, links: ProfileLinks, shown: Boolean) {
 private fun Who(profile: UserProfile, onEdit: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = if (Look.flat) 16.dp else 4.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            val who = "${if (profile.sex == Sex.MALE) "Мужчина" else "Женщина"}, ${profile.age}\u00A0${yearsWord(profile.age)}"
-            val size = "${profile.heightCm}\u00A0см, ${OnboardingViewModel.formatWeight(profile.weightKg)}\u00A0кг"
+            val who = "${if (profile.sex == Sex.MALE) t("Мужчина") else t("Женщина")}, ${profile.age}\u00A0${yearsWord(profile.age)}"
+            val size = t("{0}\u00A0см, {1}\u00A0кг", profile.heightCm, OnboardingViewModel.formatWeight(profile.weightKg))
             // «Профиль» уже написано на вкладке: без имени вторая такая же строка ни к чему.
             Text(profile.name.ifBlank { who }, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
             Text(
@@ -140,7 +145,7 @@ private fun Who(profile: UserProfile, onEdit: () -> Unit) {
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        HeaderButton("Изменить", onEdit)
+        HeaderButton(t("Изменить"), onEdit)
     }
 }
 
@@ -148,13 +153,13 @@ private fun Who(profile: UserProfile, onEdit: () -> Unit) {
 @Composable
 private fun Norm(t: NutritionTargets, why: NoDeficit?) {
     Slab(top = 18.dp, bottom = 18.dp) {
-        Text("Норма на день", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+        Text(t("Норма на день"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         Row(Modifier.padding(top = 2.dp)) {
             FigureText("${t.kcal}", Figure.calm, Modifier.weight(1f, fill = false).alignByBaseline())
-            Text("ккал", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.alignByBaseline().padding(start = 6.dp))
+            Text(t("ккал"), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.alignByBaseline().padding(start = 6.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            listOf("${t.protein} г" to "белки", "${t.fat} г" to "жиры", "${t.carbs} г" to "углеводы").forEach { (value, label) ->
+            listOf(t("{0} г", t.protein) to t("белки"), t("{0} г", t.fat) to t("жиры"), t("{0} г", t.carbs) to t("углеводы")).forEach { (value, label) ->
                 Column(Modifier.weight(1f)) {
                     Text(value, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                     Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
@@ -162,7 +167,7 @@ private fun Norm(t: NutritionTargets, why: NoDeficit?) {
             }
         }
         Text(
-            "Вода ${fmt1(t.waterMl / 1000.0)}\u00A0л, клетчатка ${t.fiber}\u00A0г",
+            t("Вода {0}\u00A0л, клетчатка {1}\u00A0г", fmt1(t.waterMl / 1000.0), t.fiber),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
             modifier = Modifier.padding(top = 12.dp),
@@ -170,9 +175,9 @@ private fun Norm(t: NutritionTargets, why: NoDeficit?) {
         if (why != null) {
             Text(
                 when (why) {
-                    NoDeficit.TEEN -> "Без дефицита: до 18 лет есть меньше ради веса не стоит"
-                    NoDeficit.LIGHT -> "Без дефицита: вес и так ниже обычного для вашего роста"
-                    NoDeficit.OLDER -> "Без дефицита: после 65 лет худеть при таком весе не стоит"
+                    NoDeficit.TEEN -> t("Без дефицита: до 18 лет есть меньше ради веса не стоит")
+                    NoDeficit.LIGHT -> t("Без дефицита: вес и так ниже обычного для вашего роста")
+                    NoDeficit.OLDER -> t("Без дефицита: после 65 лет худеть при таком весе не стоит")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
@@ -186,13 +191,13 @@ private fun Norm(t: NutritionTargets, why: NoDeficit?) {
 @Composable
 private fun Plan(profile: UserProfile) {
     Block(top = 22.dp, bottom = 24.dp) {
-        Text("План", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
-        PlanLine("Цель", profile.goal.title)
-        PlanLine("График", "${profile.daysPerWeek} ${daysWord(profile.daysPerWeek)} в неделю, ${ProgramAdvisor.splitName(profile.daysPerWeek, Setup.of(profile)).lowercase().replace(" / ", "\u00A0/\u00A0")}")
-        PlanLine("Место", placeText(profile.place, profile.gear))
-        if (profile.accent != Accent.EVEN) PlanLine("Акцент", profile.accent.title.replaceFirstChar { it.uppercase() })
-        PlanLine("Опыт", profile.experience.title)
-        PlanLine("Активность", profile.activity.title)
+        Text(t("План"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.padding(bottom = 4.dp))
+        PlanLine(t("Цель"), profile.goal.title)
+        PlanLine(t("График"), t("{0} {1} в неделю, {2}", profile.daysPerWeek, daysWord(profile.daysPerWeek), tr(ProgramAdvisor.splitName(profile.daysPerWeek, Setup.of(profile))).low().replace(" / ", "\u00A0/\u00A0")))
+        PlanLine(t("Место"), placeText(profile.place, profile.gear))
+        if (profile.accent != Accent.EVEN) PlanLine(t("Акцент"), profile.accent.title.cap())
+        PlanLine(t("Опыт"), profile.experience.title)
+        PlanLine(t("Активность"), profile.activity.title)
     }
 }
 
@@ -216,9 +221,9 @@ private fun AccountRow(onOpen: () -> Unit) {
     val email = account.email
     Slab(top = 8.dp, bottom = 8.dp) {
         ListRow(
-            title = "Аккаунт",
+            title = t("Аккаунт"),
             subtitle = when {
-                email == null -> account.problem ?: "Вход через Google: одни записи на всех телефонах"
+                email == null -> account.problem ?: t("Вход через Google: одни записи на всех телефонах")
                 account.problem != null && !account.running -> syncText(account)
                 else -> "$email\n${syncText(account)}"
             },
@@ -249,30 +254,32 @@ private fun Topics(profile: UserProfile, links: ProfileLinks) {
 
     Slab(top = 8.dp, bottom = 8.dp) {
         ListRow(
-            title = "Тренировка",
-            subtitle = problem ?: "Отдых ${restLabel(profile.restTimerSec)}, ${signalsText(signals.first, signals.second)}",
+            title = t("Тренировка"),
+            subtitle = problem ?: t("Отдых {0}, {1}", restLabel(profile.restTimerSec), signalsText(signals.first, signals.second)),
             subtitleColor = if (problem != null) Palette.Fat else Palette.TextSecondary,
             onClick = links.training,
         )
         Hairline()
         val blocked = device.first.isNotEmpty() && !sensorAllowed
         ListRow(
-            title = "Пульс",
-            subtitle = if (blocked) "Нет доступа к Bluetooth: датчик не подключится" else pulseText(device.second, watch),
+            title = t("Пульс"),
+            subtitle = if (blocked) t("Нет доступа к Bluetooth: датчик не подключится") else pulseText(device.second, watch),
             subtitleColor = if (blocked) Palette.Fat else Palette.TextSecondary,
             onClick = links.pulse,
         )
         Hairline()
-        ListRow(title = "Пост", subtitle = fastingText(fast), onClick = links.fasting)
+        ListRow(title = t("Пост"), subtitle = fastingText(fast), onClick = links.fasting)
     }
 }
 
 @Composable
 private fun AppRows(links: ProfileLinks) {
     Block(top = 8.dp, bottom = 8.dp, cardTop = 8.dp, cardBottom = 8.dp) {
-        ListRow(title = "Данные", subtitle = "Резервная копия, выгрузка для ИИ и Excel", onClick = links.data)
+        LanguageRow()
         Hairline()
-        ListRow(title = "О приложении", subtitle = "KuwatUp ${rememberVersionName()}", onClick = links.about)
+        ListRow(title = t("Данные"), subtitle = t("Резервная копия, выгрузка для ИИ и Excel"), onClick = links.data)
+        Hairline()
+        ListRow(title = t("О приложении"), subtitle = "KuwatUp ${rememberVersionName()}", onClick = links.about)
     }
 }
 
@@ -281,14 +288,14 @@ private fun AppRows(links: ProfileLinks) {
 private fun ThemeChoice() {
     val context = LocalContext.current
     Block(top = 18.dp, bottom = 20.dp, cardTop = 14.dp, cardBottom = 18.dp) {
-        Text("Тема", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Тема"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         SegmentedPills(
             options = LookMode.entries.map { it.title },
             selected = Look.mode.ordinal,
             onSelect = { Look.pick(context, LookMode.entries[it]) },
             modifier = Modifier.padding(top = 8.dp),
         )
-        Text("Вид", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 18.dp))
+        Text(t("Вид"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory, modifier = Modifier.padding(top = 18.dp))
         SegmentedPills(
             options = LookStyle.entries.map { it.title },
             selected = Look.style.ordinal,
@@ -300,47 +307,47 @@ private fun ThemeChoice() {
 
 /** Что мешает сигналу об отдыхе, одной строкой; null — всё в порядке. */
 internal fun signalProblem(s: SignalStatus): String? = when {
-    !s.notifications -> "Уведомления выключены: сигнал об отдыхе не придёт"
-    !s.restChannel -> "Сигнал конца отдыха выключен в уведомлениях"
-    !s.batteryOk -> "Телефон может задержать сигнал об отдыхе"
+    !s.notifications -> t("Уведомления выключены: сигнал об отдыхе не придёт")
+    !s.restChannel -> t("Сигнал конца отдыха выключен в уведомлениях")
+    !s.batteryOk -> t("Телефон может задержать сигнал об отдыхе")
     else -> null
 }
 
 internal fun signalsText(sound: Boolean, vibration: Boolean): String = when {
-    sound && vibration -> "звук и вибрация"
-    sound -> "звук без вибрации"
-    vibration -> "вибрация без звука"
-    else -> "без звука и вибрации"
+    sound && vibration -> t("звук и вибрация")
+    sound -> t("звук без вибрации")
+    vibration -> t("вибрация без звука")
+    else -> t("без звука и вибрации")
 }
 
 internal fun pulseText(sensor: String, watch: Boolean): String = when {
-    sensor.isNotBlank() && watch -> "$sensor и часы"
+    sensor.isNotBlank() && watch -> t("{0} и часы", sensor)
     sensor.isNotBlank() -> sensor
-    watch -> "Часы через Health Connect"
-    else -> "Подключить часы или нагрудный датчик"
+    watch -> t("Часы через Health Connect")
+    else -> t("Подключить часы или нагрудный датчик")
 }
 
 private fun fastingText(fast: FastSettings): String {
     val today = LocalDate.now().toEpochDay()
     val days = buildList {
-        if (fast.isFastDay(today)) add("сегодня пост")
+        if (fast.isFastDay(today)) add(t("сегодня пост"))
         if (fast.weekdays.isNotEmpty()) {
             add(
                 DayOfWeek.entries.filter { it in fast.weekdays }
-                    .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("ru")) },
+                    .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, I18n.locale) },
             )
         }
-        fast.periods.firstOrNull { it.end >= today }?.let { add(it.name.ifBlank { "период" }) }
+        fast.periods.firstOrNull { it.end >= today }?.let { add(it.name.ifBlank { t("период") }) }
     }
     return when {
-        !fast.anyFasting -> "Сухур и ифтар по вашему городу, еда и тренировки под пост"
-        days.isEmpty() -> fast.city?.name ?: "Город не выбран"
+        !fast.anyFasting -> t("Сухур и ифтар по вашему городу, еда и тренировки под пост")
+        days.isEmpty() -> fast.city?.name ?: t("Город не выбран")
         else -> listOfNotNull(fast.city?.name, days.joinToString(", ")).joinToString(": ")
     }
 }
 
 private fun yearsWord(n: Int): String = when {
-    n % 10 == 1 && n % 100 != 11 -> "год"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "года"
-    else -> "лет"
+    n % 10 == 1 && n % 100 != 11 -> t("год")
+    n % 10 in 2..4 && n % 100 !in 12..14 -> t("года")
+    else -> t("лет")
 }

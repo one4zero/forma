@@ -1,0 +1,31 @@
+KuwatUp hedefinize göre antrenman programı hazırlar, her egzersizi gösterir ve setlerinizi kaydeder. Beslenme günlüğü, kilo ve ölçüler de aynı yerde. İnternetsiz çalışır, reklam yoktur.
+
+SİZE UYGUN PROGRAM
+Hedefinizi, deneyiminizi, haftada kaç gün çalışabileceğinizi ve nerede çalışacağınızı seçin: salonda veya evde. Ev için dambıl, direnç bandı ya da barfiks barı yeter; hiç ekipman olmadan da olur. Ağırlığı bacak ve kalçaya ya da üst vücuda verebilirsiniz. Günler ve egzersizler değiştirilebilir, programsız da çalışabilirsiniz.
+
+ÇİZİMLİ EGZERSİZLER
+91 egzersiz: hareketin başlangıcı ve sonu, çalışan kaslar, adım adım teknik, sık yapılan hatalar ve yerine koyabileceğiniz benzer egzersizler.
+
+SADE ANTRENMAN EKRANI
+Ekranda tek egzersiz, ağırlık ve tekrar vardır. Geçen sefer ne yaptığınızı görür, ne zaman ağırlık artıracağınızı öğrenirsiniz. Dinlenme sayacı kilit ekranında, Android 16'da durum çubuğunda da görünür. Isınma, soğuma, kronometre ve kardiyo da var. Nabız, Bluetooth göğüs bandından alınabilir.
+
+SONUÇLAR
+Figür hangi kasların çalıştığını gösterir. Geçmiş, takvim, rekorlar, kuvvet seviyesi, aylık hedef ve paylaşabileceğiniz bir resim.
+
+BESLENME
+Hedefinize göre kalori, protein, yağ, karbonhidrat, lif ve su. Kaydettiğiniz besinlerden vitamin, mineral ve omega-3. “Ne yesem” sekmesi günün kalanına göre öğün önerir. Kendi besinlerinizi elle ya da yapay zekâ sohbeti için hazır şablonla ekleyebilirsiniz.
+
+VÜCUT
+Haftalık ortalamalı kilo grafiği, mezura ölçüleri ve basit bir değerlendirme: bel boy oranı, tahmini yağ oranı ve VKİ.
+
+ORUÇ GÜNLERİ
+Şehrinize göre imsak ve gün batımı, normal öğünlerin yerine sahur ve iftar, o gün için daha hafif antrenman.
+
+VERİLERİNİZ
+Kayıtlar telefonunuzda kalır. Dosyaya kaydedebilir, başka telefona taşıyabilir veya tablo olarak dışa aktarabilirsiniz.
+
+Açık ve koyu tema. Türkçe, İngilizce ve Rusça.
+
+Uygulama 18 yaş ve üzeri kişiler içindir. KuwatUp tıbbi cihaz değildir; hastalıkları teşhis etmez, tedavi etmez ve önlemez. Tüm hesaplar tahminidir. Antrenmana, diyete, oruca veya takviyelere başlamadan önce doktorunuza danışın.
+
+Kas figürü: Écorché (Charleeh), BodyParts3D © The Database Center for Life Science ve Z-Anatomy temel alınarak, değiştirilmiştir. Lisans CC BY-SA 4.0: creativecommons.org/licenses/by-sa/4.0

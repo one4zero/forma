@@ -21,7 +21,7 @@ class CompactUiTest {
     @Test
     fun collapsedMealSummary() {
         fun e(p: Double, f: Double, c: Double) = MealEntryEntity(
-            epochDay = 1, mealType = "BREAKFAST", foodId = null, name = "x", grams = 100.0,
+            epochDay = 1, mealType = "BREAKFAST", foodId = null, ruName = "x", grams = 100.0,
             kcal = 100.0, protein = p, fat = f, carbs = c, createdAt = 0,
         )
         assertEquals("3 продукта: белок 31, жиры 24, углеводы 70 г", mealSummary(listOf(e(10.4, 8.0, 30.0), e(20.2, 16.0, 10.0), e(0.4, 0.0, 30.0))))

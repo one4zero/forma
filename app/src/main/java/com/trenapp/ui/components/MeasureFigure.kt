@@ -1,5 +1,7 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -86,7 +88,7 @@ fun MeasureFigure(picture: ImageBitmap?, values: Map<BodySite, Double>, shown: B
             SiteLabel(m, v?.let { measurer.measure(formatKg(it), number, maxLines = 1) }, measurer.measure(m.site.title, name, maxLines = 1))
         }
     }
-    val said = if (values.isEmpty()) "Замеров пока нет" else "Замеры в сантиметрах: " + values.entries.joinToString(", ") { (s, v) -> "${s.title.lowercase()} ${formatKg(v)}" }
+    val said = if (values.isEmpty()) t("Замеров пока нет") else t("Замеры в сантиметрах: ") + values.entries.joinToString(", ") { (s, v) -> "${s.title.low()} ${formatKg(v)}" }
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = said }) {
         val t = play.value
         val wide = size.height * MeasureLayout.WIDTH / MeasureLayout.HEIGHT

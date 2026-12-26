@@ -52,8 +52,22 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1. Thi
 
 Ведомства США и Норвегии не связаны с KuwatUp и не одобряли её.
 
+## Библиотеки и формулы
+
+Список библиотек с авторами и тексты лицензий (Apache 2.0, BSD у Protocol Buffers) лежат в `app/src/main/assets/licenses/libraries.txt` и показаны в приложении. Время рассвета и заката считается по формулам [PrayTimes](https://praytimes.org), Copyright (c) 2007-2025 Hamid Zarrabi-Zadeh, лицензия MIT, текст там же.
+
+## Ступени силы: OpenPowerlifting
+
+Уровни силы посчитаны скриптом `tools/strength.py` по данным проекта OpenPowerlifting, https://www.openpowerlifting.org, общественное достояние. Данные: https://data.openpowerlifting.org.
+
+## Знак Google
+
+`app/src/main/res/drawable/ic_google.xml` — знак Google LLC. Он стоит только на кнопке входа, как требуют правила Google.
+
 ## In English
 
 The figure images and 3D mesh in `app/src/main/assets/body/` and the pictures shared from the app are adapted from Écorché (https://github.com/Charleeh/ecorche), CC BY-SA 4.0, based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0. Changes: front and back renders and a light 3D mesh with baked maps; muscles, hands and feet slightly enlarged; structures merged into 19 muscle groups; head, hands and feet smoothed; lighting recomputed; colours added by the app. These images and the mesh are licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). They come as is, without warranties. None of these authors is connected with KuwatUp or endorses it. These terms do not cover the app's code.
 
 Vitamins and minerals of the built-in foods come from USDA FoodData Central, SR Legacy (CC0 1.0), and six values from Matvaretabellen 2026, Norwegian Food Safety Authority, https://www.matvaretabellen.no, CC BY 4.0, unchanged.
+
+Libraries are listed with their authors and licence texts in `app/src/main/assets/licenses/libraries.en.txt`. Dawn and sunset use the PrayTimes formulas (MIT). Strength levels are calculated by `tools/strength.py` from OpenPowerlifting data, public domain.

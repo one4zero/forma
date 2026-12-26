@@ -1,0 +1,63 @@
+KuwatUp privacy policy
+
+Effective December 26, 2026. It covers the KuwatUp app for Android (com.kuwatup.app).
+
+# In short
+
+Without an account your records stay on your phone. If you choose to sign in with Google, a copy of your records is kept on a server so that they appear on all your phones. The app has no ads, analytics or trackers. Your data is never sold and never passed on for anyone else's purposes.
+
+# Who is responsible
+
+KuwatUp is made by an independent developer. The developer's name is shown on the app's Google Play page. Questions and requests about your data: {contact}
+
+# What you record
+
+Profile: name, sex, year of birth, height, goal and equipment. Workouts: exercises, weights, reps, time, notes and how you felt. Nutrition: foods, water and supplements. Body weight and measurements. Fasting days. You enter all of this yourself, and you can edit or delete any record.
+
+# Heart rate
+
+If you connect a Bluetooth chest strap, the app reads heart rate from it during a workout. Searching for the strap does not determine your location. In the build distributed on GitHub, heart rate can also come from Health Connect: the app reads heart rate only, only for the time of your cardio, and writes nothing there. The average and maximum heart rate are saved with the workout. This data is not used for advertising, insurance, credit or to assess a person. Information received from Health Connect is used in line with the Health Connect Permissions policy, including the Limited Use requirements.
+
+# Location
+
+A city is needed only to work out dawn and sunset on fasting days. You can pick it from a list. If you tap “Use my location”, the app takes an approximate location once and keeps it with an accuracy of about 5 km. Location is never read in the background.
+
+# Account
+
+Signing in is optional, and some builds of the app do not offer it at all. After you sign in, the records listed above, heart rate, fasting days and the city with approximate coordinates are sent to the server. They are needed only to sync your phones. Sound settings, the heart rate strap and permissions stay on each phone.
+
+Records are stored in Cloud Firestore, a Google service, in the European Union. Sign-in is handled by Firebase Authentication, a Google service in the United States: it stores your name, email and account ID, and for security temporarily logs the IP address and app details. Google processes this data on the developer's behalf. The connection is encrypted, and the data is encrypted on the servers too. Other users cannot see your records. The developer opens them only at your request or to fix a failure.
+
+# Android backup
+
+If backup is turned on in your phone, Android itself keeps a copy of your records in your Google account. It is encrypted and only you can use it. You can turn it off in the phone settings: Google, Backup.
+
+# Files and pictures
+
+A backup file, a spreadsheet, a file for an AI chat and a picture with your results are created only when you tap the button. You choose where to send them. After that the rules of the service you chose apply.
+
+# How long data is kept
+
+On the phone: until you delete a record or the app. On the server: until you delete the account.
+
+# How to delete
+
+In the app: Profile, Account, Delete account. Records, name and email are deleted right away. A technical mark stays on the server: an internal number and the time of deletion, with no records, name or email. It stops an old sign-in on another phone from writing the deleted data back. Copies in the sign-in service's backups are gone within 180 days.
+
+Without the app: write to the address in “Who is responsible”, and we will delete the data within 30 days. Records on the phone are deleted together with the app.
+
+# Your rights
+
+You can see your data in the app, export it to a file, correct it, delete it and withdraw your consent at any time by signing out or deleting the account. The app keeps working as before.
+
+# Age
+
+The app is meant for people aged 18 and over.
+
+# Health
+
+KuwatUp is not a medical device: it does not diagnose or treat. All calculations are estimates.
+
+# Changes
+
+If these rules change, the new version will appear here and in the app. The app will tell you about important changes before they take effect.

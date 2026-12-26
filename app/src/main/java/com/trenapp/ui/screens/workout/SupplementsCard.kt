@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
@@ -121,8 +123,8 @@ fun WorkoutSupplementsCard(
     // Иначе это просмотр старой тренировки, и забытый приём попадёт в её день.
     val recent = end == null || System.currentTimeMillis() <= end + IntakeLink.WINDOW_MS
     SupplementsCardBody(
-        title = "Добавки и напитки",
-        note = "Записываются в дневник питания: калории идут в норму, жидкость в воду.",
+        title = t("Добавки и напитки"),
+        note = t("Записываются в дневник питания: калории идут в норму, жидкость в воду."),
         entries = shown,
         logDay = if (recent) LocalDate.now().toEpochDay() else sessionDay,
         timingChoices = WorkoutTimings,
@@ -152,7 +154,7 @@ fun SupplementsSheet(
     day: Long,
     onOther: ((MealType, Long) -> Unit)?,
     onDismiss: () -> Unit,
-    title: String = "Спортпит",
+    title: String = t("Спортпит"),
     kinds: List<Supplement> = Supplement.SPORT,
 ) {
     val sport = kinds === Supplement.SPORT
@@ -324,7 +326,7 @@ private fun SupplementsCardBody(
                     (kinds + due.filter { it !in kinds }).forEach { s ->
                         Chip(s.title, selected = open == s) { open = if (open == s) null else s }
                     }
-                    if (onOther != null) Chip("Другое", selected = false) { onOther() }
+                    if (onOther != null) Chip(t("Другое"), selected = false) { onOther() }
                 }
             }
             AnimatedVisibility(
@@ -432,7 +434,7 @@ private fun EntryDialog(
     val supplement = Supplement.byName(e.supplement)?.takeIf { e.foodId == null }
     // Калории могли поправить по этикетке: такую запись расчёт порции затёр бы, её правят весом.
     val parts = supplement?.let { s ->
-        SupplementCalc.parts(s, e.name, e.grams)?.takeIf { p ->
+        SupplementCalc.parts(s, e.ruName, e.grams)?.takeIf { p ->
             SupplementCalc.dose(s, p.powder, p.liquid, p.ml, p.strength).matches(e)
         }
     }
@@ -444,9 +446,9 @@ private fun EntryDialog(
     }
     if (asking) {
         ConfirmDialog(
-            title = "Удалить запись?",
-            text = "${e.name} пропадёт из дневника питания.",
-            confirm = "Удалить",
+            title = t("Удалить запись?"),
+            text = t("{0} пропадёт из дневника питания.", e.name),
+            confirm = t("Удалить"),
             destructive = true,
             onConfirm = onDelete,
             onDismiss = { asking = false },
@@ -456,7 +458,7 @@ private fun EntryDialog(
     ConfirmDialog(
         title = e.name,
         text = if (supplement != null && parts != null) doseText(supplement, parts) else SupplementCalc.summary(e.kcal, e.protein, e.waterMl),
-        confirm = "Сохранить",
+        confirm = t("Сохранить"),
         onConfirm = {
             if (timing != null || timeTouched) {
                 onSave(newTiming, newTime)
@@ -469,7 +471,7 @@ private fun EntryDialog(
         Column {
             TimeRow(time, onChange = { time = it; timeTouched = true })
             Spacer(Modifier.height(8.dp))
-            Text("Когда приняли", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
+            Text(t("Когда приняли"), style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IntakeTiming.entries.forEach { t ->
@@ -479,12 +481,12 @@ private fun EntryDialog(
             Spacer(Modifier.height(8.dp))
             FlowRow {
                 if (parts != null) {
-                    QuietLink("Изменить порцию") { dosing = true }
-                    if (onEditPortion != null) QuietLink("Поправить калории и БЖУ", onEditPortion)
+                    QuietLink(t("Изменить порцию")) { dosing = true }
+                    if (onEditPortion != null) QuietLink(t("Поправить калории и БЖУ"), onEditPortion)
                 } else if (onEditPortion != null) {
-                    QuietLink("Изменить порцию", onEditPortion)
+                    QuietLink(t("Изменить порцию"), onEditPortion)
                 }
-                QuietLink("Удалить запись") { asking = true }
+                QuietLink(t("Удалить запись")) { asking = true }
             }
         }
     }
@@ -531,11 +533,11 @@ private fun doseText(s: Supplement, p: DoseParts): String {
     if (s.strengthMax == 0) return SupplementCalc.summary(SupplementCalc.dose(s, p.powder, p.liquid, p.ml, p.strength))
     val got = s.micros(p.powder * p.strength.toDouble())
     val text = when (got.size) {
-        0 -> "Укажите дозу с упаковки: без неё в «Нутриентах» не посчитать."
-        1 -> got.entries.first().let { (m, v) -> "В «Нутриентах» прибавится ${m.amountOf(v)}" }
-        else -> "В «Нутриентах» прибавятся витамины, минералы записывайте отдельно"
+        0 -> t("Укажите дозу с упаковки: без неё в «Нутриентах» не посчитать.")
+        1 -> got.entries.first().let { (m, v) -> t("В «Нутриентах» прибавится {0}", m.amountOf(v)) }
+        else -> t("В «Нутриентах» прибавятся витамины, минералы записывайте отдельно")
     }
-    return if (p.ml > 0) "$text, +${p.ml} мл к воде" else text
+    return if (p.ml > 0) t("{0}, +{1} мл к воде", text, p.ml) else text
 }
 
 /** Поля порции: граммы или капсулы, жидкость и объём. Числа меняют шагами, быстрым выбором или вписывают свои. */
@@ -545,9 +547,9 @@ private fun DoseFields(state: DoseState, volumesInRow: Int = Supplement.QUICK_VO
     val focus = LocalFocusManager.current
     if (!s.isReadyDrink) {
         AmountRow(
-            if (s.tablet) "Таблетки" else if (s.isCapsule) "Капсулы" else "Порошок",
+            if (s.tablet) t("Таблетки") else if (s.isCapsule) t("Капсулы") else t("Порошок"),
             state.powder,
-            if (s.isCapsule) "шт" else "г",
+            if (s.isCapsule) t("шт") else t("г"),
             s.powderRange,
             s.powderStep,
             { state.powder = it },
@@ -555,12 +557,12 @@ private fun DoseFields(state: DoseState, volumesInRow: Int = Supplement.QUICK_VO
     }
     if (s.strengthMax > 0) {
         AmountRow(
-            if (s.tablet) "В одной таблетке" else "В одной капсуле", state.strength, s.strengthUnit.substringBefore(' '),
+            if (s.tablet) t("В одной таблетке") else t("В одной капсуле"), state.strength, s.strengthUnit.substringBefore(' '),
             s.strengthRange, s.strengthStep, { state.strength = it },
         )
         if (s.strengthOf.isNotEmpty()) {
             Text(
-                s.strengthOf.replaceFirstChar { it.uppercase() },
+                s.strengthOf.cap(),
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(bottom = 4.dp),
             )
         }
@@ -572,9 +574,9 @@ private fun DoseFields(state: DoseState, volumesInRow: Int = Supplement.QUICK_VO
         Spacer(Modifier.height(4.dp))
     }
     AmountRow(
-        if (s.isReadyDrink || s.liquids.size > 1) "Объём" else s.liquids.firstOrNull()?.title ?: "Объём",
+        if (s.isReadyDrink || s.liquids.size > 1) t("Объём") else s.liquids.firstOrNull()?.title ?: t("Объём"),
         state.ml,
-        "мл",
+        t("мл"),
         s.liquidRange,
         Supplement.LIQUID_STEP,
         { state.ml = it },
@@ -589,7 +591,7 @@ private fun DoseFields(state: DoseState, volumesInRow: Int = Supplement.QUICK_VO
                         "$v",
                         selected = state.ml == v,
                         compact = true,
-                        modifier = Modifier.weight(1f).semantics { contentDescription = "$v мл" },
+                        modifier = Modifier.weight(1f).semantics { contentDescription = t("{0} мл", v) },
                     ) {
                         focus.clearFocus()
                         state.ml = v
@@ -607,7 +609,7 @@ private fun DoseDialog(e: MealEntryEntity, s: Supplement, parts: DoseParts, onSa
     ConfirmDialog(
         title = state.dose.name,
         text = doseText(s, state.parts),
-        confirm = "Сохранить",
+        confirm = t("Сохранить"),
         onConfirm = { onSave(state.dose) },
         onDismiss = onDismiss,
     ) {
@@ -644,7 +646,7 @@ private fun DosePanel(
         DoseFields(state)
         if (timingChoices.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            Text("Когда приняли", style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
+            Text(t("Когда приняли"), style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 timingChoices.forEach { t ->
@@ -660,7 +662,7 @@ private fun DosePanel(
         Text(doseText(s, state.parts), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         Spacer(Modifier.height(12.dp))
         PillButton(
-            "Записать",
+            t("Записать"),
             { onLog(dose, state.save(), timing, touched) },
             Modifier.fillMaxWidth(),
         )

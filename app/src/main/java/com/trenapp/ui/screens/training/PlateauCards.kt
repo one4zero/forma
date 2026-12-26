@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +32,6 @@ import com.trenapp.domain.Trend
 import com.trenapp.domain.rangeBefore
 import com.trenapp.domain.formatKg
 import com.trenapp.domain.rangeText
-import com.trenapp.domain.ruPlural
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.QuietLink
@@ -52,7 +55,7 @@ fun StallsCard(
     var all by remember { mutableStateOf(false) }
     val shown = if (all) stalls else stalls.take(2)
     SoftCard(modifier, padding = PaddingValues(top = 12.dp, bottom = 6.dp), animated = true) {
-        Text("Прогресс встал", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Прогресс встал"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         shown.forEachIndexed { i, s ->
             if (i > 0) HorizontalDivider(color = Palette.Divider)
             ListRow(
@@ -68,11 +71,11 @@ fun StallsCard(
             Row(Modifier.padding(top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TonalButton(actionLabel(s), { onApply(s) }, compact = true)
                 Spacer(Modifier.weight(1f))
-                QuietLink(if (s.deficit) "Понятно" else "Скрыть", { onHold(s) })
+                QuietLink(if (s.deficit) t("Понятно") else t("Скрыть"), { onHold(s) })
             }
         }
         if (stalls.size > 2) {
-            QuietLink(if (all) "Свернуть" else "Ещё ${stalls.size - 2}", { all = !all })
+            QuietLink(if (all) t("Свернуть") else t("Ещё {0}", stalls.size - 2), { all = !all })
         }
     }
 }
@@ -82,7 +85,7 @@ fun stallLine(s: ExerciseInsight): String {
     val n = s.status.without
     val last = s.counted.lastOrNull { it.regular }?.sets.orEmpty()
     val sets = if (last.isEmpty()) "" else ": " + Progression.describe(last, s.exercise.trackType == TrackType.BODYWEIGHT_REPS)
-    return "$n ${ruPlural(n, "тренировка", "тренировки", "тренировок")} без роста$sets"
+    return t("{0} {1} без роста{2}", n, plural(n, "тренировка", "тренировки", "тренировок"), sets)
 }
 
 /** Что предлагаем и почему. */
@@ -90,37 +93,37 @@ fun adviceText(s: ExerciseInsight): String {
     val a = s.advice ?: return ""
     val lead = when {
         s.status.trend == Trend.DECLINING ->
-            "Сила падает. Проверьте сон и белок; если вы в дефиците, он может быть слишком большим. "
-        s.deficit -> "Вы в дефиците калорий: держать вес — уже успех, мышцы сохраняются. Чтобы сдвинуть, "
+            t("Сила падает. Проверьте сон и белок; если вы в дефиците, он может быть слишком большим. ")
+        s.deficit -> t("Вы в дефиците калорий: держать вес — уже успех, мышцы сохраняются. Чтобы сдвинуть, ")
         else -> ""
     }
     val step = when (a.kind) {
         StepKind.RANGE -> {
             val r = a.range
-            val w = a.weight?.takeIf { it > 0 }?.let { " с ${formatKg(it)} кг" }.orEmpty()
-            "попробуйте 5 недель по ${r?.let { rangeText(it.first, it.second) }} повторов$w: разгрузка уже была, а другая нагрузка сдвигает силу."
+            val w = a.weight?.takeIf { it > 0 }?.let { t(" с {0} кг", formatKg(it)) }.orEmpty()
+            t("попробуйте 5 недель по {0} повторов{1}: разгрузка уже была, а другая нагрузка сдвигает силу.", r?.let { rangeText(it.first, it.second) }, w)
         }
         StepKind.VARIANT ->
-            "замените его на 6 недель на «${a.variant?.name}»: те же мышцы, новая нагрузка. " +
+            t("замените его на 6 недель на «{0}»: те же мышцы, новая нагрузка. ", a.variant?.name) +
                 // Без веса и дома диапазон не меняем: там после разгрузки сразу замена.
-                if (a.rangeTried) "Разгрузка и другой диапазон уже были." else "Разгрузка уже была."
+                if (a.rangeTried) t("Разгрузка и другой диапазон уже были.") else t("Разгрузка уже была.")
         else -> {
             val last = s.status.last?.top ?: 0.0
             val w = a.weight?.takeIf { it > 0 && last > 0 }
             if (w != null) {
-                "сделайте разгрузку: один раз ${formatKg(w)} кг вместо ${formatKg(last)}, потом снова ${formatKg(last)}. Обычно после неё вес идёт дальше."
+                t("сделайте разгрузку: один раз {0} кг вместо {1}, потом снова {1}. Обычно после неё вес идёт дальше.", formatKg(w), formatKg(last))
             } else {
-                "сделайте разгрузку: один раз полегче, без отказа. Обычно после неё результат идёт дальше."
+                t("сделайте разгрузку: один раз полегче, без отказа. Обычно после неё результат идёт дальше.")
             }
         }
     }
-    return if (lead.isEmpty() || lead.endsWith(". ")) lead + step.replaceFirstChar { it.uppercase() } else lead + step
+    return if (lead.isEmpty() || lead.endsWith(". ")) lead + step.cap() else lead + step
 }
 
 fun actionLabel(s: ExerciseInsight): String = when (s.advice?.kind) {
-    StepKind.RANGE -> s.advice.range?.let { "${rangeText(it.first, it.second)} повторов" } ?: "Другой диапазон"
-    StepKind.VARIANT -> "Заменить"
-    else -> "Разгрузка"
+    StepKind.RANGE -> s.advice.range?.let { t("{0} повторов", rangeText(it.first, it.second)) } ?: t("Другой диапазон")
+    StepKind.VARIANT -> t("Заменить")
+    else -> t("Разгрузка")
 }
 
 /** Лёгкая неделя: предложение или уже идёт. */
@@ -137,35 +140,35 @@ fun DeloadWeekCard(
     SoftCard(modifier) {
         if (active != null) {
             val until = active.untilAt?.let { dayMonth(it - 1) }.orEmpty()
-            Text("Лёгкая неделя до $until", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            Text(t("Лёгкая неделя до {0}", until), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Веса на 10 % ниже, подходов меньше, без отказа. Потом вернётесь к прежним весам и пойдёте дальше.",
+                t("Веса на 10 % ниже, подходов меньше, без отказа. Потом вернётесь к прежним весам и пойдёте дальше."),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
             )
-            QuietLink("Закончить раньше", { confirmEnd = true })
+            QuietLink(t("Закончить раньше"), { confirmEnd = true })
         } else if (reason != null) {
-            Text("Пора лёгкая неделя", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            Text(t("Пора лёгкая неделя"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             Spacer(Modifier.height(4.dp))
             Text(
-                "$reason. Неделю веса на 10 % ниже и подходов меньше: усталость уходит, и после неё веса растут снова.",
+                t("{0}. Неделю веса на 10 % ниже и подходов меньше: усталость уходит, и после неё веса растут снова.", reason),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
             )
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TonalButton("Начать", onStart, compact = true)
+                TonalButton(t("Начать"), onStart, compact = true)
                 Spacer(Modifier.weight(1f))
-                QuietLink("Не сейчас", onSkip)
+                QuietLink(t("Не сейчас"), onSkip)
             }
         }
     }
     if (confirmEnd && active != null) {
         ConfirmDialog(
-            title = "Закончить лёгкую неделю?",
-            text = "Со следующей тренировки веса и подходы вернутся к обычным.",
-            confirm = "Закончить",
+            title = t("Закончить лёгкую неделю?"),
+            text = t("Со следующей тренировки веса и подходы вернутся к обычным."),
+            confirm = t("Закончить"),
             onConfirm = {
                 confirmEnd = false
                 onEnd(active)
@@ -185,15 +188,15 @@ fun ReturnsCard(items: List<ReturnItem>, onDecide: (ReturnItem, Boolean) -> Unit
                 val s = r.step
                 val (title, text, action) = if (s.kind == StepKind.RANGE.name) {
                     Triple(
-                        "${r.exercise?.name ?: "Упражнение"}: блок ${s.toValue.replace('-', '–')} прошёл",
-                        "Можно вернуть ${s.rangeBefore.replace('-', '–')} повторов: после тяжёлого блока вес в прежнем диапазоне обычно выше.",
-                        "Вернуть ${s.rangeBefore.replace('-', '–')}",
+                        t("{0}: блок {1} прошёл", r.exercise?.name ?: t("Упражнение"), s.toValue.replace('-', '–')),
+                        t("Можно вернуть {0} повторов: после тяжёлого блока вес в прежнем диапазоне обычно выше.", s.rangeBefore.replace('-', '–')),
+                        t("Вернуть {0}", s.rangeBefore.replace('-', '–')),
                     )
                 } else {
                     Triple(
-                        "${r.exercise?.name ?: "Замена"}: 6 недель прошли",
-                        "Можно вернуть «${r.back?.name ?: "прежнее упражнение"}»: после смены нагрузки оно обычно идёт дальше.",
-                        "Вернуть",
+                        t("{0}: 6 недель прошли", r.exercise?.name ?: t("Замена")),
+                        t("Можно вернуть «{0}»: после смены нагрузки оно обычно идёт дальше.", r.back?.name ?: t("прежнее упражнение")),
+                        t("Вернуть"),
                     )
                 }
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.padding(top = 6.dp))
@@ -201,13 +204,13 @@ fun ReturnsCard(items: List<ReturnItem>, onDecide: (ReturnItem, Boolean) -> Unit
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     TonalButton(action, { onDecide(r, true) }, compact = true)
                     Spacer(Modifier.weight(1f))
-                    QuietLink("Оставить", { onDecide(r, false) })
+                    QuietLink(t("Оставить"), { onDecide(r, false) })
                 }
             }
         }
     }
 }
 
-private val dayMonthFmt = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru"))
+private val dayMonthFmt get() = DateTimeFormatter.ofPattern("d MMMM", I18n.locale)
 
 fun dayMonth(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().format(dayMonthFmt)

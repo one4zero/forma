@@ -32,7 +32,7 @@ class LiveTextTest {
 
     private fun workout(paused: Boolean = false) = ActiveWorkout(
         WorkoutSessionEntity(
-            id = 1, title = "Верх А", startedAt = wall - 30 * 60_000L, pausedMs = 60_000L,
+            id = 1, ruTitle = "Верх А", startedAt = wall - 30 * 60_000L, pausedMs = 60_000L,
             pausedAt = if (paused) wall - 10_000L else null,
         ),
         listOf(
@@ -111,7 +111,7 @@ class LiveTextTest {
         assertTrue(ready.copy(closed = true).isFinished)
         // Завершили, а потом добавили подход: снова в работе.
         assertFalse(ready.copy(closed = true, sets = sets(0, 2, 3, 100)).isFinished)
-        val session = WorkoutSessionEntity(id = 1, title = "Верх А", startedAt = wall, closedExercises = "0,3")
+        val session = WorkoutSessionEntity(id = 1, ruTitle = "Верх А", startedAt = wall, closedExercises = "0,3")
         assertEquals(setOf(0, 3), session.closedOrders)
         assertEquals(emptySet<Int>(), session.copy(closedExercises = "").closedOrders)
         assertFalse(ActiveWorkout(session, listOf(ready)).allFinished)

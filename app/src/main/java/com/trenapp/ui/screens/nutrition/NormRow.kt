@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -29,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -39,12 +43,15 @@ import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
 
 /** Что считаем за день: своя иконка и цвет. Линия тише иконки: читают числа, она только подсказывает. */
-enum class Nutrient(val title: String, @param:DrawableRes val icon: Int, private val shade: () -> Color, private val bar: () -> Color) {
-    PROTEIN("Белок", R.drawable.nutrient_protein, { Palette.Protein }, { Palette.ProteinBar }),
-    WATER("Вода", R.drawable.nutrient_water, { Palette.Water }, { Palette.WaterBar }),
-    FAT("Жиры", R.drawable.nutrient_fat, { Palette.Fat }, { Palette.FatBar }),
-    CARBS("Углеводы", R.drawable.nutrient_carbs, { Palette.Carbs }, { Palette.CarbsBar }),
-    FIBER("Клетчатка", R.drawable.nutrient_fiber, { Palette.Fiber }, { Palette.FiberBar });
+enum class Nutrient(private val ruTitle: String, @param:DrawableRes val icon: Int, private val shade: () -> Color, private val bar: () -> Color) {
+    PROTEIN(k("Белок"), R.drawable.nutrient_protein, { Palette.Protein }, { Palette.ProteinBar }),
+    WATER(k("Вода"), R.drawable.nutrient_water, { Palette.Water }, { Palette.WaterBar }),
+    FAT(k("Жиры"), R.drawable.nutrient_fat, { Palette.Fat }, { Palette.FatBar }),
+    CARBS(k("Углеводы"), R.drawable.nutrient_carbs, { Palette.Carbs }, { Palette.CarbsBar }),
+    FIBER(k("Клетчатка"), R.drawable.nutrient_fiber, { Palette.Fiber }, { Palette.FiberBar });
+
+    val title: String get() = tr(ruTitle)
+
 
     val tint: Color get() = shade()
     val line: Color get() = if (Look.dark) shade().copy(alpha = 0.8f) else bar()
@@ -79,10 +86,10 @@ fun QuietLine(progress: Float, color: Color, modifier: Modifier = Modifier) {
  * Остаток до нормы. Белок, воду и клетчатку важно набрать, поэтому выше нормы у них тоже «набрано»;
  * у жиров и углеводов показываем, сколько вышло сверх.
  */
-internal fun leftWords(n: Nutrient, left: Double): Pair<String, Double?> = when {
-    left > 0 -> "ещё" to left
-    left < 0 && (n == Nutrient.FAT || n == Nutrient.CARBS) -> "сверх" to -left
-    else -> "набрано" to null
+internal fun leftText(n: Nutrient, left: Double, unit: String): String = when {
+    left > 0 -> t("ещё {0} {1}~~остаток до нормы", fmt1(left), unit)
+    left < 0 && (n == Nutrient.FAT || n == Nutrient.CARBS) -> t("сверх {0} {1}", fmt1(-left), unit)
+    else -> t("набрано")
 }
 
 /**
@@ -101,21 +108,21 @@ fun NormRow(
 ) {
     val name = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight(500))
     val small = MaterialTheme.typography.bodySmall
-    val (word, left) = leftWords(nutrient, Math.round((target - have) * 10) / 10.0)
-    val eaten = "${fmt1(have)} из ${fmt1(target)} $unit"
-    val rest = if (left != null) "$word ${fmt1(left)} $unit" else word
+    val eaten = t("{0} из {1} {2}", fmt1(have), fmt1(target), unit)
+    val rest = leftText(nutrient, Math.round((target - have) * 10) / 10.0, unit)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Ширины столбцов — по самым длинным словам, поэтому у всех строк они одинаковые.
     val columns = remember(name, small, density) {
-        val label = measurer.measure(Nutrient.FIBER.title, name).size.width
-        val value = measurer.measure("сверх 000 г", small).size.width
-        val under = measurer.measure("200 из 200 г", small).size.width
+        fun widest(texts: List<String>, style: TextStyle) = texts.maxOf { measurer.measure(it, style).size.width }
+        val label = widest(Nutrient.entries.map { it.title }, name)
+        val value = widest(listOf(t("сверх {0} {1}", "000", t("г")), t("ещё {0} {1}~~остаток до нормы", "000", t("г")), t("набрано")), small)
+        val under = measurer.measure(t("{0} из {1} {2}", 200, 200, t("г")), small).size.width
         with(density) { Triple(label.toDp() + 2.dp, value.toDp() + 2.dp, under.toDp() + 2.dp) }
     }
     val (labelWidth, valueWidth, underWidth) = columns
     val progress = if (target > 0) (have / target).toFloat() else 0f
-    BoxWithConstraints(modifier.wideClick(label = "Откуда пришло", onClick = onClick).padding(vertical = 4.dp).fillMaxWidth()) {
+    BoxWithConstraints(modifier.wideClick(label = t("Откуда пришло"), onClick = onClick).padding(vertical = 4.dp).fillMaxWidth()) {
         val inline = maxWidth - (IconSize + Gap + labelWidth + Gap + Gap + valueWidth + 4.dp + ArrowSize) >= underWidth
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {

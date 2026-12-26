@@ -1,5 +1,11 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
+import com.trenapp.i18n.uncap
 import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +50,6 @@ import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ShareCard
 import com.trenapp.ui.components.SharePart
 import kotlinx.coroutines.launch
-import com.trenapp.ui.plural
 import com.trenapp.ui.screens.training.restLabel
 import com.trenapp.ui.theme.DigestType
 import com.trenapp.ui.components.Block
@@ -61,9 +66,9 @@ import kotlin.math.roundToLong
 object DigestFacts {
     /** Число и подпись к нему: время, подходы, килограммы. */
     fun stats(r: WorkoutResult): List<Pair<String, String>> = listOfNotNull(
-        "${r.durationMin}" to "мин",
+        "${r.durationMin}" to t("мин"),
         "${r.sets}" to plural(r.sets, "подход", "подхода", "подходов"),
-        if (r.volume >= 1) grouped(r.volume) to "кг" else null,
+        if (r.volume >= 1) grouped(r.volume) to t("кг") else null,
     )
 
     /** Сравнение с прошлым разом и рекорды: слева о чём речь, справа значение. */
@@ -71,11 +76,11 @@ object DigestFacts {
 
     fun compare(r: WorkoutResult): Pair<String, String>? = r.volumeBefore?.let { before ->
         val d = r.volume.roundToLong() - before.roundToLong()
-        "К прошлой такой же" to if (d == 0L) "столько же" else "${if (d > 0) "+" else "−"}${grouped(abs(d).toDouble())} кг"
+        t("К прошлой такой же") to if (d == 0L) t("столько же") else t("{0}{1} кг", if (d > 0) "+" else "−", grouped(abs(d).toDouble()))
     }
 
     fun records(r: WorkoutResult): List<Pair<String, String>> = r.exercises.filter { it.isRecord }.map { e ->
-        "Рекорд, ${e.exercise.name.replaceFirstChar(Char::lowercase)}" to "${formatKg(e.sets.maxOf { it.weight })} кг"
+        t("Рекорд, {0}", e.exercise.name.uncap()) to t("{0} кг", formatKg(e.sets.maxOf { it.weight }))
     }
 
     /** Строки для картинки, не больше [max]: рекорды первыми, но сравнению место остаётся, если его не скрыли. */
@@ -89,24 +94,27 @@ object DigestFacts {
     /** Заголовок картинки: чужому человеку «Верх Б» ни о чём не говорит, поэтому сверху «Тренировка». */
     class Heading(val head: String?, val name: String?, val date: String?)
 
+    private val OWN_WORD = listOf("трениров", "workout", "antrenman")
+
+    /** @param title название дня, как оно лежит в базе */
     fun heading(title: String, date: String, hidden: Set<SharePart>): Heading {
         val shown = SharePart.TITLE !in hidden
-        val clear = title.contains("трениров", ignoreCase = true)
+        val clear = OWN_WORD.any { title.contains(it, ignoreCase = true) }
         return Heading(
-            head = if (!shown) null else if (clear) title else "Тренировка",
-            name = title.takeIf { shown && !clear && it.isNotBlank() },
+            head = if (!shown) null else if (clear) tr(title) else t("Тренировка"),
+            name = tr(title).takeIf { shown && !clear && it.isNotBlank() },
             date = date.takeIf { SharePart.DATE !in hidden },
         )
     }
 
     /** Отдых и паузы: важны, но не так, как числа, поэтому стоят последней тихой строкой. */
     fun note(r: WorkoutResult): String? = listOfNotNull(
-        r.avgRestSec?.let { "отдых между подходами в среднем ${restLabel(it)}" },
-        r.pausedMin.takeIf { it > 0 }?.let { "пауза $it мин, в длительность не входит" },
-    ).takeIf { it.isNotEmpty() }?.joinToString("; ")?.replaceFirstChar(Char::uppercase)
+        r.avgRestSec?.let { t("отдых между подходами в среднем {0}", restLabel(it)) },
+        r.pausedMin.takeIf { it > 0 }?.let { t("пауза {0} мин, в длительность не входит", it) },
+    ).takeIf { it.isNotEmpty() }?.joinToString("; ")?.cap()
 
-    /** «9 870»: тысячи отделены неразрывным пробелом. */
-    fun grouped(kg: Double): String = kg.roundToLong().toString().reversed().chunked(3).joinToString("\u00a0").reversed()
+    /** «9 870», «9,870», «9.870»: тысячи отделены так, как принято в языке. */
+    fun grouped(kg: Double): String = kg.roundToLong().toString().reversed().chunked(3).joinToString(I18n.thousands).reversed()
 }
 
 /** Дайджест: название, фигура с процентами, числа, сравнение с прошлым разом и рекорды. */
@@ -214,13 +222,13 @@ fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onNote: (String) -
             scrimColor = Palette.Scrim,
         ) {
             Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-                Text("Поделиться тренировкой", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(t("Поделиться тренировкой"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Spacer(Modifier.height(14.dp))
                 val day = Instant.ofEpochMilli(r.session.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
                 ShareCard(
-                    name = "KuwatUp-тренировка-$day",
-                    title = "Поделиться тренировкой",
-                    description = "Картинка с итогами тренировки «${r.session.title}»",
+                    name = t("KuwatUp-тренировка-{0}", day),
+                    title = t("Поделиться тренировкой"),
+                    description = t("Картинка с итогами тренировки «{0}»", r.session.title),
                     content = r.session.id,
                     draw = { format, shades, words -> DigestCardImage.draw(context, r, digest, format, shades, hidden, words) },
                     parts = { format ->

@@ -1,5 +1,7 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -71,7 +73,7 @@ fun NumberField(
     /** Фон поля: на полосе и вне её он разный, иначе поле сливается. */
     container: Color = Palette.Field,
     /** Что стоит в пустом поле: например, прошлое значение. */
-    hint: String = "—",
+    hint: String = "–",
     /** Клавиша ввода ведёт в следующее поле, а не прячет клавиатуру. */
     next: Boolean = false,
     onFocus: (Boolean) -> Unit = {},
@@ -93,7 +95,7 @@ fun NumberField(
         BasicTextField(
             value = field,
             onValueChange = { v ->
-                val filtered = v.text.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }.take(6).replace('.', ',')
+                val filtered = v.text.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }.take(6).replace('.', I18n.comma)
                 field = if (filtered == v.text) v else TextFieldValue(filtered, TextRange(filtered.length))
                 if (filtered != value) onValueChange(filtered)
             },
@@ -180,7 +182,7 @@ fun ConfirmDialog(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismiss: String = "Отмена",
+    dismiss: String = t("Отмена"),
     destructive: Boolean = false,
     content: (@Composable () -> Unit)? = null,
 ) {

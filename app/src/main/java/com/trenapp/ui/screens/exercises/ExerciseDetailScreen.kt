@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.exercises
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +89,7 @@ fun ExerciseDetailScreen(
     Column(Modifier.fillMaxSize().background(Palette.Ground)) {
         Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
             }
         }
         val e = exercise ?: return@Column
@@ -111,7 +115,7 @@ fun ExerciseDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (places.isNotEmpty()) {
-                        HeaderButton("Заменить", {
+                        HeaderButton(t("Заменить"), {
                             // Место одно: спрашивать, где менять, не о чем.
                             val only = places.singleOrNull()
                             if (only != null) only.open(e.id, onReplacePlanned, onReplaceInWorkout) else replacing = true
@@ -125,11 +129,11 @@ fun ExerciseDetailScreen(
                 SoftCard(padding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp)) {
                     val last = history.last()
                     com.trenapp.ui.components.ListRow(
-                        title = "Ваш прогресс",
-                        subtitle = "${history.size} ${com.trenapp.domain.ruPlural(history.size, "тренировка", "тренировки", "тренировок")}, последняя: " +
+                        title = t("Ваш прогресс"),
+                        subtitle = t("{0} {1}, последняя: ", history.size, plural(history.size, "тренировка", "тренировки", "тренировок")) +
                             when (e.trackType) {
-                                com.trenapp.data.model.TrackType.CARDIO -> "${(last.sets.sumOf { it.durationSec } + 30) / 60} мин"
-                                com.trenapp.data.model.TrackType.TIME -> last.sets.joinToString(", ") { "${it.durationSec} сек" }
+                                com.trenapp.data.model.TrackType.CARDIO -> t("{0} мин", (last.sets.sumOf { it.durationSec } + 30) / 60)
+                                com.trenapp.data.model.TrackType.TIME -> last.sets.joinToString(", ") { t("{0} сек", it.durationSec) }
                                 else -> com.trenapp.domain.Progression.describe(last.sets, e.trackType == com.trenapp.data.model.TrackType.BODYWEIGHT_REPS)
                             },
                         onClick = { onOpenProgress(e.id) },
@@ -144,20 +148,20 @@ fun ExerciseDetailScreen(
             Muscles(e)
             Steps(e.steps)
             if (e.tips.isNotEmpty()) {
-                SectionTitle("Как сделать лучше", Modifier.padding(top = 8.dp))
+                SectionTitle(t("Как сделать лучше"), Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(8.dp))
                 NoteCard(e.tips, Palette.TextSecondary)
             }
             if (e.mistakes.isNotEmpty()) {
-                SectionTitle("Частые ошибки", Modifier.padding(top = 8.dp))
+                SectionTitle(t("Частые ошибки"), Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(8.dp))
                 NoteCard(e.mistakes, Palette.Danger)
             }
             val similar = remember(e, all, setup) { setup?.let { Similar.of(e, HomeKit.swaps(e, all, it)) }.orEmpty() }
             if (similar.isNotEmpty()) {
-                SectionTitle("Похожие упражнения", Modifier.padding(top = 8.dp))
+                SectionTitle(t("Похожие упражнения"), Modifier.padding(top = 8.dp))
                 Text(
-                    "Нагружают те же мышцы или почти те же",
+                    t("Нагружают те же мышцы или почти те же"),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
@@ -169,7 +173,7 @@ fun ExerciseDetailScreen(
                             title = s.exercise.name,
                             note = similarNote(s),
                             line = i > 0,
-                            label = "Что сделать с упражнением",
+                            label = t("Что сделать с упражнением"),
                             onClick = { similarOpen = s.exercise },
                         )
                     }
@@ -191,8 +195,8 @@ private fun Facts(e: Exercise) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FactPill(repsLabel(e))
         FactPill(e.equipment.title)
-        FactPill(if (e.bodyPart == BodyPart.CARDIO) "Кардио" else e.mechanic.title)
-        if (e.highImpact) FactPill("С прыжками")
+        FactPill(if (e.bodyPart == BodyPart.CARDIO) t("Кардио") else e.mechanic.title)
+        if (e.highImpact) FactPill(t("С прыжками"))
     }
 }
 
@@ -203,7 +207,7 @@ private fun Cautions(items: List<String>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Palette.Fat, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Осторожно", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+            Text(t("Осторожно"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         }
         items.forEach { c ->
             Spacer(Modifier.height(10.dp))
@@ -213,20 +217,20 @@ private fun Cautions(items: List<String>) {
 }
 
 private fun repsLabel(e: Exercise): String = when (e.trackType) {
-    TrackType.TIME -> "${rangeText(e.repsMin, e.repsMax)} секунд" + if (e.bodyPart == BodyPart.CARDIO) " работы" else ""
-    TrackType.CARDIO -> "${rangeText(e.repsMin, e.repsMax)} минут"
-    else -> "${rangeText(e.repsMin, e.repsMax)} повторов"
+    TrackType.TIME -> t("{0} секунд", rangeText(e.repsMin, e.repsMax)) + if (e.bodyPart == BodyPart.CARDIO) t(" работы") else ""
+    TrackType.CARDIO -> t("{0} минут", rangeText(e.repsMin, e.repsMax))
+    else -> t("{0} повторов", rangeText(e.repsMin, e.repsMax))
 }
 
 @Composable
 private fun Muscles(e: Exercise) {
     SoftCard {
-        Text("Что работает", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Что работает"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(12.dp))
-        MuscleLine("Основные", e.primary.joinToString(", ") { it.title.lowercase() }, Palette.Ivory)
+        MuscleLine(t("Основные"), e.primary.joinToString(", ") { it.title.low() }, Palette.Ivory)
         if (e.secondary.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            MuscleLine("Помогают", e.secondary.joinToString(", ") { it.title.lowercase() }, Palette.TextSecondary)
+            MuscleLine(t("Помогают"), e.secondary.joinToString(", ") { it.title.low() }, Palette.TextSecondary)
         }
     }
 }
@@ -235,13 +239,13 @@ private fun Muscles(e: Exercise) {
 private fun MuscleLine(label: String, value: String, color: Color) {
     Row {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary, modifier = Modifier.width(96.dp))
-        Text(value.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
+        Text(value.cap(), style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun Steps(steps: List<String>) {
-    SectionTitle("Техника", Modifier.padding(top = 8.dp))
+    SectionTitle(t("Техника"), Modifier.padding(top = 8.dp))
     Spacer(Modifier.height(8.dp))
     SoftCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

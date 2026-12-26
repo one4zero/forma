@@ -1,5 +1,6 @@
 package com.trenapp.data.backup
 
+import com.trenapp.i18n.t
 import android.app.Application
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
@@ -76,7 +77,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
         val tmp = File(app.cacheDir, "backup.zip")
         try {
             pack(tmp)
-            val out = app.contentResolver.openOutputStream(uri, "wt") ?: error("файл не открывается для записи")
+            val out = app.contentResolver.openOutputStream(uri, "wt") ?: error(t("файл не открывается для записи"))
             try {
                 out.use { o -> tmp.inputStream().use { it.copyTo(o) } }
             } catch (e: Exception) {
@@ -88,7 +89,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
             throw e
         } catch (e: Exception) {
             dropEmpty(uri)
-            "Не удалось сохранить копию: ${e.message ?: e.javaClass.simpleName}"
+            t("Не удалось сохранить копию: {0}", e.message ?: e.javaClass.simpleName)
         } finally {
             tmp.delete()
         }
@@ -138,11 +139,11 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
     private suspend fun import(uri: Uri): String? = withContext(Dispatchers.IO) {
         val tmp = File(app.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
         try {
-            val input = app.contentResolver.openInputStream(uri) ?: return@withContext "Не удалось открыть файл"
+            val input = app.contentResolver.openInputStream(uri) ?: return@withContext t("Не удалось открыть файл")
             input.use { unzip(it, tmp) }
             val newDb = File(tmp, DB_ENTRY)
-            if (!newDb.exists()) return@withContext "Это не резервная копия: в файле нет данных приложения"
-            if (!isSqlite(newDb)) return@withContext "Файл копии повреждён"
+            if (!newDb.exists()) return@withContext t("Это не резервная копия: в файле нет данных приложения")
+            if (!isSqlite(newDb)) return@withContext t("Файл копии повреждён")
             val version = runCatching {
                 SQLiteDatabase.openDatabase(newDb.path, null, SQLiteDatabase.OPEN_READONLY).use { d ->
                     d.rawQuery("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'exercises'", null).use { c ->
@@ -151,10 +152,10 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
                     }
                 }
             }.getOrDefault(-1)
-            if (version < 1) return@withContext "Файл копии повреждён"
-            if (version > AppDatabase.VERSION) return@withContext "Копия сделана в более новой версии. Сначала обновите приложение"
+            if (version < 1) return@withContext t("Файл копии повреждён")
+            if (version > AppDatabase.VERSION) return@withContext t("Копия сделана в более новой версии. Сначала обновите приложение")
 
-            if (!opens(newDb)) return@withContext "Файл копии повреждён"
+            if (!opens(newDb)) return@withContext t("Файл копии повреждён")
 
             // Всё, что может не получиться (место, запись), делаем до закрытия базы. После него — только переименования.
             val newPrefs = File(tmp, PREFS_ENTRY).takeIf { it.exists() }
@@ -176,7 +177,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
             }
             null
         } catch (e: Exception) {
-            "Не удалось восстановить: ${e.message ?: e.javaClass.simpleName}"
+            t("Не удалось восстановить: {0}", e.message ?: e.javaClass.simpleName)
         } finally {
             tmp.deleteRecursively()
         }
@@ -230,7 +231,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
                             val n = zip.read(buf)
                             if (n < 0) break
                             total += n
-                            require(total <= MAX_BYTES) { "файл слишком большой" }
+                            require(total <= MAX_BYTES) { t("файл слишком большой") }
                             out.write(buf, 0, n)
                         }
                     }
@@ -261,7 +262,7 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
     private fun swap(part: File, target: File) {
         if (!part.renameTo(target)) {
             target.delete()
-            check(part.renameTo(target)) { "не удалось заменить ${target.name}" }
+            check(part.renameTo(target)) { t("не удалось заменить {0}", target.name) }
         }
     }
 

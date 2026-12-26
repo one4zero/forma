@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.t
 import com.trenapp.data.model.Goal
 import com.trenapp.data.model.MealType
 import java.time.LocalTime
@@ -42,14 +43,14 @@ data class MealPlan(
         MealType.entries.firstOrNull { m -> m in shares && ends[m]?.let { now < it } == true }
 
     companion object {
-        val NORMAL = MealPlan(
+        val NORMAL: MealPlan get() = MealPlan(
             shares = mapOf(MealType.BREAKFAST to 0.25, MealType.LUNCH to 0.40, MealType.DINNER to 0.35),
             ends = mapOf(
                 MealType.BREAKFAST to LocalTime.of(11, 0),
                 MealType.LUNCH to LocalTime.of(16, 0),
                 MealType.DINNER to LocalTime.of(22, 0),
             ),
-            accusative = mapOf(MealType.BREAKFAST to "завтрак", MealType.LUNCH to "обед", MealType.DINNER to "ужин"),
+            accusative = mapOf(MealType.BREAKFAST to t("завтрак"), MealType.LUNCH to t("обед"), MealType.DINNER to t("ужин")),
         )
 
         /** День поста; [t] — время сухура и ифтара, null — город не выбран. */
@@ -65,12 +66,12 @@ data class MealPlan(
                     MealType.SNACK to LocalTime.of(23, 59),
                 ),
                 accusative = mapOf(
-                    MealType.BREAKFAST to "сухур",
-                    MealType.DINNER to "ифтар",
-                    MealType.FAST_SNACK to "перекус",
-                    MealType.SNACK to "поздний ужин",
+                    MealType.BREAKFAST to t("сухур"),
+                    MealType.DINNER to t("ифтар"),
+                    MealType.FAST_SNACK to t("перекус"),
+                    MealType.SNACK to t("поздний ужин"),
                 ),
-                titles = mapOf(MealType.BREAKFAST to "Сухур", MealType.DINNER to "Ифтар", MealType.SNACK to "Поздний ужин"),
+                titles = mapOf(MealType.BREAKFAST to t("Сухур"), MealType.DINNER to t("Ифтар"), MealType.SNACK to t("Поздний ужин")),
                 fast = t,
                 fasting = true,
             )
@@ -126,7 +127,7 @@ object NutritionCoach {
     /** До какого времени приём пищи ещё «впереди». */
     val mealEnds = MealPlan.NORMAL.ends
 
-    private const val PROTEIN_FOODS = "курица, рыба, творог, яйца или греческий йогурт"
+    private val PROTEIN_FOODS: String get() = t("курица, рыба, творог, яйца или греческий йогурт")
 
     fun hints(
         targets: NutritionTargets,
@@ -159,7 +160,7 @@ object NutritionCoach {
         if (now < t.suhoorEnd || t.isFastingHours(now)) return null
         val left = target - water
         val plan = FastingAdvice.waterPlan(left, now, t.suhoorEnd) ?: return null
-        return CoachHint("Воды пока $water из $target мл", "$plan.", kind = CoachKind.WATER)
+        return CoachHint(t("Воды пока {0} из {1} мл", water, target), "$plan.", kind = CoachKind.WATER)
     }
 
     /**
@@ -171,9 +172,9 @@ object NutritionCoach {
         if (now < from || now >= LocalTime.of(22, 30)) return null
         if (fiber >= target * 0.5) return null
         return CoachHint(
-            "Клетчатки пока ${fiber.roundToInt()} из $target г",
-            (if (plan.fasting) "Добавьте к ифтару" else "Добавьте к ужину") +
-                " овощи (капуста, брокколи, морковь), ягоды или гречку. Хватит и 300 г овощей.",
+            t("Клетчатки пока {0} из {1} г", fiber.roundToInt(), target),
+            (if (plan.fasting) t("Добавьте к ифтару") else t("Добавьте к ужину")) +
+                t(" овощи (капуста, брокколи, морковь), ягоды или гречку. Хватит и 300 г овощей."),
             kind = CoachKind.FIBER,
         )
     }
@@ -203,14 +204,14 @@ object NutritionCoach {
             if (over > planned * 0.25 && over > 150) Triple(m, eaten.roundToInt(), over.roundToInt()) else null
         }.maxByOrNull { it.third }
         val overNote = overMeal?.let { (m, eaten, over) ->
-            "${plan.title(m)} вышел на $eaten ккал, это на $over больше плана, поэтому дальше чуть легче. "
+            t("{0} вышел на {1} ккал, это на {2} больше плана, поэтому дальше чуть легче. ", plan.title(m), eaten, over)
         }.orEmpty()
 
         if (leftKcal <= 0) {
             return CoachHint(
-                if (leftKcal < -50) "Норма на сегодня уже съедена, плюс ${-leftKcal} ккал" else "Норма на сегодня съедена",
-                overNote + "Если захочется есть, выбирайте овощи и белок: $PROTEIN_FOODS. " +
-                    "Завтра просто держитесь нормы, урезать её не нужно.",
+                if (leftKcal < -50) t("Норма на сегодня уже съедена, плюс {0} ккал", -leftKcal) else t("Норма на сегодня съедена"),
+                overNote + t("Если захочется есть, выбирайте овощи и белок: {0}. " +
+                    "Завтра просто держитесь нормы, урезать её не нужно.", PROTEIN_FOODS),
             )
         }
         if (upcoming.isEmpty()) {
@@ -218,11 +219,11 @@ object NutritionCoach {
             // В часы поста перекусов не советуем.
             if (plan.fast?.isFastingHours(now) == true) return null
             return CoachHint(
-                "Осталось $leftKcal ккал на сегодня",
+                t("Осталось {0} ккал на сегодня", leftKcal),
                 overNote + if (leftProtein > 15) {
-                    "Белка не хватает $leftProtein г: подойдёт перекус, например $PROTEIN_FOODS."
+                    t("Белка не хватает {0} г: подойдёт перекус, например {1}.", leftProtein, PROTEIN_FOODS)
                 } else {
-                    "Белок почти добран. Можно лёгкий перекус или оставить как есть."
+                    t("Белок почти добран. Можно лёгкий перекус или оставить как есть.")
                 },
             )
         }
@@ -230,14 +231,14 @@ object NutritionCoach {
         val kcal = round10(share(next, upcoming, leftKcal.toDouble(), kcalByMeal, plan))
         val protein = share(next, upcoming, leftProtein.toDouble(), proteinByMeal, plan).roundToInt()
         val rest = if (upcoming.size > 1) {
-            val others = upcoming.drop(1).joinToString(" и ") { accusative.getValue(it) }
-            " Остальное — на $others."
+            val others = upcoming.drop(1).joinToString(t(" и ")) { accusative.getValue(it) }
+            t(" Остальное — на {0}.", others)
         } else {
-            " Так к вечеру выйдет ровно норма."
+            t(" Так к вечеру выйдет ровно норма.")
         }
         return CoachHint(
-            "На ${accusative.getValue(next)} — около $kcal ккал",
-            overNote + (if (protein > 0) "В том числе $protein г белка. " else "") + rest.trim(),
+            t("На {0} — около {1} ккал", accusative.getValue(next), kcal),
+            overNote + (if (protein > 0) t("В том числе {0} г белка. ", protein) else "") + rest.trim(),
         )
     }
 
@@ -258,28 +259,28 @@ object NutritionCoach {
         val lowProtein = y.protein < targets.protein * 0.8
         return when {
             delta > targets.kcal * 0.10 -> CoachHint(
-                "Вчера плюс $delta ккал",
-                "Голодать сегодня не нужно: уложитесь в норму, можно на 100–200 ккал меньше. " +
-                    "Один перебор результат не портит, вредят только регулярные.",
+                t("Вчера плюс {0} ккал", delta),
+                t("Голодать сегодня не нужно: уложитесь в норму, можно на 100–200 ккал меньше. " +
+                    "Один перебор результат не портит, вредят только регулярные."),
                 kind = CoachKind.YESTERDAY,
             )
             -delta > targets.kcal * 0.20 -> CoachHint(
-                "Вчера минус ${abs(delta)} ккал",
+                t("Вчера минус {0} ккал", abs(delta)),
                 if (goal == Goal.MUSCLE_GAIN || goal == Goal.STRENGTH) {
-                    "Для набора это слишком мало: мышцам не из чего расти. Сегодня доешьте норму полностью."
+                    t("Для набора это слишком мало: мышцам не из чего расти. Сегодня доешьте норму полностью.")
                 } else {
-                    "Слишком большой дефицит мешает мышцам и сну, а потом тянет сорваться. Сегодня ешьте по норме."
+                    t("Слишком большой дефицит мешает мышцам и сну, а потом тянет сорваться. Сегодня ешьте по норме.")
                 },
                 kind = CoachKind.YESTERDAY,
             )
             lowProtein -> CoachHint(
-                "Вчера белка ${y.protein.roundToInt()} из ${targets.protein} г",
+                t("Вчера белка {0} из {1} г", y.protein.roundToInt(), targets.protein),
                 if (breakfastDone || (now != null && now >= plan.ends.getValue(MealType.BREAKFAST))) {
-                    "Сегодня держите порцию белка в каждом приёме пищи: $PROTEIN_FOODS."
+                    t("Сегодня держите порцию белка в каждом приёме пищи: {0}.", PROTEIN_FOODS)
                 } else if (plan.fasting) {
-                    "На сухур возьмите белок: яйца, творог или греческий йогурт. Он дольше держит сытость в пост."
+                    t("На сухур возьмите белок: яйца, творог или греческий йогурт. Он дольше держит сытость в пост.")
                 } else {
-                    "Сегодня начните с белка на завтрак: яйца, творог или греческий йогурт. Так норму добрать проще."
+                    t("Сегодня начните с белка на завтрак: яйца, творог или греческий йогурт. Так норму добрать проще.")
                 },
                 kind = CoachKind.YESTERDAY,
             )
@@ -296,11 +297,11 @@ object NutritionCoach {
         val hoursLeft = (22 - now.hour).coerceAtLeast(1)
         val pace = round10(left.toDouble() / hoursLeft)
         return CoachHint(
-            "Воды пока $water из $target мл",
+            t("Воды пока {0} из {1} мл", water, target),
             if (pace <= MAX_PACE) {
-                "До вечера ещё около $left мл: примерно $pace мл в час."
+                t("До вечера ещё около {0} мл: примерно {1} мл в час.", left, pace)
             } else {
-                "Пейте по стакану раз в полчаса. Догонять всю норму за вечер не нужно."
+                t("Пейте по стакану раз в полчаса. Догонять всю норму за вечер не нужно.")
             },
             kind = CoachKind.WATER,
         )

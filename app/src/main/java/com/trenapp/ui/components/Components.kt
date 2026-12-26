@@ -1,5 +1,8 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -311,7 +314,7 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, supporting: Strin
 fun BackBar(onBack: () -> Unit, modifier: Modifier = Modifier, title: String? = null, trailing: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
         }
         Text(title.orEmpty(), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
         trailing()
@@ -431,11 +434,11 @@ private val MeterShape = RoundedCornerShape(4.dp)
 
 /** «Белок — 40 из 188 г» с полосой. */
 @Composable
-fun MacroBar(label: String, value: Int, target: Int, color: Color, modifier: Modifier = Modifier, unit: String = "г") {
+fun MacroBar(label: String, value: Int, target: Int, color: Color, modifier: Modifier = Modifier, unit: String = t("г")) {
     Column(modifier) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, modifier = Modifier.weight(1f))
-            Text("$value из $target $unit", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+            Text(t("{0} из {1} {2}", value, target, unit), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         }
         Spacer(Modifier.height(8.dp))
         Meter(if (target > 0) value / target.toFloat() else 0f, color)
@@ -602,7 +605,7 @@ fun ChoiceCard(
             }
             if (selected) {
                 Spacer(Modifier.width(12.dp))
-                Icon(Icons.Rounded.CheckCircle, contentDescription = "Выбрано", tint = Palette.Ivory, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.CheckCircle, contentDescription = t("Выбрано"), tint = Palette.Ivory, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -630,7 +633,7 @@ fun ValueLabel(value: String, label: String, modifier: Modifier = Modifier, valu
 /** Ниже этой планки самая длинная тренировка недели не растягивается на всю высоту: 10 минут не должны выглядеть как час. */
 private const val FULL_BAR_MIN = 45
 private val BarHeight = 72.dp
-private val ru = Locale.forLanguageTag("ru")
+private val ru get() = I18n.locale
 
 /**
  * Неделя столбиками: высота — минуты тренировки. Пунктиром стоит ближайшая по плану, у дней без тренировки
@@ -642,14 +645,14 @@ fun WeekBars(days: List<WeekDay>, today: LocalDate, modifier: Modifier = Modifie
     val area = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 2.dp + BarHeight
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         days.forEach { d ->
-            val name = d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, ru).replaceFirstChar { it.uppercase() }
+            val name = d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, ru).cap()
             val share = (d.minutes ?: d.planned)?.let { it / full.toFloat() }
             val height by animateDpAsState(if (share == null) 3.dp else (BarHeight * share).coerceAtLeast(8.dp), tween(350), label = "bar")
             Column(
                 Modifier.weight(1f).clearAndSetSemantics {
-                    contentDescription = name + (if (d.date == today) ", сегодня" else "") + when {
-                        d.minutes != null -> ", тренировка ${minutesCount(d.minutes)}"
-                        d.planned != null -> ", по плану тренировка"
+                    contentDescription = name + (if (d.date == today) t(", сегодня") else "") + when {
+                        d.minutes != null -> t(", тренировка {0}", minutesCount(d.minutes))
+                        d.planned != null -> t(", по плану тренировка")
                         else -> ""
                     }
                 },

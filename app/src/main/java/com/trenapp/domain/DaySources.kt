@@ -1,5 +1,8 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.data.db.MealEntryEntity
 
 /** Откуда пришла часть нормы: продукт, где он записан и сколько дал. */
@@ -27,8 +30,8 @@ object DaySources {
         .map { same ->
             val meals = same.map(mealTitle).distinct().joinToString(", ")
             // У добавки доза уже в названии: «Креатин 5 г на воде 330 мл».
-            val grams = if (withGrams && same.all { it.supplement.isEmpty() }) ", ${Math.round(same.sumOf { it.grams })} г" else ""
-            DaySource(same.first().name.trim(), (meals + grams).replaceFirstChar { it.uppercase() }, same.sumOf(value))
+            val grams = if (withGrams && same.all { it.supplement.isEmpty() }) t(", {0} г", Math.round(same.sumOf { it.grams })) else ""
+            DaySource(same.first().name.trim(), (meals + grams).cap(), same.sumOf(value))
         }
         .sortedByDescending { it.value }
 
@@ -43,7 +46,7 @@ object DaySources {
             val n = same.map { it.epochDay }.distinct().size
             // Доза у добавки в названии, а она могла меняться: пишем просто «Витамин D».
             val name = Supplement.byName(same.first().supplement)?.title ?: same.first().name.trim()
-            DaySource(name, "$n ${ruPlural(n, "день", "дня", "дней")} из $days", same.sumOf(value) / days.coerceAtLeast(1))
+            DaySource(name, t("{0} {1} из {2}", n, plural(n, "день", "дня", "дней"), days), same.sumOf(value) / days.coerceAtLeast(1))
         }
         .filter { it.value >= min }
         .sortedByDescending { it.value }
@@ -51,7 +54,7 @@ object DaySources {
     /** Вода дня: отмеченная кнопкой одной строкой и напитки из дневника. */
     fun water(entries: List<MealEntryEntity>, plainMl: Int, mealTitle: (MealEntryEntity) -> String): List<DaySource> {
         val drinks = of(entries, mealTitle, withGrams = false) { it.waterMl }
-        val plain = if (plainMl > 0) listOf(DaySource("Вода", "Добавлена кнопкой", plainMl.toDouble())) else emptyList()
+        val plain = if (plainMl > 0) listOf(DaySource(t("Вода"), t("Добавлена кнопкой"), plainMl.toDouble())) else emptyList()
         return (plain + drinks).sortedByDescending { it.value }
     }
 

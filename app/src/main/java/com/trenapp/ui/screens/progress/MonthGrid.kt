@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,27 +55,27 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val weekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+private val weekDays get() = listOf(t("Пн"), t("Вт"), t("Ср"), t("Чт"), t("Пт"), t("Сб"), t("Вс"))
 
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("ru"))
+private val monthFormat get() = DateTimeFormatter.ofPattern("LLLL yyyy", I18n.locale)
 
 /** Название месяца и стрелки: вперёд нельзя дальше нынешнего. */
 @Composable
 internal fun MonthHeader(month: YearMonth, canForward: Boolean, onTurn: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OneLine(
-            month.format(monthFormat).replaceFirstChar { it.uppercase() },
+            month.format(monthFormat).cap(),
             MaterialTheme.typography.headlineSmall,
             Palette.Ivory,
             Modifier.weight(1f).padding(horizontal = 4.dp),
         )
         IconButton(onClick = { onTurn(-1) }) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий месяц", tint = Palette.Ivory)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = t("Предыдущий месяц"), tint = Palette.Ivory)
         }
         IconButton(onClick = { onTurn(1) }, enabled = canForward) {
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Следующий месяц",
+                contentDescription = t("Следующий месяц"),
                 tint = if (canForward) Palette.Ivory else Palette.CardHighest,
             )
         }
@@ -177,15 +180,15 @@ private fun DayCell(n: Int, day: Long, isToday: Boolean, isFuture: Boolean, isSe
     val description = buildString {
         append("$n")
         when (marks.mode) {
-            CalendarMode.TRAINING -> if (trained) append(", тренировка была")
-            CalendarMode.FOOD -> if (delta != null) append(if (delta >= 0) ", плюс $delta килокалорий" else ", минус ${-delta} килокалорий")
-            CalendarMode.WATER -> if (water > 0f) append(", вода ${(water * 100).roundToInt().coerceAtMost(100)} процентов нормы")
+            CalendarMode.TRAINING -> if (trained) append(t(", тренировка была"))
+            CalendarMode.FOOD -> if (delta != null) append(if (delta >= 0) t(", плюс {0} килокалорий", delta) else t(", минус {0} килокалорий", -delta))
+            CalendarMode.WATER -> if (water > 0f) append(t(", вода {0} процентов нормы", (water * 100).roundToInt().coerceAtMost(100)))
             CalendarMode.SUPPLEMENTS -> {
-                if (filled) append(", добавки приняты")
-                if (trained) append(", тренировка была")
+                if (filled) append(t(", добавки приняты"))
+                if (trained) append(t(", тренировка была"))
             }
         }
-        if (isToday) append(", сегодня")
+        if (isToday) append(t(", сегодня"))
     }
     Box(
         Modifier

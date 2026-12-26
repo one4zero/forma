@@ -1,5 +1,10 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.verticalScroll
@@ -56,7 +61,6 @@ import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.StepperRow
 import com.trenapp.ui.components.goalBurst
-import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,7 +68,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val ru = Locale.forLanguageTag("ru")
+private val ru get() = I18n.locale
 
 private fun weeks(n: Int) = "$n ${plural(n, "неделя", "недели", "недель")}"
 
@@ -73,28 +77,28 @@ fun streakText(s: WeekStreak, today: LocalDate = LocalDate.now()): String? {
     val more = "${s.left} ${plural(s.left, "тренировка", "тренировки", "тренировок")}"
     val daysLeft = 8 - today.dayOfWeek.value
     return when {
-        s.weekMet && s.current <= 1 -> "План недели выполнен, серия началась"
-        s.weekMet -> "План недели выполнен, ${weeks(s.current)} подряд"
-        s.current > 0 && s.left <= daysLeft -> "По плану ${weeks(s.current)}, до следующей ещё $more"
-        s.current > 0 -> "По плану ${weeks(s.current)} подряд"
-        s.done > 0 && s.left <= daysLeft -> "Ещё $more, и начнётся серия недель"
+        s.weekMet && s.current <= 1 -> t("План недели выполнен, серия началась")
+        s.weekMet -> t("План недели выполнен, {0} подряд", weeks(s.current))
+        s.current > 0 && s.left <= daysLeft -> t("По плану {0}, до следующей ещё {1}", weeks(s.current), more)
+        s.current > 0 -> t("По плану {0} подряд", weeks(s.current))
+        s.done > 0 && s.left <= daysLeft -> t("Ещё {0}, и начнётся серия недель", more)
         else -> null
     }
 }
 
 private fun monthName(d: LocalDate) = d.month.getDisplayName(TextStyle.FULL_STANDALONE, ru)
 
-fun goalTitle(d: LocalDate = LocalDate.now()) = "Цель на ${monthName(d)}"
+fun goalTitle(d: LocalDate = LocalDate.now()) = t("Цель на {0}", monthName(d))
 
 fun goalText(p: GoalProgress): String = when (p.goal.type) {
     GoalType.WORKOUTS -> if (p.done > p.goal.target) {
-        "${p.done} при плане ${p.goal.target}"
+        t("{0} при плане {1}", p.done, p.goal.target)
     } else {
-        "${p.done} из ${p.goal.target} ${plural(p.goal.target, "тренировки", "тренировок", "тренировок")}"
+        t("{0} из {1} {2}", p.done, p.goal.target, plural(p.goal.target, "тренировки", "тренировок", "тренировок"))
     }
-    GoalType.WATER -> "вода ${p.done} из ${p.goal.target} дн."
-    GoalType.PROTEIN -> "белок ${p.done} из ${p.goal.target} дн."
-    GoalType.KCAL -> "калории ${p.done} из ${p.goal.target} дн."
+    GoalType.WATER -> t("вода {0} из {1} дн.", p.done, p.goal.target)
+    GoalType.PROTEIN -> t("белок {0} из {1} дн.", p.done, p.goal.target)
+    GoalType.KCAL -> t("калории {0} из {1} дн.", p.done, p.goal.target)
 }
 
 /** Цель месяца строкой. Шкала нужна, пока цель впереди; когда она достигнута, один раз играет всплеск. */
@@ -116,7 +120,7 @@ fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
         val words = goalText(p)
         val at = words.indexOf("${p.done}")
         FactLine(
-            words.take(at).trim().let { kind -> goalTitle(today) + (if (p.reached) " выполнена" else "") + if (kind.isEmpty()) "" else ", $kind" },
+            words.take(at).trim().let { kind -> goalTitle(today) + (if (p.reached) t(" выполнена") else "") + if (kind.isEmpty()) "" else ", $kind" },
             "${p.done}",
             words.drop(at + "${p.done}".length).trim(),
             progress = if (p.reached) null else p.fraction,
@@ -135,14 +139,14 @@ fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
     Column {
         val g = goal
         if (g == null) {
-            ListRow("Цель на месяц", subtitle = "Например, 16 тренировок или 20 дней с нормой воды", onClick = { sheet = true })
+            ListRow(t("Цель на месяц"), subtitle = t("Например, 16 тренировок или 20 дней с нормой воды"), onClick = { sheet = true })
         } else {
             ListRow(
-                if (g.reached) "${goalTitle()} выполнена" else goalTitle(),
-                subtitle = goalText(g).replaceFirstChar { it.uppercase() } + when {
+                if (g.reached) t("{0} выполнена", goalTitle()) else goalTitle(),
+                subtitle = goalText(g).cap() + when {
                     g.reached -> ""
-                    !g.reachable -> ", дней уже не хватит"
-                    else -> ", ${plural(g.daysLeft, "остался", "осталось", "осталось")} ${g.daysLeft} ${plural(g.daysLeft, "день", "дня", "дней")}"
+                    !g.reachable -> t(", дней уже не хватит")
+                    else -> I18n.fill(plural(g.daysLeft, ", остался {0} день", ", осталось {0} дня", ", осталось {0} дней"), arrayOf(g.daysLeft))
                 },
                 onClick = { sheet = true },
             )
@@ -153,7 +157,7 @@ fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
             AchievementsRow(onOpenAchievements)
             HorizontalDivider(color = Palette.Divider)
         }
-        ListRow("Итоги месяца", subtitle = "Картинка, которой можно поделиться", onClick = onOpenReport)
+        ListRow(t("Итоги месяца"), subtitle = t("Картинка, которой можно поделиться"), onClick = onOpenReport)
     }
     if (sheet) GoalSheet(goal?.goal) { sheet = false }
 }
@@ -166,10 +170,10 @@ private fun AchievementsRow(onOpen: () -> Unit) {
     LaunchedEffect(streak) { if (streak != null) achievements = container.motivation.achievements() }
     val s = streak
     ListRow(
-        "Достижения",
+        t("Достижения"),
         subtitle = listOfNotNull(
-            achievements?.let { a -> "${a.count { it.unlocked }} из ${a.size}" },
-            s?.takeIf { it.best > 0 }?.let { "лучшая серия ${weeks(it.best)}" },
+            achievements?.let { a -> t("{0} из {1}", a.count { it.unlocked }, a.size) },
+            s?.takeIf { it.best > 0 }?.let { t("лучшая серия {0}", weeks(it.best)) },
         ).joinToString(", ").ifEmpty { null },
         onClick = onOpen,
     )
@@ -191,9 +195,9 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
             scrimColor = Palette.Scrim,
         ) {
             Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
-                Text("Цель на месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(t("Цель на месяц"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Text(
-                    "Одна, чтобы не распыляться. В новом месяце счёт начнётся заново с той же целью.",
+                    t("Одна, чтобы не распыляться. В новом месяце счёт начнётся заново с той же целью."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                 )
@@ -208,7 +212,7 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 StepperRow(
-                    if (type == GoalType.WORKOUTS) "Тренировок за месяц" else "Дней за месяц",
+                    if (type == GoalType.WORKOUTS) t("Тренировок за месяц") else t("Дней за месяц"),
                     "$target",
                     onMinus = { target -= 1 },
                     onPlus = { target += 1 },
@@ -216,21 +220,21 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
                     canPlus = target < type.max,
                 )
                 Spacer(Modifier.height(14.dp))
-                PillButton("Сохранить", {
+                PillButton(t("Сохранить"), {
                     scope.launch {
                         store.setMonthGoal(MonthGoal(type, target))
                         onDismiss()
                     }
                 }, Modifier.fillMaxWidth())
-                if (current != null) QuietLink("Убрать цель", { removing = true })
+                if (current != null) QuietLink(t("Убрать цель"), { removing = true })
             }
         }
     }
     if (removing) {
         ConfirmDialog(
-            title = "Убрать цель месяца?",
-            text = "Записи останутся, пропадёт только сама цель.",
-            confirm = "Убрать",
+            title = t("Убрать цель месяца?"),
+            text = t("Записи останутся, пропадёт только сама цель."),
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 removing = false
@@ -266,15 +270,15 @@ private fun MuscleCard() {
     var picked by rememberSaveable { mutableStateOf<Muscle?>(null) }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Мышцы за неделю", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text(t("Мышцы за неделю"), style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             Text(
-                "${load.count { it.value > 0 }} из ${MuscleWeek.shown.size}",
+                t("{0} из {1}", load.count { it.value > 0 }, MuscleWeek.shown.size),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
             )
         }
         Spacer(Modifier.height(10.dp))
-        SegmentedPills(listOf("Эта неделя", "Прошлая"), week, { week = it }, container = Palette.CardHigh)
+        SegmentedPills(listOf(t("Эта неделя"), t("Прошлая")), week, { week = it }, container = Palette.CardHigh)
         Spacer(Modifier.height(14.dp))
         BodyMap(loaded, picked, { picked = if (it == picked) null else it }, Modifier.padding(horizontal = 12.dp))
         Spacer(Modifier.height(10.dp))
@@ -284,22 +288,22 @@ private fun MuscleCard() {
             when {
                 m != null -> {
                     val sets = load[m] ?: 0.0
-                    if (sets <= 0) "${m.title}: подходов не было" else "${m.title}: ${formatKg(sets)} ${setsWord(sets)}"
+                    if (sets <= 0) t("{0}: подходов не было", m.title) else "${m.title}: ${formatKg(sets)} ${setsWord(sets)}"
                 }
-                rest.size == MuscleWeek.shown.size -> if (week == 0) "Первая тренировка недели закрасит первые мышцы" else "На той неделе тренировок не было"
-                rest.isEmpty() -> "Нагрузку получило всё тело"
-                rest.size <= 6 -> "Без нагрузки: ${rest.joinToString(", ") { it.title.lowercase() }}"
-                else -> "Нажмите на мышцу, чтобы увидеть, сколько подходов она получила"
+                rest.size == MuscleWeek.shown.size -> if (week == 0) t("Первая тренировка недели закрасит первые мышцы") else t("На той неделе тренировок не было")
+                rest.isEmpty() -> t("Нагрузку получило всё тело")
+                rest.size <= 6 -> t("Без нагрузки: {0}", rest.joinToString(", ") { it.title.low() })
+                else -> t("Нажмите на мышцу, чтобы увидеть, сколько подходов она получила")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.Ivory,
         )
         Text(
-            "Чем темнее красный, тем больше подходов, самый тёмный с ${MuscleWeek.FULL.toInt()} за неделю. Вспомогательной мышце засчитывается половина подхода.",
+            t("Чем гуще красный, тем больше подходов, полный цвет с {0} за неделю. Вспомогательной мышце засчитывается половина подхода.", MuscleWeek.FULL.toInt()),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
     }
 }
 
-private fun setsWord(v: Double): String = if (v % 1.0 == 0.0) plural(v.toInt(), "подход", "подхода", "подходов") else "подхода"
+private fun setsWord(v: Double): String = if (v % 1.0 == 0.0) plural(v.toInt(), "подход", "подхода", "подходов") else t("подхода")

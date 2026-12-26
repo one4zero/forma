@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.melt
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
@@ -31,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.model.TrackType
 import com.trenapp.domain.rangeText
-import com.trenapp.ui.plural
 import com.trenapp.data.repo.PlannedExercise
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
@@ -51,12 +52,12 @@ fun planLabel(e: PlannedExercise): String =
 fun planLabel(track: TrackType, sets: Int, min: Int, max: Int, restSec: Int): String = when (track) {
     TrackType.CARDIO -> "${rangeText(min, max)} ${plural(max, "минута", "минуты", "минут")}"
     TrackType.TIME -> "$sets × ${rangeText(min, max)} ${plural(max, "секунда", "секунды", "секунд")}"
-    else -> "$sets × ${rangeText(min, max)}" + if (restSec > 0) ", отдых ${restLabel(restSec)}" else ""
+    else -> "$sets × ${rangeText(min, max)}" + if (restSec > 0) t(", отдых {0}", restLabel(restSec)) else ""
 }
 
 fun restLabel(sec: Int): String = when {
-    sec % 60 == 0 -> "${sec / 60} мин"
-    sec < 60 -> "$sec сек"
+    sec % 60 == 0 -> t("{0} мин", sec / 60)
+    sec < 60 -> t("{0} сек", sec)
     else -> "${sec / 60}:${"%02d".format(sec % 60)}"
 }
 
@@ -100,16 +101,16 @@ fun ProgramDayScreen(
             }
             item {
                 Spacer(Modifier.height(onSheet(12.dp)))
-                TonalButton("Добавить упражнение", { onAdd(dayId) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+                TonalButton(t("Добавить упражнение"), { onAdd(dayId) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
             }
         }
         Box(Modifier.padding(horizontal = PagePad, vertical = 12.dp)) {
             val running = unfinished
             if (running != null) {
-                PillButton("Продолжить идущую тренировку", { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
+                PillButton(t("Продолжить идущую тренировку"), { onOpenWorkout(running.id) }, Modifier.fillMaxWidth())
             } else {
                 PillButton(
-                    "Начать эту тренировку",
+                    t("Начать эту тренировку"),
                     { scope.launch { onOpenWorkout(container.workouts.startFromDay(d)) } },
                     Modifier.fillMaxWidth(),
                     enabled = d.exercises.isNotEmpty(),

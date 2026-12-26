@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import android.content.Context
 import android.view.TextureView
 import androidx.compose.animation.core.Animatable
@@ -206,8 +207,8 @@ fun LiveFigure(digest: WorkoutDigest, width: Dp, height: Dp, onFail: () -> Unit,
             .draggable(drag, Orientation.Horizontal, onDragStarted = { turn.grab(); store.hideTip(TURN_TIP) }, onDragStopped = { v -> turn.release(v / density * TURN, plan) })
             .semantics {
                 customActions = listOf(
-                    CustomAccessibilityAction("Повернуть влево") { turn.turnBy(45f, animated, plan); true },
-                    CustomAccessibilityAction("Повернуть вправо") { turn.turnBy(-45f, animated, plan); true },
+                    CustomAccessibilityAction(t("Повернуть влево")) { turn.turnBy(45f, animated, plan); true },
+                    CustomAccessibilityAction(t("Повернуть вправо")) { turn.turnBy(-45f, animated, plan); true },
                 )
             },
         contentAlignment = Alignment.Center,

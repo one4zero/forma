@@ -1,5 +1,6 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
 import com.trenapp.data.model.Accent
 import com.trenapp.data.model.Goal
 
@@ -34,7 +35,7 @@ internal object GymDays {
     private fun s(ids: List<String>, beginner: List<String>) = Slot(*ids.toTypedArray(), beginner = beginner)
 
     private val fullA = DayTemplate(
-        "Всё тело А", "Ноги, грудь, спина, плечи",
+        k("Всё тело А"), k("Ноги, грудь, спина, плечи"),
         listOf(
             s(listOf("barbell_back_squat", "leg_press"), beginner = listOf("goblet_squat", "leg_press")),
             s("barbell_bench_press", "dumbbell_bench_press", "machine_chest_press"),
@@ -49,7 +50,7 @@ internal object GymDays {
         upper = listOf("lateral_raise", "dumbbell_curl"),
     )
     private val fullB = DayTemplate(
-        "Всё тело Б", "Задняя поверхность бедра, спина, грудь",
+        k("Всё тело Б"), k("Задняя поверхность бедра, спина, грудь"),
         listOf(
             s("romanian_deadlift", "dumbbell_romanian_deadlift"),
             s("incline_dumbbell_press", "incline_barbell_press"),
@@ -64,7 +65,7 @@ internal object GymDays {
         upper = listOf("triceps_pushdown", "face_pull"),
     )
     private val fullC = DayTemplate(
-        "Всё тело В", "Ноги, ягодицы, спина, грудь",
+        k("Всё тело В"), k("Ноги, ягодицы, спина, грудь"),
         listOf(
             s(listOf("hack_squat", "leg_press"), beginner = listOf("leg_press")),
             s("dumbbell_row", "chest_supported_row"),
@@ -80,7 +81,7 @@ internal object GymDays {
     )
 
     private val upperA = DayTemplate(
-        "Верх А", "Грудь, спина, плечи, руки",
+        k("Верх А"), k("Грудь, спина, плечи, руки"),
         listOf(
             s("barbell_bench_press", "dumbbell_bench_press"),
             s(listOf("barbell_row", "chest_supported_row"), beginner = listOf("chest_supported_row", "seated_cable_row")),
@@ -94,7 +95,7 @@ internal object GymDays {
         upper = listOf("triceps_pushdown", "cable_crossover"),
     )
     private val lowerA = DayTemplate(
-        "Низ А", "Квадрицепс, задняя поверхность бедра, икры",
+        k("Низ А"), k("Квадрицепс, задняя поверхность бедра, икры"),
         listOf(
             s(listOf("barbell_back_squat", "leg_press"), beginner = listOf("leg_press", "goblet_squat")),
             s("romanian_deadlift", "dumbbell_romanian_deadlift"),
@@ -108,7 +109,7 @@ internal object GymDays {
         lower = listOf("hip_thrust", "hip_abduction", "hip_adduction"),
     )
     private val upperB = DayTemplate(
-        "Верх Б", "Спина, грудь, плечи, руки",
+        k("Верх Б"), k("Спина, грудь, плечи, руки"),
         listOf(
             s("incline_dumbbell_press", "incline_barbell_press"),
             s(listOf("pull_up", "lat_pulldown"), beginner = listOf("lat_pulldown")),
@@ -122,7 +123,7 @@ internal object GymDays {
         upper = listOf("overhead_dumbbell_extension", "lateral_raise"),
     )
     private val lowerB = DayTemplate(
-        "Низ Б", "Ягодицы, задняя поверхность бедра, квадрицепс",
+        k("Низ Б"), k("Ягодицы, задняя поверхность бедра, квадрицепс"),
         listOf(
             s("hip_thrust", "glute_bridge"),
             s("bulgarian_split_squat", "walking_lunge"),
@@ -137,7 +138,7 @@ internal object GymDays {
     )
 
     private val push = DayTemplate(
-        "Толкай", "Грудь, плечи, трицепс",
+        k("Толкай"), k("Грудь, плечи, трицепс"),
         listOf(
             s("barbell_bench_press", "dumbbell_bench_press"),
             s("incline_dumbbell_press"),
@@ -151,7 +152,7 @@ internal object GymDays {
         upper = listOf("overhead_dumbbell_extension", "pec_deck", "close_grip_bench_press"),
     )
     private val pull = DayTemplate(
-        "Тяни", "Спина, задняя дельта, бицепс",
+        k("Тяни"), k("Спина, задняя дельта, бицепс"),
         listOf(
             s(listOf("pull_up", "lat_pulldown"), beginner = listOf("lat_pulldown")),
             s(listOf("barbell_row", "chest_supported_row"), beginner = listOf("chest_supported_row")),
@@ -165,7 +166,7 @@ internal object GymDays {
         upper = listOf("rear_delt_fly", "hammer_curl", "straight_arm_pulldown"),
     )
     private val legs = DayTemplate(
-        "Ноги", "Квадрицепс, ягодицы, задняя поверхность бедра",
+        k("Ноги"), k("Квадрицепс, ягодицы, задняя поверхность бедра"),
         listOf(
             s(listOf("barbell_back_squat", "leg_press"), beginner = listOf("leg_press")),
             s("romanian_deadlift", "dumbbell_romanian_deadlift"),
@@ -179,7 +180,7 @@ internal object GymDays {
         lower = listOf("hip_thrust", "hip_abduction", "hip_adduction"),
     )
     private val pushB = DayTemplate(
-        "Толкай Б", "Плечи, грудь, трицепс",
+        k("Толкай Б"), k("Плечи, грудь, трицепс"),
         listOf(
             s(listOf("overhead_press", "seated_dumbbell_press"), beginner = listOf("seated_dumbbell_press")),
             s("incline_barbell_press", "incline_dumbbell_press"),
@@ -193,7 +194,7 @@ internal object GymDays {
         upper = listOf("triceps_pushdown", "push_up", "overhead_dumbbell_extension"),
     )
     private val pullB = DayTemplate(
-        "Тяни Б", "Спина, трапеции, бицепс",
+        k("Тяни Б"), k("Спина, трапеции, бицепс"),
         listOf(
             s(listOf("deadlift", "t_bar_row"), beginner = listOf("chest_supported_row")),
             s("lat_pulldown"),
@@ -207,7 +208,7 @@ internal object GymDays {
         upper = listOf("hammer_curl", "face_pull", "straight_arm_pulldown"),
     )
     private val legsB = DayTemplate(
-        "Ноги Б", "Ягодицы, квадрицепс, икры",
+        k("Ноги Б"), k("Ягодицы, квадрицепс, икры"),
         listOf(
             s(listOf("front_squat", "hack_squat"), beginner = listOf("hack_squat", "leg_press")),
             s("hip_thrust", "glute_bridge"),
@@ -254,21 +255,21 @@ internal object HomeDays {
     private val fillers = arrayOf(s("side_plank"), s("crunch"), s("plank"))
 
     val fullA = DayTemplate(
-        "Всё тело А", "Ноги, грудь, спина, плечи",
+        k("Всё тело А"), k("Ноги, грудь, спина, плечи"),
         listOf(squat, push, row, hinge, overhead, s("single_leg_calf_raise"), s("plank")),
         DayKind.FULL,
         lower = listOf("single_leg_hip_thrust", "glute_bridge", "side_lying_leg_raise"),
         upper = listOf("lateral_raise", "prone_swimmer", "incline_push_up"),
     )
     val fullB = DayTemplate(
-        "Всё тело Б", "Ноги, спина, грудь, ягодицы",
+        k("Всё тело Б"), k("Ноги, спина, грудь, ягодицы"),
         listOf(s("reverse_lunge"), pull, push, glutes, s("lateral_raise", "prone_swimmer"), s("sliding_leg_curl"), s("side_plank")),
         DayKind.FULL,
         lower = listOf("side_lying_leg_raise", "heels_elevated_bridge"),
         upper = listOf("dumbbell_curl", "pike_push_up", "prone_swimmer", "incline_push_up"),
     )
     val fullC = DayTemplate(
-        "Всё тело В", "Задняя поверхность бедра, грудь, спина",
+        k("Всё тело В"), k("Задняя поверхность бедра, грудь, спина"),
         listOf(
             s(listOf("single_leg_deadlift"), beginner = listOf("dumbbell_romanian_deadlift", "heels_elevated_bridge")),
             push, row, split, s("side_lying_leg_raise"), s("dumbbell_curl", "prone_swimmer"), s("hanging_leg_raise", "crunch"),
@@ -278,7 +279,7 @@ internal object HomeDays {
         upper = listOf("overhead_dumbbell_extension", "pike_push_up", "prone_swimmer"),
     )
     val upperA = DayTemplate(
-        "Верх А", "Грудь, спина, плечи, руки",
+        k("Верх А"), k("Грудь, спина, плечи, руки"),
         listOf(
             push, row, overhead, s(listOf("pull_up", "negative_pull_up", "band_pulldown", "prone_swimmer"), beginner = listOf("negative_pull_up", "band_pulldown", "prone_swimmer")),
             s("lateral_raise", "side_plank"), s("dumbbell_curl", "crunch"), s("overhead_dumbbell_extension", "plank"), *fillers,
@@ -287,7 +288,7 @@ internal object HomeDays {
         upper = listOf("rear_delt_fly", "overhead_dumbbell_extension", "incline_push_up", "prone_swimmer"),
     )
     val lowerA = DayTemplate(
-        "Низ А", "Квадрицепс, задняя поверхность бедра, икры",
+        k("Низ А"), k("Квадрицепс, задняя поверхность бедра, икры"),
         listOf(
             squat, hinge, s("reverse_lunge"), s(listOf("sliding_leg_curl"), beginner = listOf("glute_bridge")),
             s("single_leg_calf_raise"), s("plank"), s("side_lying_leg_raise"),
@@ -296,7 +297,7 @@ internal object HomeDays {
         lower = listOf("single_leg_hip_thrust", "side_lying_leg_raise", "heels_elevated_bridge"),
     )
     val upperB = DayTemplate(
-        "Верх Б", "Спина, грудь, плечи, руки",
+        k("Верх Б"), k("Спина, грудь, плечи, руки"),
         listOf(
             pull, push, s("rear_delt_fly", "prone_swimmer"), s("dumbbell_row"), overhead, s(listOf("incline_push_up"), beginner = emptyList()),
             s("hammer_curl"), s("overhead_dumbbell_extension"), *fillers,
@@ -305,7 +306,7 @@ internal object HomeDays {
         upper = listOf("lateral_raise", "backpack_row", "prone_swimmer"),
     )
     val lowerB = DayTemplate(
-        "Низ Б", "Ягодицы, задняя поверхность бедра, квадрицепс",
+        k("Низ Б"), k("Ягодицы, задняя поверхность бедра, квадрицепс"),
         listOf(
             glutes, s(listOf("bulgarian_split_squat"), beginner = listOf("reverse_lunge")),
             s(listOf("single_leg_deadlift"), beginner = listOf("dumbbell_romanian_deadlift", "heels_elevated_bridge")),
@@ -315,7 +316,7 @@ internal object HomeDays {
         lower = listOf("sliding_leg_curl", "goblet_squat", "bodyweight_squat", "reverse_lunge"),
     )
     val upperC = DayTemplate(
-        "Верх В", "Плечи, спина, грудь",
+        k("Верх В"), k("Плечи, спина, грудь"),
         listOf(
             overhead, row, push, s("lateral_raise", "side_plank"), s("band_pulldown", "rear_delt_fly", "prone_swimmer"),
             s("dumbbell_curl", "crunch"), s("plank"), *fillers,
@@ -324,7 +325,7 @@ internal object HomeDays {
         upper = listOf("hammer_curl", "incline_push_up", "prone_swimmer"),
     )
     val lowerC = DayTemplate(
-        "Низ В", "Ягодицы, задняя поверхность бедра, икры",
+        k("Низ В"), k("Ягодицы, задняя поверхность бедра, икры"),
         listOf(
             // Третий день ног за неделю: полегче, без ещё одной тяги, иначе на ягодицы выходит больше тридцати подходов.
             glutes, s(listOf("sliding_leg_curl"), beginner = listOf("dumbbell_romanian_deadlift", "heels_elevated_bridge")), s("side_lying_leg_raise"),

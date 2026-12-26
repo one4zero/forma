@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,7 +72,7 @@ fun StepperRow(
 ) {
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
-        StepButton(Icons.Rounded.Remove, "$label: меньше", onMinus, canMinus)
+        StepButton(Icons.Rounded.Remove, t("{0}: меньше", label), onMinus, canMinus)
         Text(
             value,
             style = MaterialTheme.typography.titleLarge,
@@ -80,7 +81,7 @@ fun StepperRow(
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
-        StepButton(Icons.Rounded.Add, "$label: больше", onPlus, canPlus)
+        StepButton(Icons.Rounded.Add, t("{0}: больше", label), onPlus, canPlus)
     }
 }
 
@@ -137,7 +138,7 @@ fun AmountRow(
         ) {
             Text(label, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.padding(end = 10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StepButton(Icons.Rounded.Remove, "$label: меньше", { onChange((value - step).coerceAtLeast(floor)) }, value > floor)
+                StepButton(Icons.Rounded.Remove, t("{0}: меньше", label), { onChange((value - step).coerceAtLeast(floor)) }, value > floor)
                 Row(
                     Modifier
                         .padding(horizontal = 6.dp)
@@ -146,7 +147,7 @@ fun AmountRow(
                         .clip(ControlShape)
                         .background(Palette.Field)
                         .then(if (focused) Modifier.border(2.dp, Palette.Lime, ControlShape) else Modifier.border(1.dp, Palette.TextHint, ControlShape))
-                        .clickable(interactionSource = null, indication = null, onClickLabel = "Вписать число") {
+                        .clickable(interactionSource = null, indication = null, onClickLabel = t("Вписать число")) {
                             requester.requestFocus()
                             keyboard?.show()
                         },
@@ -195,12 +196,12 @@ fun AmountRow(
                         modifier = Modifier.padding(start = 5.dp),
                     )
                 }
-                StepButton(Icons.Rounded.Add, "$label: больше", { onChange((value + step).coerceAtMost(range.last)) }, value < range.last)
+                StepButton(Icons.Rounded.Add, t("{0}: больше", label), { onChange((value + step).coerceAtMost(range.last)) }, value < range.last)
             }
         }
         if (tooMuch) {
             Text(
-                "Не больше ${range.last} $unit за раз",
+                t("Не больше {0} {1} за раз", range.last, unit),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(top = 4.dp),

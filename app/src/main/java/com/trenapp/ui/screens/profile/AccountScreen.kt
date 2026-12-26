@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.t
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
@@ -22,7 +24,7 @@ import com.trenapp.data.sync.AccountSync
 import com.trenapp.data.sync.GoogleSignIn
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
-import com.trenapp.ui.components.PillButton
+import com.trenapp.ui.components.ListRow
 import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.components.Block
@@ -50,8 +52,25 @@ class SignInFlow(private val account: AccountSync, private val scope: CoroutineS
     var other by mutableStateOf<AccountSync.SignIn.OtherAccount?>(null)
         private set
 
+    /** Перед входом: что уйдёт на сервер. Без ответа окно Google не открывается. */
+    var asking by mutableStateOf(false)
+        private set
+
+    fun start() {
+        if (busy) return
+        message = null
+        asking = true
+    }
+
+    fun refuse() {
+        asking = false
+    }
+
     /** @param after что сделать, когда первый обмен закончится; null — не ждать его */
-    fun start(activity: Activity?, after: (suspend () -> Unit)? = null) = go { ask(activity, after) }
+    fun agree(activity: Activity?, after: (suspend () -> Unit)? = null) {
+        asking = false
+        go { ask(activity, after) }
+    }
 
     /** Вошли не в тот аккаунт: выйти и сразу спросить другой. */
     fun change(activity: Activity?, after: suspend () -> Unit) = go {
@@ -134,45 +153,53 @@ fun rememberSignIn(): SignInFlow {
     return remember { SignInFlow(container.account, container.appScope) }
 }
 
+/** Окна входа: согласие до него и вопрос о записях прежнего аккаунта после. */
+@Composable
+fun SignInWindows(flow: SignInFlow, after: (suspend () -> Unit)? = null) {
+    val activity = LocalActivity.current
+    if (flow.asking) ConsentSheet(onAgree = { flow.agree(activity, after) }, onDismiss = { flow.refuse() })
+    OtherAccountDialog(flow, after)
+}
+
 /** Вошли под другим аккаунтом, а на телефоне записи прежнего: они уйдут и сюда, поэтому спрашиваем. */
 @Composable
-fun OtherAccountDialog(flow: SignInFlow, after: (suspend () -> Unit)? = null) {
+private fun OtherAccountDialog(flow: SignInFlow, after: (suspend () -> Unit)? = null) {
     val other = flow.other ?: return
     val email = other.session.email
     ConfirmDialog(
-        title = "Добавить записи в этот аккаунт?",
+        title = t("Добавить записи в этот аккаунт?"),
         text = if (other.again) {
-            "Прежний аккаунт $email удалён, это новый. После входа записи с телефона появятся в нём."
+            t("Прежний аккаунт {0} удалён, это новый. После входа записи с телефона появятся в нём.", email)
         } else {
-            "На телефоне записи, которые вы синхронизировали с другим аккаунтом. После входа они появятся и в $email."
+            t("На телефоне записи, которые вы синхронизировали с другим аккаунтом. После входа они появятся и в {0}.", email)
         },
-        confirm = "Добавить",
+        confirm = t("Добавить"),
         onConfirm = { flow.answer(true, after) },
         onDismiss = { flow.answer(false) },
     )
 }
 
 @Composable
-fun AccountScreen(onBack: () -> Unit) {
+fun AccountScreen(onBack: () -> Unit, onOpenPrivacy: () -> Unit) {
     val container = appContainer()
     val state by container.account.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     val flow = rememberSignIn()
     var asking by rememberSaveable { mutableStateOf("") }
 
-    SubScreen("Аккаунт", onBack) {
+    SubScreen(t("Аккаунт"), onBack) {
         item {
             Block(top = 12.dp, bottom = 26.dp) {
                 val email = state.email
                 if (state.deleting) {
-                    Text("Удаляю аккаунт…", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-                    Note("Записи стираются с сервера. На этом телефоне они останутся.")
+                    Text(t("Удаляю аккаунт…"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                    Note(t("Записи стираются с сервера. На этом телефоне они останутся."))
                 } else if (email == null) {
-                    Text("Одни записи на всех телефонах", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-                    Note("Войдите через Google, и тренировки, программа, питание, вес и профиль появятся на каждом вашем телефоне. Записи с этого телефона добавятся к аккаунту.")
-                    Note("Без интернета всё работает как раньше: изменения уйдут, когда вы откроете приложение со связью.")
+                    Text(t("Одни записи на всех телефонах"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                    Note(t("Войдите через Google, и тренировки, программа, питание, вес и профиль появятся на каждом вашем телефоне. Записи с этого телефона добавятся к аккаунту."))
+                    Note(t("Без интернета всё работает как раньше: изменения уйдут, когда вы откроете приложение со связью."))
                     Spacer(Modifier.height(20.dp))
-                    PillButton(if (flow.busy) "Вхожу…" else "Войти через Google", { flow.start(activity) }, Modifier.fillMaxWidth(), enabled = !flow.busy)
+                    GoogleButton(if (flow.busy) t("Вхожу…") else t("Войти через Google"), { flow.start() }, Modifier.fillMaxWidth(), enabled = !flow.busy)
                     Outcome(flow.message ?: state.problem)
                 } else {
                     Text(state.name.ifBlank { email }, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
@@ -184,43 +211,46 @@ fun AccountScreen(onBack: () -> Unit) {
                         modifier = Modifier.padding(top = 14.dp),
                     )
                     Spacer(Modifier.height(14.dp))
-                    TonalButton("Синхронизировать", { container.account.request() }, enabled = !state.running && !flow.busy, compact = true)
+                    TonalButton(t("Синхронизировать"), { container.account.request() }, enabled = !state.running && !flow.busy, compact = true)
                     Outcome(flow.message)
                 }
             }
         }
         item {
             SettingsBlock(
-                "Что хранится в аккаунте",
-                "Тренировки с пульсом, программа, дневник питания, вода, вес и замеры, профиль, дни поста и город с примерными координатами, " +
+                t("Что хранится в аккаунте"),
+                t("Тренировки с пульсом и заметками, программа, дневник питания, вода, добавки, вес и замеры, профиль, дни поста и город с примерными координатами, " +
                     "точность около 5 км. Записи лежат на сервере Google в Европе, другим пользователям их не видно. Почту и имя хранит " +
-                    "служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои.",
+                    "служба входа Google. Звук, датчик пульса и разрешения у каждого телефона свои."),
                 band = true,
-            ) {}
+            ) {
+                Spacer(Modifier.height(8.dp))
+                ListRow(title = t("Политика конфиденциальности"), onClick = onOpenPrivacy)
+            }
         }
         if (state.email != null) {
             item {
                 Column(Modifier.padding(top = onSheet(10.dp))) {
-                    QuietLink("Выйти", { asking = OUT })
-                    QuietLink("Удалить аккаунт", { asking = DELETE })
+                    QuietLink(t("Выйти"), { asking = OUT })
+                    QuietLink(t("Удалить аккаунт"), { asking = DELETE })
                 }
             }
         }
     }
 
-    OtherAccountDialog(flow)
+    SignInWindows(flow)
     when (asking) {
         OUT -> ConfirmDialog(
-            title = "Выйти из аккаунта?",
-            text = "Записи останутся и на телефоне, и в аккаунте. Новые изменения перестанут синхронизироваться, пока вы снова не войдёте.",
-            confirm = "Выйти",
+            title = t("Выйти из аккаунта?"),
+            text = t("Записи останутся и на телефоне, и в аккаунте. Новые изменения перестанут синхронизироваться, пока вы снова не войдёте."),
+            confirm = t("Выйти"),
             onConfirm = { asking = ""; flow.signOut(activity) },
             onDismiss = { asking = "" },
         )
         DELETE -> ConfirmDialog(
-            title = "Удалить аккаунт?",
-            text = "Все записи сотрутся с сервера навсегда. На этом телефоне они останутся. Google попросит войти ещё раз: так мы проверим, что это вы.",
-            confirm = "Удалить",
+            title = t("Удалить аккаунт?"),
+            text = t("Все записи сотрутся с сервера навсегда. На этом телефоне они останутся. Google попросит войти ещё раз: так мы проверим, что это вы."),
+            confirm = t("Удалить"),
             destructive = true,
             onConfirm = { asking = ""; flow.delete(activity) },
             onDismiss = { asking = "" },
@@ -243,16 +273,16 @@ private fun Outcome(text: String?) {
 
 /** Строка под почтой и в списке настроек. */
 internal fun syncText(s: AccountSync.State, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): String = when {
-    s.running -> "Синхронизирую…"
+    s.running -> t("Синхронизирую…")
     s.problem != null -> s.problem
-    s.lastAt == 0L -> "Ещё не синхронизировано"
+    s.lastAt == 0L -> t("Ещё не синхронизировано")
     else -> {
         val at = Instant.ofEpochMilli(s.lastAt).atZone(zone)
         val day = when (at.toLocalDate()) {
-            today -> "сегодня"
-            today.minusDays(1) -> "вчера"
-            else -> at.format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru")))
+            today -> t("сегодня")
+            today.minusDays(1) -> t("вчера")
+            else -> at.format(DateTimeFormatter.ofPattern("d MMMM", I18n.locale))
         }
-        "Синхронизировано $day в ${at.format(DateTimeFormatter.ofPattern("H:mm"))}"
+        t("Синхронизировано {0} в {1}", day, at.format(DateTimeFormatter.ofPattern("H:mm")))
     }
 }

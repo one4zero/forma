@@ -6,40 +6,44 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Сигнал «отдых закончился», когда приложение свёрнуто или экран погашен. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Точный будильник. В сборке для Google Play первого разрешения нет: там сигнал ведёт Signals.setAlarm без него. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Живое уведомление тренировки: служба переднего плана держит таймер отдыха, пока идёт тренировка. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- Без него Android 14 не запускает службу тренировки, пока человек не дал доступ к датчикам, а он не обязателен. -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <!-- Android 16: тренировка как Live Update в строке состояния и на экране блокировки. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
-    <!-- Запрос «не ограничивать в фоне»: иначе на vivo, Xiaomi и похожих сигнал может опаздывать. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Капсула с таймером у камеры, пока приложение свёрнуто. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Пульс на кардио: из Health Connect (туда пишут часы) и с нагрудного датчика по Bluetooth. -->
+    <!-- Пульс на кардио: из Health Connect (туда пишут часы) и с нагрудного датчика по Bluetooth, начиная с Android 12:
+         раньше поиск датчика требовал точного местоположения. -->
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH"
-        android:maxSdkVersion="30" />
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_ADMIN"
-        android:maxSdkVersion="30" />
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION"
-        android:maxSdkVersion="30" />
     <!-- Пост: город для времени сухура и ифтара. Спрашивается только по кнопке «Определить». -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Фигура, которую можно повернуть. Без OpenGL ES 3.0 показывается плоская. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="false" />
+    <!-- Всё это по желанию: телефон без Bluetooth или планшет тоже подходят. -->
     <uses-feature
         android:name="android.hardware.bluetooth_le"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.network"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
         android:required="false" />
 
     <queries>
@@ -54,6 +58,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="false"
         android:usesCleartextTraffic="${cleartext}"
         android:theme="@style/Theme.TrenApp">
@@ -64,6 +69,10 @@
             android:screenOrientation="portrait"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
+            <!-- Планшеты с Android 16 иначе растянут экран на всю ширину. С targetSdk 37 перестанет действовать. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -98,11 +107,7 @@
         <service
             android:name=".domain.WorkoutLiveService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Workout in progress: elapsed time and rest countdown the user started" />
-        </service>
+            android:foregroundServiceType="health" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

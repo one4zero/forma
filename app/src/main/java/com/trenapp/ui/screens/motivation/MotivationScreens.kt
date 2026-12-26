@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.motivation
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -50,13 +53,13 @@ import java.util.Locale
 internal fun Header(title: String, onBack: () -> Unit) {
     Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Назад"), tint = Palette.Ivory)
         }
         Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
     }
 }
 
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("ru"))
+private val monthFormat get() = DateTimeFormatter.ofPattern("LLLL yyyy", I18n.locale)
 
 /** Итоги месяца готовой картинкой: посмотреть, отправить или сохранить. */
 @Composable
@@ -75,22 +78,22 @@ fun MonthReportScreen(onBack: () -> Unit) {
     LaunchedEffect(month) { report = container.motivation.report(month) }
 
     Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding().imePadding()) {
-        Header("Итоги месяца", onBack)
+        Header(t("Итоги месяца"), onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    month.format(monthFormat).replaceFirstChar { it.uppercase() },
+                    month.format(monthFormat).cap(),
                     style = MaterialTheme.typography.titleMedium,
                     color = Palette.Ivory,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
                 IconButton(onClick = { key -= 1 }) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий месяц", tint = Palette.Ivory)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = t("Предыдущий месяц"), tint = Palette.Ivory)
                 }
                 IconButton(onClick = { if (month < now) key += 1 }, enabled = month < now) {
                     Icon(
                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Следующий месяц",
+                        contentDescription = t("Следующий месяц"),
                         tint = if (month < now) Palette.Ivory else Palette.CardHighest,
                     )
                 }
@@ -99,16 +102,16 @@ fun MonthReportScreen(onBack: () -> Unit) {
             if (stored == null) return@Column
             if (r.isEmpty) {
                 SoftCard {
-                    Text("В этом месяце записей нет", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                    Text("Выберите другой месяц стрелками выше.", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                    Text(t("В этом месяце записей нет"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                    Text(t("Выберите другой месяц стрелками выше."), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                 }
                 return@Column
             }
             val hidden = if (showWeight) stored else stored + SharePart.WEIGHT
             ShareCard(
-                name = "KuwatUp-итоги-$month",
-                title = "Поделиться итогами",
-                description = "Итоги месяца: тренировок ${r.workouts}, подходов ${r.sets}",
+                name = t("KuwatUp-итоги-{0}", month),
+                title = t("Поделиться итогами"),
+                description = t("Итоги месяца: тренировок {0}, подходов {1}", r.workouts, r.sets),
                 content = r,
                 draw = { format, shades, text -> MonthCardImage.draw(context, r, format, shades, hidden, text) },
                 parts = {

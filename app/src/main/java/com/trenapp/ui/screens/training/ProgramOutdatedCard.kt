@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,13 +66,13 @@ fun ProgramOutdatedCard(onRebuilt: () -> Unit, modifier: Modifier = Modifier) {
     val back = o.back
 
     SoftCard(modifier) {
-        Text("Данные профиля изменились", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Данные профиля изменились"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Программа собрана под прежние: ${o.changes.joinToString("; ")}. " + when {
-                back != null -> "Прежняя программа ${forPlace(pr.place)} сохранена вместе с вашими правками: «${back.name}». Новая займёт её место."
-                ProgramFit.placeOf(o.program) != pr.place -> "Собрать программу ${forPlace(pr.place)}? Нынешняя не пропадёт: её можно будет вернуть."
-                else -> "Пересобрать под новые данные? История тренировок останется, ручные замены упражнений в программе сбросятся."
+            o.changes.joinToString("; ").cap() + ". " + when {
+                back != null -> t("Прежняя программа {0} сохранена вместе с вашими правками: «{1}». Новая займёт её место.", forPlace(pr.place), back.name)
+                ProgramFit.placeOf(o.program) != pr.place -> t("Собрать программу {0}? Нынешняя не пропадёт: её можно будет вернуть.", forPlace(pr.place))
+                else -> t("Пересобрать под новые данные? История тренировок останется, ручные замены упражнений в программе сбросятся.")
             },
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
@@ -86,13 +88,13 @@ fun ProgramOutdatedCard(onRebuilt: () -> Unit, modifier: Modifier = Modifier) {
         }
         val keep: () -> Unit = { scope.launch { container.profileStore.setKeptProgram(o.fingerprint) } }
         if (back != null) {
-            PillButton("Вернуть прежнюю", { run { container.programs.bringBack(back) } }, Modifier.fillMaxWidth(), enabled = !busy)
+            PillButton(t("Вернуть прежнюю"), { run { container.programs.bringBack(back) } }, Modifier.fillMaxWidth(), enabled = !busy)
             Spacer(Modifier.height(8.dp))
-            TonalButton("Собрать новую", { run { container.programs.generate(pr) } }, Modifier.fillMaxWidth(), enabled = !busy)
-            QuietLink("Оставить как есть", keep, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
+            TonalButton(t("Собрать новую"), { run { container.programs.generate(pr) } }, Modifier.fillMaxWidth(), enabled = !busy)
+            QuietLink(t("Оставить как есть"), keep, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
         } else {
-            PillButton("Пересобрать", { run { container.programs.generate(pr) } }, Modifier.fillMaxWidth(), enabled = !busy)
-            QuietLink("Оставить как есть", keep, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
+            PillButton(t("Пересобрать"), { run { container.programs.generate(pr) } }, Modifier.fillMaxWidth(), enabled = !busy)
+            QuietLink(t("Оставить как есть"), keep, Modifier.padding(top = 4.dp).offset(x = (-6).dp))
         }
     }
 }

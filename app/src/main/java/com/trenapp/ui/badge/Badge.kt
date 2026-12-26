@@ -1,5 +1,6 @@
 package com.trenapp.ui.badge
 
+import com.trenapp.i18n.t
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.os.Build
@@ -149,8 +150,8 @@ fun BadgeTurn(id: String, title: String, locked: Boolean, date: String?, size: D
         id, locked, size,
         modifier
             .semantics {
-                contentDescription = "Значок «$title»" + if (cos(side * PI / 180) < 0 && date != null) ", оборот: $date" else ""
-                customActions = listOf(CustomAccessibilityAction("Перевернуть") { scope.launch { settle(side + 180f, 0f) }; true })
+                contentDescription = t("Значок «{0}»", title) + if (cos(side * PI / 180) < 0 && date != null) t(", оборот: {0}", date) else ""
+                customActions = listOf(CustomAccessibilityAction(t("Перевернуть")) { scope.launch { settle(side + 180f, 0f) }; true })
             }
             .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
                 val speed = v / density * TURN

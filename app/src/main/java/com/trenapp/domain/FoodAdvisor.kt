@@ -1,5 +1,8 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.FoodEntity
 import com.trenapp.data.model.MealType
 import java.time.LocalTime
@@ -7,11 +10,14 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** Что продукт даёт в тарелке. */
-enum class FoodRole(val title: String) {
-    PROTEIN("Добрать белок"),
-    CARB("Углеводы для энергии"),
-    VEG("Овощи и фрукты"),
-    FAT("Полезные жиры"),
+enum class FoodRole(private val ruTitle: String) {
+    PROTEIN(k("Добрать белок")),
+    CARB(k("Углеводы для энергии")),
+    VEG(k("Овощи и фрукты")),
+    FAT(k("Полезные жиры")),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /** Сколько осталось съесть сегодня до нормы. Отрицательное — уже перебор. */
@@ -31,9 +37,9 @@ data class FoodPick(
     val pieces: String
         get() {
             val sg = food.servingGrams
-            if (sg <= 0 || !FoodAdvisor.isPieceUnit(food.servingName)) return ""
+            if (sg <= 0 || !FoodAdvisor.isPieceUnit(food.ruServingName)) return ""
             val n = grams / sg
-            return if (kotlin.math.abs(n - n.roundToInt()) < 0.01) "${n.roundToInt()} ${FoodAdvisor.unitOf(food.servingName)}" else ""
+            return if (kotlin.math.abs(n - n.roundToInt()) < 0.01) tr("${n.roundToInt()} ${FoodAdvisor.unitOf(food.ruServingName)}") else ""
         }
 }
 
@@ -234,9 +240,9 @@ object FoodAdvisor {
         if (left.kcal <= 50) {
             add(
                 if (left.protein > 15) {
-                    "Калории на сегодня набраны, а белка не хватает ${left.protein.roundToInt()} г. Если голодно, подойдёт нежирный белок: творог, рыба, яичные белки."
+                    t("Калории на сегодня набраны, а белка не хватает {0} г. Если голодно, подойдёт нежирный белок: творог, рыба, яичные белки.", left.protein.roundToInt())
                 } else {
-                    "Норма на сегодня набрана. Если захочется есть, выбирайте овощи."
+                    t("Норма на сегодня набрана. Если захочется есть, выбирайте овощи.")
                 },
             )
             return@buildList
@@ -244,17 +250,17 @@ object FoodAdvisor {
         val proteinShare = left.protein.coerceAtLeast(0.0) * 4 / left.kcal
         when {
             left.protein > 15 && proteinShare > 0.45 ->
-                add("Белка не хватает сильнее всего: ${left.protein.roundToInt()} г. Упор на нежирное мясо, рыбу, творог.")
-            left.protein > 15 -> add("Белка осталось добрать ${left.protein.roundToInt()} г.")
-            else -> add("Белок почти добран, можно есть по вкусу в пределах калорий.")
+                add(t("Белка не хватает сильнее всего: {0} г. Упор на нежирное мясо, рыбу, творог.", left.protein.roundToInt()))
+            left.protein > 15 -> add(t("Белка осталось добрать {0} г.", left.protein.roundToInt()))
+            else -> add(t("Белок почти добран, можно есть по вкусу в пределах калорий."))
         }
         if (left.fat < 8) {
-            add("Жиров на сегодня почти не осталось: без масла, орехов и жирного сыра, мясо и рыба нежирные.")
+            add(t("Жиров на сегодня почти не осталось: без масла, орехов и жирного сыра, мясо и рыба нежирные."))
         } else if (left.fat > t.fat * 0.6 && left.kcal < t.kcal * 0.6) {
-            add("Жиров съедено мало: можно добавить орехи, авокадо или ложку масла в салат.")
+            add(t("Жиров съедено мало: можно добавить орехи, авокадо или ложку масла в салат."))
         }
         if (left.carbs < 20) {
-            add("Углеводы на сегодня набраны: вместо гарнира — овощи.")
+            add(t("Углеводы на сегодня набраны: вместо гарнира — овощи."))
         }
     }
 
@@ -398,7 +404,7 @@ object FoodAdvisor {
     /** Округление порции: штуками для штучного, иначе до 10 г (масло и орехи — до 5 г). */
     private fun snap(c: Candidate, grams: Double): Double {
         val sg = c.food.servingGrams
-        if (sg > 0 && isPieceUnit(c.food.servingName)) {
+        if (sg > 0 && isPieceUnit(c.food.ruServingName)) {
             return (grams / sg).roundToInt().coerceAtLeast(1) * sg
         }
         val step = if (c.spec.maxG <= 40) 5.0 else 10.0
@@ -409,16 +415,19 @@ object FoodAdvisor {
     private fun snapDown(c: Candidate, grams: Double): Double {
         val g = grams.coerceAtMost(c.spec.maxG)
         val sg = c.food.servingGrams
-        if (sg > 0 && isPieceUnit(c.food.servingName)) {
+        if (sg > 0 && isPieceUnit(c.food.ruServingName)) {
             return floor(g / sg + 0.001).coerceAtLeast(0.0) * sg
         }
         val step = if (c.spec.maxG <= 40) 5.0 else 10.0
         return floor(g / step + 0.001) * step
     }
 
+    private val PIECES = listOf(k("{0} шт"), k("{0} кусок"), k("{0} банка")).map { it.removePrefix("{0} ") }
+
+    /** Единица из русского названия порции, каким оно лежит в базе. */
     fun unitOf(servingName: String): String = servingName.trim().removePrefix("1 ").trim()
 
     /** Порция считается штуками: «1 шт», «1 кусок». Пачки и стаканы — граммами. */
-    fun isPieceUnit(servingName: String): Boolean = unitOf(servingName) in setOf("шт", "кусок", "банка")
+    fun isPieceUnit(servingName: String): Boolean = unitOf(servingName) in PIECES
 
 }

@@ -1,9 +1,16 @@
 package com.trenapp.data.backup
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.quoted
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import android.app.Application
 import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.BodyMetricEntity
 import com.trenapp.data.repo.toModel
+import com.trenapp.domain.repsText
 import com.trenapp.domain.BodyMeasure
 import com.trenapp.domain.BodySite
 import com.trenapp.data.db.MealEntryEntity
@@ -45,9 +52,9 @@ import kotlin.math.roundToInt
 class AiExport(private val app: Application, private val db: AppDatabase, private val store: ProfileStore) {
     // Каждый раз заново: приложение могло пережить перелёт в другой часовой пояс.
     private val zone: ZoneId get() = ZoneId.systemDefault()
-    private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-    private val time = DateTimeFormatter.ofPattern("HH:mm")
-    private val weekday = DateTimeFormatter.ofPattern("EE", Locale.forLanguageTag("ru"))
+    private val date get() = DateTimeFormatter.ofPattern(I18n.fileDate)
+    private val time get() = DateTimeFormatter.ofPattern("HH:mm")
+    private val weekday get() = DateTimeFormatter.ofPattern("EE", I18n.locale)
 
     /** @param days за сколько последних дней; null — за всё время */
     suspend fun build(days: Int?): String = withContext(Dispatchers.IO) {
@@ -99,57 +106,57 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
     }
 
     private fun header(out: StringBuilder, today: LocalDate, from: LocalDate, days: Int?) {
-        out.appendLine("# KuwatUp: мои данные о тренировках, питании и весе")
+        out.appendLine(t("# KuwatUp: мои данные о тренировках, питании и весе"))
         out.appendLine()
         out.appendLine(
-            "Выгружено ${today.format(date)} в ${java.time.LocalTime.now().format(time)}. " +
-                (if (days != null) "Период: последние $days дней, с ${from.format(date)}." else "Период: всё время.") +
-                " Часовой пояс телефона: $zone.",
+            t("Выгружено {0} в {1}. ", today.format(date), java.time.LocalTime.now().format(time)) +
+                (if (days != null) t("Период: последние {0} дней, с {1}.", days, from.format(date)) else t("Период: всё время.")) +
+                t(" Часовой пояс телефона: {0}.", zone),
         )
         out.appendLine()
-        out.appendLine("## Запрос")
+        out.appendLine(t("## Запрос"))
         out.appendLine()
         out.appendLine(
-            "Это выгрузка из моего приложения для тренировок. Проанализируй её и ответь по-русски: " +
+            t("Это выгрузка из моего приложения для тренировок. Проанализируй её и ответь по-русски: " +
                 "1) растут ли рабочие веса и повторы в базовых упражнениях, где застой; " +
                 "2) хватает ли объёма, частоты и отдыха для моей цели; " +
                 "3) как я соблюдаю норму калорий и белка, в какие дни и приёмы пищи срываюсь; " +
                 "4) как меняется вес тела и замеры и соответствует ли это цели; " +
                 "5) три-пять конкретных изменений в тренировках и питании на ближайшие две недели. " +
-                "Если для вывода не хватает данных, так и скажи.",
+                "Если для вывода не хватает данных, так и скажи."),
         )
         out.appendLine()
-        out.appendLine("## Как читать")
+        out.appendLine(t("## Как читать"))
         out.appendLine()
-        out.appendLine("- Вес снаряда и тела в кг, энергия в ккал, белки (Б), жиры (Ж) и углеводы (У) в граммах, вода в мл.")
-        out.appendLine("- Подход записан как «вес × повторы». «Отдых» — сколько секунд реально отдыхал после подхода.")
-        out.appendLine("- Длительность тренировки — без пауз. Разминочные подходы не записываются.")
-        out.appendLine("- «Пульс 128/151» у кардио — средний и максимальный пульс за подход, уд/мин (с часов или нагрудного датчика).")
-        out.appendLine("- «Легко», «нормально», «тяжело» после упражнения — как оно прошло по моим ощущениям.")
-        out.appendLine("- «Разгрузка» — упражнение специально сделано легче (минус 10 % веса); «лёгкая неделя» — так всю неделю.")
-        out.appendLine("- «Дома» — тренировка дома со своим снаряжением: веса и повторы с тренировками в зале напрямую не сравнивай.")
-        out.appendLine("- «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката.")
-        out.appendLine("- Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом.")
-        out.appendLine("- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель.")
+        out.appendLine(t("- Вес снаряда и тела в кг, энергия в ккал, белки (Б), жиры (Ж) и углеводы (У) в граммах, вода в мл."))
+        out.appendLine(t("- Подход записан как «вес × повторы». «Отдых» — сколько секунд реально отдыхал после подхода."))
+        out.appendLine(t("- Длительность тренировки — без пауз. Разминочные подходы не записываются."))
+        out.appendLine(t("- «Пульс 128/151» у кардио — средний и максимальный пульс за подход, уд/мин (с часов или нагрудного датчика)."))
+        out.appendLine(t("- «Легко», «нормально», «тяжело» после упражнения — как оно прошло по моим ощущениям."))
+        out.appendLine(t("- «Разгрузка» — упражнение специально сделано легче (минус 10 % веса); «лёгкая неделя» — так всю неделю."))
+        out.appendLine(t("- «Дома» — тренировка дома со своим снаряжением: веса и повторы с тренировками в зале напрямую не сравнивай."))
+        out.appendLine(t("- «В пост» — тренировка между рассветом и закатом в день поста, без еды и воды. В дни поста еда — сухур до рассвета и ифтар после заката."))
+        out.appendLine(t("- Время приёма пищи — когда запись внесли или когда я его указал. «Время не указано» — запись задним числом."))
+        out.appendLine(t("- Норма калорий и БЖУ рассчитана приложением по формуле Миффлина — Сан Жеора с поправкой на цель."))
         out.appendLine()
     }
 
     private fun profile(out: StringBuilder, p: UserProfile, body: List<BodyMetricEntity>) {
         val t = NutritionCalculator.targets(p)
-        out.appendLine("## Профиль")
+        out.appendLine(t("## Профиль"))
         out.appendLine()
-        out.appendLine("- Пол: ${if (p.sex == Sex.MALE) "мужской" else "женский"}, возраст ${p.age}, рост ${p.heightCm} см, вес ${num(p.weightKg)} кг")
-        out.appendLine("- Цель: ${p.goal.title}. Опыт: ${p.experience.title}. Перерыв в тренировках перед началом: ${p.trainingBreak.title}")
+        out.appendLine(t("- Пол: {0}, возраст {1}, рост {2} см, вес {3} кг", if (p.sex == Sex.MALE) t("мужской") else t("женский"), p.age, p.heightCm, num(p.weightKg)))
+        out.appendLine(t("- Цель: {0}. Опыт: {1}. Перерыв в тренировках перед началом: {2}", p.goal.title, p.experience.title, p.trainingBreak.title))
         out.appendLine(
-            "- Тренируюсь: " + (if (p.place == TrainPlace.HOME) "дома, ${ProgramFit.gearText(p.gear)}" else "в зале") + ProgramAdvisor.accentText(p.accent),
+            t("- Тренируюсь: ") + (if (p.place == TrainPlace.HOME) t("дома, {0}", ProgramFit.gearText(p.gear)) else t("в зале")) + tr(ProgramAdvisor.accentText(p.accent)),
         )
-        out.appendLine("- Тренировок в неделю по плану: ${p.daysPerWeek}. Бытовая активность: ${p.activity.title}")
+        out.appendLine(t("- Тренировок в неделю по плану: {0}. Бытовая активность: {1}", p.daysPerWeek, p.activity.title))
         out.appendLine(
-            "- Норма в день: ${t.kcal} ккал (поддержание ${t.maintenance}, базовый обмен ${t.bmr}), " +
-                "Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, клетчатка ${t.fiber} г, вода ${t.waterMl} мл",
+            t("- Норма в день: {0} ккал (поддержание {1}, базовый обмен {2}), " +
+                "Б {3}, Ж {4}, У {5}, клетчатка {6} г, вода {7} мл", t.kcal, t.maintenance, t.bmr, t.protein, t.fat, t.carbs, t.fiber, t.waterMl),
         )
-        out.appendLine("- Отдых между подходами по умолчанию: ${p.restTimerSec} с")
-        if (body.none { it.weight != null }) out.appendLine("- Взвешиваний за период нет, вес взят из профиля")
+        out.appendLine(t("- Отдых между подходами по умолчанию: {0} с", p.restTimerSec))
+        if (body.none { it.weight != null }) out.appendLine(t("- Взвешиваний за период нет, вес взят из профиля"))
         out.appendLine()
     }
 
@@ -165,11 +172,11 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         from: LocalDate,
         today: LocalDate,
     ) {
-        out.appendLine("## Коротко за период")
+        out.appendLine(t("## Коротко за период"))
         out.appendLine()
         // Как в «Средних показателях»: считаем с первой тренировки, а не с начала периода, когда приложения ещё не было.
         val perWeek = firstDay?.let { PeriodStats.perWeek(sessions.size, DayRange(from.toEpochDay(), today.toEpochDay()), it.toEpochDay()) } ?: 0.0
-        out.appendLine("- Тренировок: ${sessions.size}, в среднем ${num(perWeek)} в неделю")
+        out.appendLine(t("- Тренировок: {0}, в среднем {1} в неделю", sessions.size, num(perWeek)))
         val byDay = meals.groupBy { it.epochDay }
         // Дни, когда еду записывали полностью: от 800 ккал. Остальные — вероятно, недозаписанные.
         val full = byDay.filterValues { it.sumOf { m -> m.kcal } >= 800 }
@@ -178,45 +185,45 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             val kcal = full.values.map { it.sumOf { m -> m.kcal } }.average()
             val protein = full.values.map { it.sumOf { m -> m.protein } }.average()
             out.appendLine(
-                "- Питание записано полностью в ${full.size} из ${byDay.size} дней с записями. В эти дни в среднем " +
-                    "${kcal.roundToInt()} ккал при норме ${t.kcal}, белок ${protein.roundToInt()} г при норме ${t.protein}",
+                t("- Питание записано полностью в {0} из {1} дней с записями. В эти дни в среднем " +
+                    "{2} ккал при норме {3}, белок {4} г при норме {5}", full.size, byDay.size, kcal.roundToInt(), t.kcal, protein.roundToInt(), t.protein),
             )
         } else {
-            out.appendLine("- Дней с полностью записанным питанием (от 800 ккал) нет")
+            out.appendLine(t("- Дней с полностью записанным питанием (от 800 ккал) нет"))
         }
         val weights = body.filter { it.weight != null }
         if (weights.size >= 2) {
             val a = weights.first()
             val b = weights.last()
             out.appendLine(
-                "- Вес: ${num(a.weight!!)} кг (${LocalDate.ofEpochDay(a.epochDay).format(date)}) → ${num(b.weight!!)} кг " +
-                    "(${LocalDate.ofEpochDay(b.epochDay).format(date)}), взвешиваний ${weights.size}",
+                t("- Вес: {0} кг ({1}) → {2} кг " +
+                    "({3}), взвешиваний {4}", num(a.weight!!), LocalDate.ofEpochDay(a.epochDay).format(date), num(b.weight!!), LocalDate.ofEpochDay(b.epochDay).format(date), weights.size),
             )
         }
-        if (days == null && sessions.isNotEmpty()) out.appendLine("- Первая тренировка в приложении: ${day(sessions.first().startedAt).format(date)}")
-        if (days != null) out.appendLine("- Начало периода: ${from.format(date)}")
+        if (days == null && sessions.isNotEmpty()) out.appendLine(t("- Первая тренировка в приложении: {0}", day(sessions.first().startedAt).format(date)))
+        if (days != null) out.appendLine(t("- Начало периода: {0}", from.format(date)))
         out.appendLine()
     }
 
     private suspend fun program(out: StringBuilder, names: Map<String, Pair<String, TrackType>>) {
         val dao = db.programDao()
         val program = dao.getActive() ?: return
-        out.appendLine("## Текущая программа: ${program.name}")
+        out.appendLine(t("## Текущая программа: {0}", program.name))
         out.appendLine()
         if (program.description.isNotBlank()) {
             out.appendLine(program.description)
             out.appendLine()
         }
         dao.getDays(program.id).forEach { d ->
-            out.appendLine("- День ${d.dayIndex + 1}, ${d.name}" + (if (d.focus.isNotBlank()) " (${d.focus})" else "") + ":")
+            out.appendLine(t("- День {0}, {1}", d.dayIndex + 1, d.name) + (if (d.focus.isNotBlank()) " (${d.focus})" else "") + ":")
             dao.getDayExercises(d.id).forEach { e ->
                 val (name, track) = names[e.exerciseId] ?: (e.exerciseId to TrackType.WEIGHT_REPS)
                 val range = com.trenapp.domain.rangeText(e.repsMin, e.repsMax)
-                val rest = if (e.restSec > 0) ", отдых ${e.restSec} с" else ""
+                val rest = if (e.restSec > 0) t(", отдых {0} с", e.restSec) else ""
                 val plan = when (track) {
-                    TrackType.CARDIO -> "$range мин"
-                    TrackType.TIME -> "${e.sets} × $range с$rest"
-                    else -> "${e.sets} × $range повт.$rest"
+                    TrackType.CARDIO -> t("{0} мин", range)
+                    TrackType.TIME -> t("{0} × {1} с{2}", e.sets, range, rest)
+                    else -> t("{0} × {1} повт.{2}", e.sets, range, rest)
                 }
                 out.appendLine("  - $name: $plan")
             }
@@ -226,16 +233,16 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
 
     private fun body(out: StringBuilder, body: List<BodyMetricEntity>, tape: List<BodyMeasure>) {
         if (body.isEmpty() && tape.isEmpty()) return
-        out.appendLine("## Вес тела и замеры")
+        out.appendLine(t("## Вес тела и замеры"))
         out.appendLine()
         val weights = body.associate { it.epochDay to it.weight }
         val measures = tape.associate { it.day to it.cm }
         val days = (weights.keys + measures.keys).sorted()
         val cols = (
-            listOf<Pair<String, (Long) -> Double?>>("Вес, кг" to { weights[it] }) +
-                BodySite.entries.map { s -> "${s.title}, см" to { day: Long -> measures[day]?.get(s) } }
+            listOf<Pair<String, (Long) -> Double?>>(t("Вес, кг") to { weights[it] }) +
+                BodySite.entries.map { s -> t("{0}, см", s.title) to { day: Long -> measures[day]?.get(s) } }
             ).filter { (_, get) -> days.any { get(it) != null } }
-        out.appendLine("| Дата | " + cols.joinToString(" | ") { it.first } + " |")
+        out.appendLine(t("| Дата | ") + cols.joinToString(" | ") { it.first } + " |")
         out.appendLine("|---|" + cols.joinToString("") { "---|" })
         days.forEach { d ->
             out.appendLine("| ${LocalDate.ofEpochDay(d).format(date)} | " + cols.joinToString(" | ") { (_, get) -> get(d)?.let(::num).orEmpty() } + " |")
@@ -249,28 +256,28 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         sets: Map<Long, List<WorkoutSetEntity>>,
         exercises: Map<String, Pair<String, TrackType>>,
     ) {
-        out.appendLine("## Тренировки")
+        out.appendLine(t("## Тренировки"))
         out.appendLine()
         if (sessions.isEmpty()) {
-            out.appendLine("За период завершённых тренировок нет.")
+            out.appendLine(t("За период завершённых тренировок нет."))
             out.appendLine()
             return
         }
         sessions.forEach { s ->
             val start = Instant.ofEpochMilli(s.startedAt).atZone(zone)
             val minutes = ((s.finishedAt ?: s.startedAt) - s.startedAt - s.pausedMs).coerceAtLeast(0) / 60_000
-            out.appendLine("### ${start.format(date)} (${start.format(weekday)}), ${start.format(time)}, «${s.title}»")
+            out.appendLine("### ${start.format(date)} (${start.format(weekday)}), ${start.format(time)}, ${quoted(s.title)}")
             out.appendLine()
             val extra = buildList {
-                add("длительность $minutes мин")
-                if (s.pausedMs >= 60_000) add("пауза ${s.pausedMs / 60_000} мин")
-                add("разминка ${if (s.warmupDone) "да" else "нет"}")
-                add("заминка ${if (s.cooldownDone) "да" else "нет"}")
-                if (s.home) add("дома")
-                if (s.fasting) add("в пост")
+                add(t("длительность {0} мин", minutes))
+                if (s.pausedMs >= 60_000) add(t("пауза {0} мин", s.pausedMs / 60_000))
+                add(t("разминка {0}", if (s.warmupDone) t("да") else t("нет")))
+                add(t("заминка {0}", if (s.cooldownDone) t("да") else t("нет")))
+                if (s.home) add(t("дома"))
+                if (s.fasting) add(t("в пост"))
             }
-            out.appendLine(extra.joinToString(", ").replaceFirstChar { it.uppercase() } + ".")
-            if (s.note.isNotBlank()) out.appendLine("Заметка: ${s.note}")
+            out.appendLine(extra.joinToString(", ").cap() + ".")
+            if (s.note.isNotBlank()) out.appendLine(t("Заметка: {0}", s.note))
             var volume = 0.0
             sets[s.id].orEmpty().groupBy { it.exerciseOrder }.toSortedMap().values.forEach { list ->
                 val (name, track) = exercises[list.first().exerciseId] ?: (list.first().exerciseId to TrackType.WEIGHT_REPS)
@@ -279,34 +286,34 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
                 val line = when (track) {
                     TrackType.WEIGHT_REPS -> done.joinToString(", ") { "${num(it.weight)} × ${it.reps}" }
                     TrackType.BODYWEIGHT_REPS -> done.joinToString(", ") {
-                        if (it.weight > 0) "+${num(it.weight)} кг × ${it.reps}" else "${it.reps} повт."
+                        if (it.weight > 0) t("+{0} кг × {1}", num(it.weight), it.reps) else repsText(it.reps)
                     }
-                    TrackType.TIME -> done.joinToString(", ") { "${it.durationSec} с" }
+                    TrackType.TIME -> done.joinToString(", ") { t("{0} с", it.durationSec) }
                     TrackType.CARDIO -> done.joinToString(", ") { cardio(it) }
                 }
                 val rests = done.map { it.restSec }.filter { it > 0 }
                 val notes = listOfNotNull(
-                    "разгрузка".takeIf { done.any { it.deload } },
-                    com.trenapp.domain.Effort.of(done.mapNotNull { it.rpe }.maxOrNull())?.title?.lowercase(),
+                    t("разгрузка").takeIf { done.any { it.deload } },
+                    com.trenapp.domain.Effort.of(done.mapNotNull { it.rpe }.maxOrNull())?.title?.low(),
                 )
                 out.appendLine(
-                    "- $name: $line" + (if (rests.isNotEmpty()) ". Отдых: ${rests.joinToString(", ")} с" else "") +
-                        (if (notes.isNotEmpty()) ". " + notes.joinToString(", ").replaceFirstChar { it.uppercase() } else ""),
+                    "- $name: $line" + (if (rests.isNotEmpty()) t(". Отдых: {0} с", rests.joinToString(", ")) else "") +
+                        (if (notes.isNotEmpty()) ". " + notes.joinToString(", ").cap() else ""),
                 )
             }
-            if (volume > 0) out.appendLine("Тоннаж: ${volume.roundToInt()} кг.")
+            if (volume > 0) out.appendLine(t("Тоннаж: {0} кг.", volume.roundToInt()))
             out.appendLine()
         }
     }
 
     private fun cardio(s: WorkoutSetEntity): String = buildList {
-        if (s.durationSec > 0) add("${(s.durationSec + 30) / 60} мин")
-        if (s.distanceM > 0) add("${num(s.distanceM / 1000)} км")
-        if (s.speedKmh > 0) add("${num(s.speedKmh)} км/ч")
-        if (s.incline > 0) add("наклон ${num(s.incline)} %")
-        if (s.level > 0) add("уровень ${num(s.level)}")
-        if (s.hrAvg != null && s.hrMax != null) add("пульс ${s.hrAvg}/${s.hrMax}")
-    }.joinToString(" ").ifBlank { "без данных" }
+        if (s.durationSec > 0) add(t("{0} мин", (s.durationSec + 30) / 60))
+        if (s.distanceM > 0) add(t("{0} км", num(s.distanceM / 1000)))
+        if (s.speedKmh > 0) add(t("{0} км/ч", num(s.speedKmh)))
+        if (s.incline > 0) add(t("наклон {0} %", num(s.incline)))
+        if (s.level > 0) add(t("уровень {0}", num(s.level)))
+        if (s.hrAvg != null && s.hrMax != null) add(t("пульс {0}/{1}", s.hrAvg, s.hrMax))
+    }.joinToString(" ").ifBlank { t("без данных") }
 
     private fun nutrition(
         out: StringBuilder,
@@ -317,17 +324,17 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         from: LocalDate,
         to: LocalDate,
     ) {
-        out.appendLine("## Питание по дням")
+        out.appendLine(t("## Питание по дням"))
         out.appendLine()
         val firstDay = maxOf(from.toEpochDay(), (meals.minOfOrNull { it.epochDay } ?: to.toEpochDay()))
         val fastDays = (firstDay..to.toEpochDay()).filter { fast.isFastDay(it) }
         if (fastDays.isNotEmpty()) {
             out.appendLine(
-                "Дни поста (без еды и воды от рассвета до заката): " +
+                t("Дни поста (без еды и воды от рассвета до заката): ") +
                     fastDays.joinToString(", ") { LocalDate.ofEpochDay(it).format(date) } +
                     (fast.city?.let { c ->
                         // Свою точку не называем: файл уходит в чужой сервис, а она может стоять у дома.
-                        if (com.trenapp.domain.Cities.all.any { it.name == c.name }) " Время считается для города ${c.name}." else " Время считается по своим координатам."
+                        if (com.trenapp.domain.Cities.all.any { it.name == c.name }) t(" Время считается для города {0}.", c.name) else t(" Время считается по своим координатам.")
                     } ?: ""),
             )
             out.appendLine()
@@ -336,17 +343,17 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         val waterByDay = water.groupBy { it.epochDay }.mapValues { (_, l) -> l.sumOf { it.ml } }
         val days = (byDay.keys + waterByDay.keys).sorted()
         if (days.isEmpty()) {
-            out.appendLine("За период записей питания нет.")
+            out.appendLine(t("За период записей питания нет."))
             out.appendLine()
             return
         }
         val t = NutritionCalculator.targets(p)
         out.appendLine(
-            "Норма: ${t.kcal} ккал, Б ${t.protein}, Ж ${t.fat}, У ${t.carbs}, клетчатка ${t.fiber} г, вода ${t.waterMl} мл. " +
-                "Вода в таблице — чистая вода плюс жидкость из напитков. Клетчатка — по средним значениям базы продуктов.",
+            t("Норма: {0} ккал, Б {1}, Ж {2}, У {3}, клетчатка {4} г, вода {5} мл. " +
+                "Вода в таблице — чистая вода плюс жидкость из напитков. Клетчатка — по средним значениям базы продуктов.", t.kcal, t.protein, t.fat, t.carbs, t.fiber, t.waterMl),
         )
         out.appendLine()
-        out.appendLine("| Дата | Ккал | Б | Ж | У | Клетч. | Вода, мл | Записей |")
+        out.appendLine(t("| Дата | Ккал | Б | Ж | У | Клетч. | Вода, мл | Записей |"))
         out.appendLine("|---|---|---|---|---|---|---|---|")
         days.forEach { d ->
             val list = byDay[d].orEmpty()
@@ -359,7 +366,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             )
         }
         out.appendLine()
-        out.appendLine("### Что ел по дням")
+        out.appendLine(t("### Что ел по дням"))
         out.appendLine()
         days.filter { byDay[it].orEmpty().isNotEmpty() }.forEach { d ->
             val dt = LocalDate.ofEpochDay(d)
@@ -367,15 +374,15 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             val plan = if (fast.isFastDay(d)) MealPlan.fasting(null) else MealPlan.NORMAL
             out.appendLine("**${dt.format(date)} (${dt.format(weekday)})**")
             byDay.getValue(d).sortedWith(compareBy({ it.eatenAt(zone) == null }, { it.createdAt })).forEach { e ->
-                val at = e.eatenAt(zone)?.format(time) ?: "время не указано"
+                val at = e.eatenAt(zone)?.format(time) ?: t("время не указано")
                 val meal = plan.title(plan.slot(e.mealType))
-                val amount = if (e.portion.isNotBlank()) "${e.portion}, ${num(e.grams)} г" else "${num(e.grams)} г"
+                val amount = if (e.portion.isNotBlank()) t("{0}, {1} г", e.portion, num(e.grams)) else t("{0} г", num(e.grams))
                 out.appendLine(
-                    "- $at, $meal: ${e.name}, $amount — ${e.kcal.roundToInt()} ккал, Б ${num(e.protein)}, Ж ${num(e.fat)}, У ${num(e.carbs)}" +
-                        (if (e.fiber > 0) ", клетч. ${num(e.fiber)}" else ""),
+                    t("- {0}, {1}: {2}, {3} — {4} ккал, Б {5}, Ж {6}, У {7}", at, meal, e.name, amount, e.kcal.roundToInt(), num(e.protein), num(e.fat), num(e.carbs)) +
+                        (if (e.fiber > 0) t(", клетч. {0}", num(e.fiber)) else ""),
                 )
             }
-            waterByDay[d]?.let { out.appendLine("- Вода: $it мл") }
+            waterByDay[d]?.let { out.appendLine(t("- Вода: {0} мл", it)) }
             out.appendLine()
         }
     }
@@ -383,9 +390,9 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
     private fun supplements(out: StringBuilder, meals: List<MealEntryEntity>, spans: List<SessionSpan>) {
         val list = meals.filter { it.mealType == MealType.SUPPLEMENTS.name }
         if (list.isEmpty()) return
-        out.appendLine("## Спортпит и добавки")
+        out.appendLine(t("## Спортпит и добавки"))
         out.appendLine()
-        out.appendLine("Время относительно тренировки: указано мной или определено по времени записи (за 3 часа до начала, во время, 3 часа после конца).")
+        out.appendLine(t("Время относительно тренировки: указано мной или определено по времени записи (за 3 часа до начала, во время, 3 часа после конца)."))
         out.appendLine()
         list.sortedBy { it.createdAt }.forEach { e ->
             val dt = LocalDate.ofEpochDay(e.epochDay)
@@ -403,6 +410,6 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
 
     private fun num(v: Double): String {
         val r = Math.round(v * 10) / 10.0
-        return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString().replace('.', ',')
+        return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString().replace('.', I18n.comma)
     }
 }

@@ -21,7 +21,7 @@ class BlocksTest {
     private val fast = MealPlan.fasting(FastTimes(LocalTime.of(6, 5), LocalTime.of(8, 0), LocalTime.of(15, 11)))
 
     private fun entry(meal: MealType) = MealEntryEntity(
-        epochDay = 1, mealType = meal.name, foodId = null, name = "Финики", grams = 30.0,
+        epochDay = 1, mealType = meal.name, foodId = null, ruName = "Финики", grams = 30.0,
         kcal = 80.0, protein = 0.5, fat = 0.0, carbs = 20.0, createdAt = 0,
     )
 

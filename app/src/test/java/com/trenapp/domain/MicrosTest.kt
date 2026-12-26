@@ -24,12 +24,12 @@ class MicrosTest {
     private val book = MicroBook(listOf(milk, fish, home, bar, full, zero))
 
     private fun eat(food: FoodMicros, grams: Double, day: Long = 100, kcal: Double = 200.0) =
-        MealEntryEntity(epochDay = day, mealType = "LUNCH", foodId = food.id, name = food.name, grams = grams, kcal = kcal, protein = 0.0, fat = 0.0, carbs = 0.0, createdAt = 0)
+        MealEntryEntity(epochDay = day, mealType = "LUNCH", foodId = food.id, ruName = food.name, grams = grams, kcal = kcal, protein = 0.0, fat = 0.0, carbs = 0.0, createdAt = 0)
 
     private fun take(s: Supplement, n: Int, strength: Int, day: Long = 100, liquid: Liquid = Liquid.WATER, ml: Int = 0): MealEntryEntity {
         val d = SupplementCalc.dose(s, n, liquid, ml, strength)
         return MealEntryEntity(
-            epochDay = day, mealType = "SUPPLEMENTS", foodId = null, name = d.name, grams = d.grams, kcal = d.kcal, protein = 0.0, fat = 0.0, carbs = 0.0,
+            epochDay = day, mealType = "SUPPLEMENTS", foodId = null, ruName = d.name, grams = d.grams, kcal = d.kcal, protein = 0.0, fat = 0.0, carbs = 0.0,
             createdAt = 0, supplement = s.name, waterMl = d.waterMl,
         )
     }

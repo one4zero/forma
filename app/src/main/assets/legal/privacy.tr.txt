@@ -1,0 +1,63 @@
+KuwatUp gizlilik politikası
+
+26 Aralık 2026 tarihinden itibaren geçerlidir. Android için KuwatUp uygulamasını (com.kuwatup.app) kapsar.
+
+# Kısaca
+
+Hesap açmazsanız kayıtlarınız telefonunuzda kalır. Google ile giriş yapmayı seçerseniz, kayıtlarınız tüm telefonlarınızda görünsün diye bir kopyası sunucuda saklanır. Uygulamada reklam, analiz aracı ve izleyici yoktur. Verileriniz satılmaz ve başkalarının amaçları için paylaşılmaz.
+
+# Kim sorumlu
+
+KuwatUp bağımsız bir geliştirici tarafından yapılır. Geliştiricinin adı uygulamanın Google Play sayfasında yer alır. Verilerinizle ilgili soru ve talepler için: {contact}
+
+# Neleri kaydedersiniz
+
+Profil: ad, cinsiyet, doğum yılı, boy, hedef ve ekipman. Antrenmanlar: egzersizler, ağırlıklar, tekrarlar, süre, notlar ve nasıl hissettiğiniz. Beslenme: besinler, su ve takviyeler. Vücut ağırlığı ve ölçüler. Oruç günleri. Bunların hepsini siz girersiniz; her kaydı değiştirebilir veya silebilirsiniz.
+
+# Nabız
+
+Bluetooth göğüs bandı bağlarsanız uygulama antrenman sırasında nabzı ondan okur. Bandı ararken konumunuz belirlenmez. GitHub üzerinden dağıtılan sürümde nabız Health Connect'ten de alınabilir: uygulama yalnızca nabzı, yalnızca kardiyo süresi için okur ve oraya hiçbir şey yazmaz. Ortalama ve en yüksek nabız antrenmanla birlikte kaydedilir. Bu veriler reklam, sigorta, kredi veya kişi değerlendirmesi için kullanılmaz. Health Connect'ten alınan bilgiler, sınırlı kullanım şartları dahil olmak üzere Health Connect izin politikasına uygun kullanılır.
+
+# Konum
+
+Şehir yalnızca oruç günlerinde imsak ve gün batımı saatlerini hesaplamak için gerekir. Listeden seçebilirsiniz. “Konuma göre belirle” seçeneğine dokunursanız uygulama yaklaşık konumu bir kez alır ve yaklaşık 5 km hassasiyetle saklar. Arka planda konum okunmaz.
+
+# Hesap
+
+Giriş yapmak isteğe bağlıdır; uygulamanın bazı sürümlerinde hiç yoktur. Giriş yaptıktan sonra yukarıda sayılan kayıtlar, nabız, oruç günleri ve yaklaşık koordinatlarıyla şehir sunucuya gönderilir. Bunlar yalnızca telefonlarınızı eşitlemek için gereklidir. Ses ayarları, nabız bandı ve izinler her telefonun kendisinde kalır.
+
+Kayıtlar, bir Google hizmeti olan Cloud Firestore'da, Avrupa Birliği'nde saklanır. Girişi, ABD'deki bir Google hizmeti olan Firebase Authentication yönetir: adınızı, e-postanızı ve hesap numaranızı saklar; güvenlik için IP adresini ve uygulama bilgilerini geçici olarak kaydeder. Google bu verileri geliştirici adına işler. Bağlantı şifrelidir, veriler sunucularda da şifreli saklanır. Diğer kullanıcılar kayıtlarınızı göremez. Geliştirici kayıtları yalnızca sizin isteğinizle veya bir arızayı gidermek için açar.
+
+# Android yedeği
+
+Telefonunuzda yedekleme açıksa Android, kayıtlarınızın bir kopyasını Google hesabınızda kendisi saklar. Bu kopya şifrelidir ve yalnızca siz kullanabilirsiniz. Telefon ayarlarında Google, Yedekleme bölümünden kapatabilirsiniz.
+
+# Dosyalar ve resimler
+
+Yedek dosyası, tablo, yapay zekâ sohbeti için dosya ve sonuç resmi yalnızca siz düğmeye bastığınızda oluşturulur. Nereye gönderileceğini siz seçersiniz. Sonrasında seçtiğiniz hizmetin kuralları geçerlidir.
+
+# Veriler ne kadar saklanır
+
+Telefonda: siz kaydı veya uygulamayı silene kadar. Sunucuda: siz hesabı silene kadar.
+
+# Nasıl silinir
+
+Uygulamada: Profil, Hesap, Hesabı sil. Kayıtlar, ad ve e-posta hemen silinir. Sunucuda teknik bir işaret kalır: iç numara ve silme zamanı; içinde kayıt, ad veya e-posta yoktur. Bu işaret, başka bir telefondaki eski girişin silinen verileri yeniden yazmasını önler. Giriş hizmetinin yedeklerindeki kopyalar 180 gün içinde silinir.
+
+Uygulama olmadan: “Kim sorumlu” bölümündeki adrese yazın, verileri 30 gün içinde sileriz. Telefondaki kayıtlar uygulamayla birlikte silinir.
+
+# Haklarınız
+
+Verilerinizi uygulamada görebilir, dosya olarak dışa aktarabilir, düzeltebilir, silebilir ve hesaptan çıkarak ya da hesabı silerek onayınızı istediğiniz an geri alabilirsiniz. Uygulama eskisi gibi çalışmaya devam eder.
+
+# Yaş
+
+Uygulama 18 yaş ve üzeri kişiler içindir.
+
+# Sağlık
+
+KuwatUp tıbbi cihaz değildir: teşhis koymaz ve tedavi etmez. Tüm hesaplar tahminidir.
+
+# Değişiklikler
+
+Kurallar değişirse yeni sürüm burada ve uygulamada yayımlanır. Önemli değişiklikleri uygulama, yürürlüğe girmeden önce bildirir.

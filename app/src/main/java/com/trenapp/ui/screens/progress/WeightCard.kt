@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.OnCard
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.verticalScroll
@@ -93,7 +96,6 @@ import com.trenapp.ui.components.DayPills
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
-import com.trenapp.ui.plural
 import com.trenapp.ui.components.underColor
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -107,10 +109,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private val ru = Locale.forLanguageTag("ru")
-private val shortDate = DateTimeFormatter.ofPattern("d MMM", ru)
-private val longDate = DateTimeFormatter.ofPattern("d MMMM, EEEE", ru)
-private val periods = listOf("Месяц", "3 месяца", "Всё")
+private val ru get() = I18n.locale
+private val shortDate get() = DateTimeFormatter.ofPattern("d MMM", ru)
+private val longDate get() = DateTimeFormatter.ofPattern(I18n.fullDate, ru)
+private val periods get() = listOf(t("Месяц"), t("3 месяца"), t("Всё"))
 private val periodDays = listOf(30L, 90L, null)
 
 internal fun List<BodyMetricEntity>.weighIns(): List<WeighIn> = mapNotNull { w -> w.weight?.let { WeighIn(w.epochDay, it) } }
@@ -123,11 +125,11 @@ fun weightChange(weights: List<BodyMetricEntity>, today: Long): String? {
     val from = recent.first()
     val days = (last.epochDay - from.epochDay).toInt()
     val diff = ((last.kg - from.kg) * 10).roundToInt() / 10.0
-    val span = "за $days ${plural(days, "день", "дня", "дней")}"
+    val span = t("за {0} {1}", days, plural(days, "день", "дня", "дней"))
     return when {
-        diff > 0 -> "плюс ${formatKg(diff)} $span"
-        diff < 0 -> "минус ${formatKg(abs(diff))} $span"
-        else -> "без изменений $span"
+        diff > 0 -> t("плюс {0} {1}", formatKg(diff), span)
+        diff < 0 -> t("минус {0} {1}", formatKg(abs(diff)), span)
+        else -> t("без изменений {0}", span)
     }
 }
 
@@ -165,13 +167,13 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
 
     SoftCard(modifier, line = false, padding = PaddingValues(0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Вес тела", style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
+            Text(t("Вес тела"), style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
             if (all.isNotEmpty()) {
                 IconButton(onClick = { historyOpen = true }) {
-                    Icon(Icons.Rounded.History, contentDescription = "Все взвешивания", tint = Palette.TextSecondary)
+                    Icon(Icons.Rounded.History, contentDescription = t("Все взвешивания"), tint = Palette.TextSecondary)
                 }
             }
-            TonalButton("Записать", { logOpen = true }, icon = Icons.Rounded.Add, compact = true)
+            TonalButton(t("Записать"), { logOpen = true }, icon = Icons.Rounded.Add, compact = true)
         }
         val change = if (all.size >= 2 && shown.size >= 2) shown.last().kg - shown.first().kg else null
         val pace = if (all.size >= 2 && shown.size >= 2) WeightTrend.kgPerWeek(shown) else null
@@ -179,12 +181,12 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
             Text(formatKg(current), style = MaterialTheme.typography.displaySmall, color = Palette.Ivory)
             Spacer(Modifier.width(6.dp))
             Column(Modifier.padding(bottom = 4.dp)) {
-                Text("кг", style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary)
+                Text(t("кг"), style = MaterialTheme.typography.titleSmall, color = Palette.TextSecondary)
                 Text(
                     when {
-                        latest == null -> "из профиля"
-                        latest.epochDay == today -> "сегодня"
-                        latest.epochDay == today - 1 -> "вчера"
+                        latest == null -> t("из профиля")
+                        latest.epochDay == today -> t("сегодня")
+                        latest.epochDay == today - 1 -> t("вчера")
                         else -> LocalDate.ofEpochDay(latest.epochDay).format(shortDate)
                     },
                     style = MaterialTheme.typography.labelSmall,
@@ -197,12 +199,12 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
                 val days = (shown.last().epochDay - shown.first().epochDay).toInt()
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 4.dp)) {
                     Text(
-                        "${signed(change)} кг за $days ${plural(days, "день", "дня", "дней")}",
+                        t("{0} кг за {1} {2}", signed(change), days, plural(days, "день", "дня", "дней")),
                         style = MaterialTheme.typography.labelLarge,
                         color = Palette.Ivory,
                     )
                     Text(
-                        pace?.let { "${signed(it, 2)} кг в неделю" } ?: "",
+                        pace?.let { t("{0} кг в неделю", signed(it, 2)) } ?: "",
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )
@@ -223,7 +225,7 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
                 }
             } else {
                 Text(
-                    "За этот период меньше двух взвешиваний. Выберите период длиннее.",
+                    t("За этот период меньше двух взвешиваний. Выберите период длиннее."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
@@ -232,9 +234,9 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
             Spacer(Modifier.height(4.dp))
             Text(
                 if (latest == null) {
-                    "Вес из анкеты. Взвешивайтесь утром натощак 2–3 раза в неделю, и здесь появится график и темп."
+                    t("Вес из анкеты. Взвешивайтесь утром натощак 2–3 раза в неделю, и здесь появится график и темп.")
                 } else {
-                    "После второго взвешивания появится график и темп относительно цели."
+                    t("После второго взвешивания появится график и темп относительно цели.")
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
@@ -296,9 +298,9 @@ private fun PaceNote(v: PaceVerdict, profile: UserProfile, waistDown: Double?) {
         Column {
             Text(
                 if (why != null) {
-                    "Сейчас вес лучше не снижать"
+                    t("Сейчас вес лучше не снижать")
                 } else {
-                    "Для цели «${profile.goal.short}»: от ${signed(v.range.start, 2)} до ${signed(v.range.endInclusive, 2)} кг в неделю"
+                    t("Для цели «{0}»: от {1} до {2} кг в неделю", profile.goal.short, signed(v.range.start, 2), signed(v.range.endInclusive, 2))
                 },
                 style = MaterialTheme.typography.titleSmall,
                 color = Palette.Ivory,
@@ -324,7 +326,7 @@ private fun WeightChart(points: List<WeighIn>) {
     val span = (points.last().epochDay - d0).coerceAtLeast(1)
     val axis = AxisStyle
     val under = underColor()
-    val desc = "График веса: от ${formatKg(points.first().kg)} до ${formatKg(points.last().kg)} кг"
+    val desc = t("График веса: от {0} до {1} кг", formatKg(points.first().kg), formatKg(points.last().kg))
 
     Canvas(
         Modifier
@@ -404,7 +406,7 @@ private fun WeightChart(points: List<WeighIn>) {
             drawCircle(under, radius = 7.dp.toPx(), center = Offset(px, y(p.kg)))
             drawCircle(Palette.Ivory, radius = 5.dp.toPx(), center = Offset(px, y(p.kg)))
             val text = measurer.measure(
-                "${formatKg(p.kg)} кг, ${LocalDate.ofEpochDay(p.epochDay).format(shortDate)}",
+                t("{0} кг, {1}", formatKg(p.kg), LocalDate.ofEpochDay(p.epochDay).format(shortDate)),
                 AxisStyle.copy(color = Palette.Ground),
             )
             val bw = text.size.width + 16.dp.toPx()
@@ -422,11 +424,11 @@ private fun WeightChart(points: List<WeighIn>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 14.dp, height = 3.dp).clip(CircleShape).background(Palette.Ivory))
         Spacer(Modifier.width(6.dp))
-        Text("среднее за 7 дней", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        Text(t("среднее за 7 дней"), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         Spacer(Modifier.width(14.dp))
         Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.TextHint))
         Spacer(Modifier.width(6.dp))
-        Text("взвешивания", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+        Text(t("взвешивания"), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
     }
 }
 
@@ -437,9 +439,9 @@ internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Uni
     var day by remember { mutableStateOf(LocalDate.now()) }
     val parsed = text.replace(',', '.').toDoubleOrNull()?.takeIf { it in 30.0..300.0 }
     ConfirmDialog(
-        title = "Записать вес",
-        text = "Лучше взвешиваться утром натощак, после туалета.",
-        confirm = "Сохранить",
+        title = t("Записать вес"),
+        text = t("Лучше взвешиваться утром натощак, после туалета."),
+        confirm = t("Сохранить"),
         onConfirm = { if (parsed != null) onSave(parsed, day) },
         onDismiss = onDismiss,
     ) {
@@ -448,7 +450,7 @@ internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Uni
                 value = text,
                 onValueChange = { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' }.take(5) },
                 singleLine = true,
-                suffix = { Text("кг", color = Palette.TextSecondary) },
+                suffix = { Text(t("кг"), color = Palette.TextSecondary) },
                 isError = parsed == null,
                 textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Ivory),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -465,7 +467,7 @@ internal fun LogWeightDialog(initial: Double, onSave: (Double, LocalDate) -> Uni
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            DayPills(day, { day = it }, "Дата взвешивания")
+            DayPills(day, { day = it }, t("Дата взвешивания"))
         }
     }
 }
@@ -481,10 +483,10 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
             scrimColor = Palette.Scrim,
         ) {
             Column(Modifier.padding(horizontal = PagePad).navigationBarsPadding()) {
-                Text("Взвешивания", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                Text(t("Взвешивания"), style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Справа — разница с предыдущим взвешиванием.",
+                    t("Справа — разница с предыдущим взвешиванием."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                 )
@@ -493,9 +495,9 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
                 var asking by remember { mutableStateOf<WeighIn?>(null) }
                 asking?.let { w ->
                     com.trenapp.ui.components.ConfirmDialog(
-                        title = "Удалить взвешивание?",
-                        text = "${formatKg(w.kg)} кг, ${LocalDate.ofEpochDay(w.epochDay).format(longDate)}.",
-                        confirm = "Удалить",
+                        title = t("Удалить взвешивание?"),
+                        text = t("{0} кг, {1}.", formatKg(w.kg), LocalDate.ofEpochDay(w.epochDay).format(longDate)),
+                        confirm = t("Удалить"),
                         destructive = true,
                         onConfirm = {
                             asking = null
@@ -505,7 +507,7 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
                     )
                 }
                 Text(
-                    "Чтобы удалить ошибочное взвешивание, нажмите на него.",
+                    t("Чтобы удалить ошибочное взвешивание, нажмите на него."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
                 )
@@ -519,7 +521,7 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("${formatKg(p.kg)} кг", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+                                Text(t("{0} кг", formatKg(p.kg)), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
                                 Text(
                                     LocalDate.ofEpochDay(p.epochDay).format(longDate),
                                     style = MaterialTheme.typography.bodySmall,

@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.components.toTip
@@ -73,28 +76,28 @@ import kotlin.math.roundToInt
 
 /** «на ужин»; в пост — «на ифтар». */
 fun MealType.forWhat(plan: com.trenapp.domain.MealPlan): String =
-    if (plan.fasting && this in plan.accusative) "на " + plan.accusative.getValue(this) else forWhat()
+    if (plan.fasting && this in plan.accusative) t("на {0}~~приём пищи", plan.accusative.getValue(this)) else forWhat()
 
 /** «на ужин» */
 fun MealType.forWhat(): String = when (this) {
-    MealType.BREAKFAST -> "на завтрак"
-    MealType.LUNCH -> "на обед"
-    MealType.DINNER -> "на ужин"
-    MealType.SNACK, MealType.FAST_SNACK -> "на перекус"
-    MealType.SUPPLEMENTS -> "из спортпита"
+    MealType.BREAKFAST -> t("на завтрак")
+    MealType.LUNCH -> t("на обед")
+    MealType.DINNER -> t("на ужин")
+    MealType.SNACK, MealType.FAST_SNACK -> t("на перекус")
+    MealType.SUPPLEMENTS -> t("из спортпита")
 }
 
 /** «в ужин»; в пост — «в ифтар». */
 fun MealType.into(plan: com.trenapp.domain.MealPlan): String =
-    if (plan.fasting && this in plan.accusative) "в " + plan.accusative.getValue(this) else into()
+    if (plan.fasting && this in plan.accusative) t("в {0}~~приём пищи", plan.accusative.getValue(this)) else into()
 
 /** «в ужин» */
 fun MealType.into(): String = when (this) {
-    MealType.BREAKFAST -> "в завтрак"
-    MealType.LUNCH -> "в обед"
-    MealType.DINNER -> "в ужин"
-    MealType.SNACK, MealType.FAST_SNACK -> "в перекус"
-    MealType.SUPPLEMENTS -> "в спортпит"
+    MealType.BREAKFAST -> t("в завтрак")
+    MealType.LUNCH -> t("в обед")
+    MealType.DINNER -> t("в ужин")
+    MealType.SNACK, MealType.FAST_SNACK -> t("в перекус")
+    MealType.SUPPLEMENTS -> t("в спортпит")
 }
 
 /**
@@ -204,7 +207,7 @@ internal fun FoodAdvicePage() {
         ) {
             item {
                 Text(
-                    "По тому, что уже записано сегодня. Сначала то, что вы обычно едите.",
+                    t("По тому, что уже записано сегодня. Сначала то, что вы обычно едите."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(bottom = gap),
@@ -228,7 +231,7 @@ internal fun FoodAdvicePage() {
             if (advice.ideas.isNotEmpty()) {
                 item {
                     Text(
-                        "Тарелка ${advice.meal.forWhat(todayPlan)}: до ${advice.mealKcal} ккал",
+                        t("Тарелка {0}: до {1} ккал", advice.meal.forWhat(todayPlan), advice.mealKcal),
                         style = MaterialTheme.typography.titleMedium,
                         color = Palette.Ivory,
                         modifier = Modifier.padding(top = 8.dp, bottom = gap),
@@ -237,7 +240,7 @@ internal fun FoodAdvicePage() {
                 items(advice.ideas.size) { i ->
                     IdeaCard(
                         idea = advice.ideas[i],
-                        title = "Вариант ${i + 1}",
+                        title = t("Вариант {0}", i + 1),
                         onPick = { picked = it },
                         added = plate == advice.meal to i,
                         enabled = plate == null,
@@ -246,7 +249,7 @@ internal fun FoodAdvicePage() {
                             plate = advice.meal to i
                             scope.launch {
                                 repo.addPlate(LocalDate.now().toEpochDay(), idea)
-                                added = "Добавлено ${idea.meal.into(todayPlan)}: ${idea.items.size} ${productsWord(idea.items.size)}. Советы пересчитаны."
+                                added = t("Добавлено {0}: {1} {2}. Советы пересчитаны.", idea.meal.into(todayPlan), idea.items.size, productsWord(idea.items.size)).cap()
                             }
                         },
                     )
@@ -269,20 +272,20 @@ internal fun FoodAdvicePage() {
             }
             item {
                 Text(
-                    "Нажмите на продукт, чтобы поменять порцию и добавить его ${advice.meal.into(todayPlan)}. Это ориентир: " +
-                        "любую еду можно заменить похожей по белку и калориям.",
+                    t("Нажмите на продукт, чтобы поменять порцию и добавить его {0}. Это ориентир: " +
+                        "любую еду можно заменить похожей по белку и калориям.", advice.meal.into(todayPlan)),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             if (dayHints.isNotEmpty()) {
-                item(key = "hints") { TipsCard("Подсказки на сегодня", dayHints.map { it.toTip() }) }
+                item(key = "hints") { TipsCard(t("Подсказки на сегодня"), dayHints.map { it.toTip() }) }
             }
             item {
                 Text(
-                    "Калорийность и клетчатка продуктов в базе — средние значения на 100 г. Если есть упаковка, " +
-                        "точнее поправить продукт по её этикетке.",
+                    t("Калорийность и клетчатка продуктов в базе — средние значения на 100 г. Если есть упаковка, " +
+                        "точнее поправить продукт по её этикетке."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Palette.TextHint,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -300,16 +303,16 @@ private fun RemainingCard(a: FoodAdvice) {
     val r = a.remaining
     SoftCard {
         Text(
-            if (r.kcal >= 0) "Осталось на сегодня" else "Норма на сегодня набрана",
+            if (r.kcal >= 0) t("Осталось на сегодня") else t("Норма на сегодня набрана"),
             style = MaterialTheme.typography.titleMedium,
             color = Palette.Ivory,
         )
         Spacer(Modifier.height(12.dp))
         Row {
-            LeftValue(r.kcal, "ккал", Palette.Ivory, Modifier.weight(1.2f))
-            LeftValue(r.protein, "белок, г", Palette.ProteinBar, Modifier.weight(1f))
-            LeftValue(r.fat, "жиры, г", Palette.FatBar, Modifier.weight(1f))
-            LeftValue(r.carbs, "углев., г", Palette.CarbsBar, Modifier.weight(1f))
+            LeftValue(r.kcal, t("ккал"), Palette.Ivory, Modifier.weight(1.2f))
+            LeftValue(r.protein, t("белок, г"), Palette.ProteinBar, Modifier.weight(1f))
+            LeftValue(r.fat, t("жиры, г"), Palette.FatBar, Modifier.weight(1f))
+            LeftValue(r.carbs, t("углев., г"), Palette.CarbsBar, Modifier.weight(1f))
         }
         if (a.notes.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
@@ -345,7 +348,7 @@ private fun IdeaCard(idea: MealIdea, title: String, added: Boolean, enabled: Boo
         Row(verticalAlignment = Alignment.Bottom) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.Ivory, modifier = Modifier.weight(1f))
             Text(
-                "${idea.kcal.roundToInt()} ккал, Б ${idea.protein.roundToInt()}, Ж ${idea.fat.roundToInt()}, У ${idea.carbs.roundToInt()}",
+                t("{0} ккал, Б {1}, Ж {2}, У {3}", idea.kcal.roundToInt(), idea.protein.roundToInt(), idea.fat.roundToInt(), idea.carbs.roundToInt()),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextSecondary,
             )
@@ -355,7 +358,7 @@ private fun IdeaCard(idea: MealIdea, title: String, added: Boolean, enabled: Boo
         Spacer(Modifier.height(10.dp))
         val into = idea.meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))
         TonalButton(
-            if (added) "Добавлено $into" else "Добавить $into",
+            (if (added) t("Добавлено {0}", into) else t("Добавить {0}", into)).cap(),
             { if (enabled) onAddAll() },
             Modifier.fillMaxWidth(),
             icon = if (added) Icons.Rounded.Check else Icons.Rounded.Add,
@@ -373,16 +376,16 @@ private fun PickRow(p: FoodPick, showMacro: FoodRole? = null, onClick: () -> Uni
         ) {
             Column(Modifier.weight(1f)) {
                 Text(p.food.name, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val amount = if (p.pieces.isNotBlank()) "${p.pieces}, ${fmt1(p.grams)} г" else "${fmt1(p.grams)} г"
+                val amount = if (p.pieces.isNotBlank()) t("{0}, {1} г", p.pieces, fmt1(p.grams)) else t("{0} г", fmt1(p.grams))
                 val gives = when (showMacro) {
-                    FoodRole.PROTEIN -> ", белок ${p.protein.roundToInt()} г"
-                    FoodRole.CARB -> ", углеводы ${p.carbs.roundToInt()} г"
-                    FoodRole.FAT -> ", жиры ${p.fat.roundToInt()} г"
+                    FoodRole.PROTEIN -> t(", белок {0} г", p.protein.roundToInt())
+                    FoodRole.CARB -> t(", углеводы {0} г", p.carbs.roundToInt())
+                    FoodRole.FAT -> t(", жиры {0} г", p.fat.roundToInt())
                     else -> ""
                 }
                 Text(amount + gives, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
             }
-            Text("${p.kcal.roundToInt()} ккал", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
+            Text(t("{0} ккал", p.kcal.roundToInt()), style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         }
     }
 }
@@ -397,7 +400,7 @@ private fun AddPickDialog(pick: FoodPick, meal: MealType, scope: kotlinx.corouti
         food = pick.food,
         day = today,
         initialGrams = pick.grams,
-        confirm = "Добавить ${meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))}",
+        confirm = t("Добавить {0}", meal.into(rememberMealPlan(LocalDate.now().toEpochDay()))).cap(),
         onDismiss = onDone,
         onConfirm = { r ->
             onDone()
@@ -405,7 +408,7 @@ private fun AddPickDialog(pick: FoodPick, meal: MealType, scope: kotlinx.corouti
                 if (r.saveToFood && r.values != null) repo.saveFoodValues(pick.food.id, r.values)
                 repo.addEntry(
                     today, meal, pick.food, r.grams,
-                    portion = portionLabel(r.grams, pick.food.servingName, pick.food.servingGrams),
+                    portion = portionLabel(r.grams, pick.food.ruServingName, pick.food.servingGrams),
                     values = r.values,
                     at = r.at,
                 )
@@ -414,4 +417,4 @@ private fun AddPickDialog(pick: FoodPick, meal: MealType, scope: kotlinx.corouti
     )
 }
 
-private fun productsWord(n: Int) = com.trenapp.ui.plural(n, "продукт", "продукта", "продуктов")
+private fun productsWord(n: Int) = plural(n, "продукт", "продукта", "продуктов")

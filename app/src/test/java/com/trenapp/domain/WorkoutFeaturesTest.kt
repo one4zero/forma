@@ -129,7 +129,7 @@ class WorkoutFeaturesTest {
     @Test
     fun programFitNoticesProfileChanges() {
         val program = ProgramEntity(
-            id = 7, name = "", description = "", goal = Goal.RECOMP.name, level = Experience.INTERMEDIATE.name,
+            id = 7, ruName = "", ruDescription = "", goal = Goal.RECOMP.name, level = Experience.INTERMEDIATE.name,
             daysPerWeek = 4, createdAt = 0,
         )
         val same = UserProfile(goal = Goal.RECOMP, experience = Experience.INTERMEDIATE, daysPerWeek = 4)

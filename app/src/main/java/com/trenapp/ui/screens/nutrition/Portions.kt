@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.nutrition
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,22 +31,25 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Единица порции из её названия: «1 шт» → «шт», «1 стакан» → «стакан». */
-fun servingUnit(servingName: String): String = servingName.trim().removePrefix("1 ").trim().ifEmpty { "порция" }
+/** Единица порции из её названия: «1 шт» → «шт», «1 стакан» → «стакан». Название русское, каким лежит в базе. */
+private fun servingUnit(servingName: String): String = servingName.trim().removePrefix("1 ").trim().ifEmpty { k("порция") }
 
 /**
  * Подпись «3 шт» или «2 × стакан» для записи дневника. Пусто, если граммы не делятся
- * на порции ровно (до половинки): тогда честнее показать только граммы.
+ * на порции ровно (до половинки): тогда честнее показать только граммы. Уходит в базу, поэтому по-русски:
+ * на экране её переводит tr().
  */
 fun portionLabel(grams: Double, servingName: String, servingGrams: Double): String {
     if (servingGrams <= 0 || servingName.isBlank()) return ""
     val count = grams / servingGrams
     val halves = count * 2
     if (count < 0.5 || abs(halves - halves.roundToInt()) > 0.02) return ""
-    val n = fmt1(halves.roundToInt() / 2.0)
+    val n = fmt1(halves.roundToInt() / 2.0).replace('.', ',')
     val unit = servingUnit(servingName)
-    return if (unit == "шт") "$n шт" else "$n × $unit"
+    return if (unit == PIECE) "$n $PIECE" else "$n × $unit"
 }
+
+private val PIECE = k("шт")
 
 /** Штуки рядом с граммами: «− 3 шт +». Меняет граммы на целое число порций. */
 @Composable
@@ -58,10 +64,10 @@ fun PiecesStepper(servingName: String, servingGrams: Double, grams: Double?, onG
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(if (unit == "шт") "Штуки" else "Порции: $unit", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
-            Text("1 $unit — ${fmt1(servingGrams)} г", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+            Text(if (unit == PIECE) t("Штуки") else t("Порции: {0}", tr(unit)), style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
+            Text(if (unit == PIECE) t("1 шт — {0} г", fmt1(servingGrams)) else t("1 {0} — {1} г", tr(unit), fmt1(servingGrams)), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
-        RoundIcon(Icons.Rounded.Remove, "Меньше на одну") {
+        RoundIcon(Icons.Rounded.Remove, t("Меньше на одну")) {
             if (count > 1.001) {
                 val next = (ceil(count - 0.001) - 1).coerceAtLeast(1.0)
                 onGrams(fmt1(next * servingGrams))
@@ -70,7 +76,7 @@ fun PiecesStepper(servingName: String, servingGrams: Double, grams: Double?, onG
         Box(Modifier.widthIn(min = 56.dp), contentAlignment = Alignment.Center) {
             Text(shown, style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory, textAlign = TextAlign.Center)
         }
-        RoundIcon(Icons.Rounded.Add, "Больше на одну") {
+        RoundIcon(Icons.Rounded.Add, t("Больше на одну")) {
             val next = floor(count + 0.001) + 1
             onGrams(fmt1(next * servingGrams))
         }

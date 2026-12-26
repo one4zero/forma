@@ -59,12 +59,12 @@ class MotivationTest {
     @Test
     fun `strength level grows with the ratio to body weight`() {
         val bench = ex("barbell_bench_press")
-        // 80 × 10 → 106,7 кг при весе 80: 1,33 — средний, до продвинутого 120.
+        // 80 × 10 → 106,7 кг при весе 80: 1,33 — средний, до продвинутого 116,8.
         val s = StrengthLevels.standing(bench, listOf(80.0 to 10, 60.0 to 12), 80.0, Sex.MALE)!!
         assertEquals(StrengthLevel.INTERMEDIATE, s.level)
         assertEquals(StrengthLevel.ADVANCED, s.nextLevel)
-        assertEquals(120.0, s.next!!, 0.01)
-        assertEquals(StrengthLevel.ADVANCED, StrengthLevels.standing(bench, listOf(80.0 to 10), 80.0, Sex.FEMALE)!!.level)
+        assertEquals(116.8, s.next!!, 0.01)
+        assertEquals(StrengthLevel.ELITE, StrengthLevels.standing(bench, listOf(80.0 to 10), 80.0, Sex.FEMALE)!!.level)
         val low = StrengthLevels.standing(bench, listOf(20.0 to 5), 80.0, Sex.MALE)!!
         assertNull(low.level)
         assertEquals(StrengthLevel.BEGINNER, low.nextLevel)
@@ -85,10 +85,10 @@ class MotivationTest {
         val two = OverallStrength.of(listOf(bench, row), 80.0, Sex.MALE)
         assertFalse("по двум группам уровень не называем", two.known)
         assertEquals(listOf(StrengthArea.LEGS, StrengthArea.SHOULDERS, StrengthArea.ARMS), two.missing)
-        // Жим 106,7: до «Продвинутого» треть; присед 100 — ровно «Любитель», тяга 60 — тоже.
+        // Жим 106,7: до «Продвинутого» две трети; присед 100 и тяга 60 — чуть выше «Любителя».
         val o = OverallStrength.of(listOf(bench, squat, row, ex("lateral_raise") to listOf(10.0 to 10)), 80.0, Sex.MALE)
         assertTrue(o.known)
-        assertEquals((3 + 1 / 3.0 + 2 + 2) / 3, o.score, 0.01)
+        assertEquals((3.65 + 2.16 + 2.35) / 3, o.score, 0.01)
         assertEquals(StrengthLevel.NOVICE, o.level)
         assertEquals(StrengthLevel.INTERMEDIATE, o.next)
         assertEquals(StrengthArea.LEGS, o.behind!!.area)

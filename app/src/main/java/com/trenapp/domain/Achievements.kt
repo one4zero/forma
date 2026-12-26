@@ -1,5 +1,8 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.DayKcal
 import com.trenapp.data.db.DayWater
 import com.trenapp.data.db.ExerciseSetRow
@@ -8,13 +11,16 @@ import com.trenapp.data.model.TrackType
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.Exercise
 
-enum class AchievementGroup(val title: String) {
-    WORKOUTS("Тренировки"),
-    STREAK("Постоянство"),
-    STRENGTH("Сила"),
-    BODY("Тело"),
-    FOOD("Питание"),
-    FAST("Пост"),
+enum class AchievementGroup(private val ruTitle: String) {
+    WORKOUTS(k("Тренировки")),
+    STREAK(k("Постоянство")),
+    STRENGTH(k("Сила")),
+    BODY(k("Тело")),
+    FOOD(k("Питание")),
+    FAST(k("Пост")),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /**
@@ -69,22 +75,22 @@ object Achievements {
 
     fun all(d: AchievementData): List<Achievement> = buildList {
         fun count(id: String, g: AchievementGroup, title: String, text: String, value: Int, target: Int, day: Long? = null, kept: Boolean = false) =
-            add(Achievement(id, g, title, text, value.toDouble(), target.toDouble(), "${minOf(value, target)} из $target", day, kept = kept))
+            add(Achievement(id, g, title, text, value.toDouble(), target.toDouble(), t("{0} из {1}", minOf(value, target), target), day, kept = kept))
 
         val n = d.workouts.size
         fun nth(k: Int) = d.workouts.getOrNull(k - 1)
         val w = AchievementGroup.WORKOUTS
-        count("w1", w, "Первая тренировка", "Начало положено", n, 1, nth(1))
-        count("w10", w, "10 тренировок", "Зал становится привычкой", n, 10, nth(10))
-        count("w50", w, "50 тренировок", "Полсотни раз выбрали зал", n, 50, nth(50))
-        count("w100", w, "100 тренировок", "Первая сотня", n, 100, nth(100))
-        count("w250", w, "250 тренировок", "Год или два настоящей работы", n, 250, nth(250))
+        count("w1", w, t("Первая тренировка"), t("Начало положено"), n, 1, nth(1))
+        count("w10", w, t("10 тренировок"), t("Зал становится привычкой"), n, 10, nth(10))
+        count("w50", w, t("50 тренировок"), t("Полсотни раз выбрали зал"), n, 50, nth(50))
+        count("w100", w, t("100 тренировок"), t("Первая сотня"), n, 100, nth(100))
+        count("w250", w, t("250 тренировок"), t("Год или два настоящей работы"), n, 250, nth(250))
 
         val s = AchievementGroup.STREAK
         fun weeks(k: Int) = d.streak.days.getOrNull(k - 1)
-        count("s4", s, "4 недели по плану", "Месяц подряд без пропусков", d.streak.best, 4, weeks(4))
-        count("s12", s, "12 недель по плану", "Целый квартал", d.streak.best, 12, weeks(12))
-        count("s26", s, "26 недель по плану", "Полгода подряд", d.streak.best, 26, weeks(26))
+        count("s4", s, t("4 недели по плану"), t("Месяц подряд без пропусков"), d.streak.best, 4, weeks(4))
+        count("s12", s, t("12 недель по плану"), t("Целый квартал"), d.streak.best, 12, weeks(12))
+        count("s26", s, t("26 недель по плану"), t("Полгода подряд"), d.streak.best, 26, weeks(26))
 
         val sets = d.sets.sortedBy { it.startedAt }
         /** День первого подхода, с которого условие выполнено. */
@@ -107,19 +113,19 @@ object Achievements {
             val times = formatKg(need)
             add(
                 Achievement(
-                    id, st, if (need == 1.0) "$name: свой вес" else "$name: $times веса тела",
-                    "По расчётному максимуму, то есть на один раз", now, target,
-                    "${formatKg(kotlin.math.floor(minOf(now, target)))} из ${formatKg(kotlin.math.ceil(target))} кг",
+                    id, st, if (need == 1.0) t("{0}: свой вес", name) else t("{0}: {1} веса тела", name, times),
+                    t("По расчётному максимуму, то есть на один раз"), now, target,
+                    t("{0} из {1} кг", formatKg(kotlin.math.floor(minOf(now, target))), formatKg(kotlin.math.ceil(target))),
                     done?.let { d.dayOf(it.startedAt) },
                     if (male) id else "${id}_f",
                 ),
             )
         }
-        ratio("bench", "barbell_bench_press", "Жим лёжа", if (male) 1.0 else 0.5)
-        ratio("squat", "barbell_back_squat", "Присед", if (male) 1.5 else 1.0)
-        ratio("dead", "deadlift", "Становая", if (male) 2.0 else 1.25)
+        ratio("bench", "barbell_bench_press", t("Жим лёжа"), if (male) 1.0 else 0.5)
+        ratio("squat", "barbell_back_squat", t("Присед"), if (male) 1.5 else 1.0)
+        ratio("dead", "deadlift", t("Становая"), if (male) 2.0 else 1.25)
         count(
-            "pull10", st, "10 подтягиваний", "За один подход", byExercise[StrengthLevels.PULL_UP]?.maxOfOrNull { it.second } ?: 0, 10,
+            "pull10", st, t("10 подтягиваний"), t("За один подход"), byExercise[StrengthLevels.PULL_UP]?.maxOfOrNull { it.second } ?: 0, 10,
             firstDay { it.set.exerciseId == StrengthLevels.PULL_UP && it.set.reps >= 10 },
         )
         val advanced = firstDay { r ->
@@ -128,12 +134,12 @@ object Achievements {
                 ?.let { StrengthLevels.standing(it, listOf(r.set.weight to r.set.reps), weight, d.profile.sex)?.level }
             level != null && level >= StrengthLevel.ADVANCED
         }
-        count("adv", st, "Продвинутый уровень", "Хотя бы в одном упражнении", if (advanced == null) 0 else 1, 1, advanced)
+        count("adv", st, t("Продвинутый уровень"), t("Хотя бы в одном упражнении"), if (advanced == null) 0 else 1, 1, advanced)
         val tons = sets.sumOf { it.set.weight * it.set.reps } / 1000
         listOf(100, 500).forEach { t ->
             add(
                 Achievement(
-                    "t$t", st, "$t тонн", "Поднято за всё время", tons, t.toDouble(), "${minOf(tons.toInt(), t)} из $t т",
+                    "t$t", st, t("{0} тонн", t), t("Поднято за всё время"), tons, t.toDouble(), t("{0} из {1} т", minOf(tons.toInt(), t), t),
                     sumDay(t * 1000.0) { it.set.weight * it.set.reps },
                 ),
             )
@@ -146,26 +152,26 @@ object Achievements {
         val whole = weeks.firstOrNull { muscles(it) >= WHOLE_BODY }?.let { week ->
             week.map { d.dayOf(it.startedAt) }.distinct().first { day -> muscles(week.filter { d.dayOf(it.startedAt) <= day }) >= WHOLE_BODY }
         }
-        count("body", b, "Всё тело за неделю", "Нагрузка на $WHOLE_BODY мышц из ${MuscleWeek.shown.size} за одну неделю", widest, WHOLE_BODY, whole)
+        count("body", b, t("Всё тело за неделю"), t("Нагрузка на {0} мышц из {1} за одну неделю", WHOLE_BODY, MuscleWeek.shown.size), widest, WHOLE_BODY, whole)
         fun cardio(r: ExerciseSetRow) = if (d.exercises[r.set.exerciseId]?.trackType == TrackType.CARDIO) r.set.durationSec else 0
-        count("cardio", b, "10 часов кардио", "За всё время", sets.sumOf(::cardio) / 3600, 10, sumDay(36_000.0) { cardio(it).toDouble() })
-        count("weigh", b, "30 взвешиваний", "По ним и виден настоящий темп", d.weighIns.size, 30, d.weighIns.sorted().getOrNull(29))
+        count("cardio", b, t("10 часов кардио"), t("За всё время"), sets.sumOf(::cardio) / 3600, 10, sumDay(36_000.0) { cardio(it).toDouble() })
+        count("weigh", b, t("30 взвешиваний"), t("По ним и виден настоящий темп"), d.weighIns.size, 30, d.weighIns.sorted().getOrNull(29))
 
         val f = AchievementGroup.FOOD
         val protein = d.food.filter { it.protein >= d.targets.protein }.map { it.epochDay }
         val water = d.water.filter { it.ml >= d.targets.waterMl }.map { it.epochDay }
         val written = d.food.map { it.epochDay }.sorted()
-        count("p7", f, "Неделя с белком", "Норма белка 7 дней подряд", longestRun(protein), 7, runDay(protein, 7), kept = "p7" in d.seen)
-        count("wt7", f, "Неделя с водой", "Норма воды 7 дней подряд", longestRun(water), 7, runDay(water, 7), kept = "wt7" in d.seen)
-        count("d30", f, "30 дней дневника", "Дни, когда записана еда", written.size, 30, written.getOrNull(29))
-        count("d100", f, "100 дней дневника", "Дни, когда записана еда", written.size, 100, written.getOrNull(99))
+        count("p7", f, t("Неделя с белком"), t("Норма белка 7 дней подряд"), longestRun(protein), 7, runDay(protein, 7), kept = "p7" in d.seen)
+        count("wt7", f, t("Неделя с водой"), t("Норма воды 7 дней подряд"), longestRun(water), 7, runDay(water, 7), kept = "wt7" in d.seen)
+        count("d30", f, t("30 дней дневника"), t("Дни, когда записана еда"), written.size, 30, written.getOrNull(29))
+        count("d100", f, t("100 дней дневника"), t("Дни, когда записана еда"), written.size, 100, written.getOrNull(99))
 
         val fasted = sets.filter { it.sessionFasting }.map { it.set.sessionId }.distinct().size
         if (d.fast.anyFasting || fasted > 0) {
             val g = AchievementGroup.FAST
-            count("f1", g, "Тренировка в пост", "Спокойно и без рекордов", fasted, 1, firstDay { it.sessionFasting })
+            count("f1", g, t("Тренировка в пост"), t("Спокойно и без рекордов"), fasted, 1, firstDay { it.sessionFasting })
             val months = d.fast.periods.filter { it.end - it.start >= 27 }.map { p -> d.workouts.filter { it in p } }
-            count("ram", g, "Рамадан в строю", "8 тренировок за месяц поста", months.maxOfOrNull { it.size } ?: 0, 8, months.mapNotNull { it.getOrNull(7) }.minOrNull())
+            count("ram", g, t("Рамадан в строю"), t("8 тренировок за месяц поста"), months.maxOfOrNull { it.size } ?: 0, 8, months.mapNotNull { it.getOrNull(7) }.minOrNull())
         }
     }
 

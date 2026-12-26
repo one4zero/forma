@@ -1,0 +1,21 @@
+The muscle figure on the “Muscles this week” map and in the workout and month results is made from open 3D models.
+
+Écorché by Charleeh. License CC BY-SA 4.0.
+github.com/Charleeh/ecorche
+
+BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
+dbarchive.biosciencedbc.jp/en/bodyparts3d
+
+Z-Anatomy, the libre 3D atlas of anatomy (Kousaku Okubo, Gauthier Kervyn). License CC BY-SA 4.0.
+www.z-anatomy.com
+
+The author of Écorché assembled the model from BodyParts3D and Z-Anatomy, simplified the meshes, fixed overlapping muscles and made the sides mirror each other.
+
+Changes for KuwatUp: flat views and a light 3D mesh were made; muscles, hands and feet are slightly enlarged; the head is smoothed to a mannequin; structures are merged into 19 muscle groups; lighting is recomputed; the app adds colour by load.
+
+You may copy and change the figure and pictures with it, including those you share, under the same license, CC BY-SA 4.0. Keep the credit and the same license.
+
+The materials come as is, without warranties. This is not a medical device. The authors of the models are not connected with KuwatUp and have not endorsed this app.
+
+License text CC BY-SA 4.0: creativecommons.org/licenses/by-sa/4.0/deed.en
+License text CC BY 4.0: creativecommons.org/licenses/by/4.0/deed.en

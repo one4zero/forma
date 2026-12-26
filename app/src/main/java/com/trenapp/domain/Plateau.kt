@@ -1,5 +1,9 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.ExerciseSetRow
 import com.trenapp.data.db.PlateauStepEntity
 import com.trenapp.data.db.WorkoutSetEntity
@@ -11,11 +15,14 @@ import com.trenapp.data.repo.Exercise
 import kotlin.math.floor
 
 /** Как прошло упражнение. Хранится в rpe подходов: 6 — легко, 8 — нормально, 9,5 — тяжело. */
-enum class Effort(val title: String, val rpe: Double) {
-    EASY("Легко", 6.0),
-    OK("Нормально", 8.0),
-    HARD("Тяжело", 9.5),
+enum class Effort(private val ruTitle: String, val rpe: Double) {
+    EASY(k("Легко"), 6.0),
+    OK(k("Нормально"), 8.0),
+    HARD(k("Тяжело"), 9.5),
     ;
+
+    val title: String get() = tr(ruTitle)
+
 
     companion object {
         fun of(rpe: Double?): Effort? = when {
@@ -402,7 +409,7 @@ object Plateau {
         val lastWeek = steps.filter { it.kind == StepKind.WEEK.name }.maxOfOrNull { it.appliedAt } ?: 0L
         val skipped = steps.filter { it.kind == StepKind.WEEK_SKIP.name }.maxOfOrNull { it.appliedAt } ?: 0L
         if (now - lastWeek < 4 * WEEK || now - skipped < 2 * WEEK) return null
-        if (stalled >= 3) return "Встали сразу ${stalled} ${ruPlural(stalled, "упражнение", "упражнения", "упражнений")}"
+        if (stalled >= 3) return t("Встали сразу {0} {1}", stalled, plural(stalled, "упражнение", "упражнения", "упражнений"))
         // Начало непрерывного блока тренировок: перерыв больше двух недель его обрывает.
         val starts = sessionStarts.filter { it > lastWeek }.sorted()
         if (starts.isEmpty()) return null
@@ -413,7 +420,7 @@ object Plateau {
         }
         val inBlock = starts.count { it >= blockStart }
         val weeks = ((now - blockStart) / WEEK).toInt()
-        return if (weeks >= 8 && inBlock >= 16) "$weeks недель тренировок без лёгкой недели" else null
+        return if (weeks >= 8 && inBlock >= 16) t("{0} недель тренировок без лёгкой недели", weeks) else null
     }
 
     /** Лёгкая неделя идёт сейчас. */

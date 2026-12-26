@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.ControlShape
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +113,7 @@ fun TrainingScreen(
     onOpenProgress: (String) -> Unit,
     onOpenSession: (Long) -> Unit,
 ) {
-    SectionPages(listOf("Программа", "Упражнения", "История"), section, onSection) { page ->
+    SectionPages(listOf(t("Программа"), t("Упражнения"), t("История")), section, onSection) { page ->
         when (page) {
             0 -> ProgramPage(onOpenDay, onOpenWorkout, onOpenOverview, onOpenExercise, onOpenProgress)
             1 -> ExerciseLibrary(onSelect = onOpenExercise)
@@ -146,12 +148,12 @@ fun ExerciseLibrary(
                 value = query,
                 onValueChange = { vm.query.value = it },
                 modifier = Modifier.fillMaxWidth().padding(start = if (Look.flat) PagePad else CardGap, end = if (Look.flat) PagePad else CardGap, top = if (Look.flat) 14.dp else 0.dp),
-                placeholder = { Text("Найти упражнение или мышцу", color = Palette.TextHint) },
+                placeholder = { Text(t("Найти упражнение или мышцу"), color = Palette.TextHint) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.TextSecondary) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { vm.query.value = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Очистить поиск", tint = Palette.TextSecondary)
+                            Icon(Icons.Rounded.Close, contentDescription = t("Очистить поиск"), tint = Palette.TextSecondary)
                         }
                     }
                 },
@@ -170,7 +172,7 @@ fun ExerciseLibrary(
             )
         }
         if (similar.isNotEmpty() && query.isBlank()) {
-            item(key = "similar_title") { LibraryTitle("Похожие", "те же мышцы или почти те же") }
+            item(key = "similar_title") { LibraryTitle(t("Похожие"), t("те же мышцы или почти те же")) }
             itemsIndexed(similar, key = { _, s -> "similar_${s.exercise.id}" }) { i, s ->
                 DrawingRow(
                     frames = container.exerciseImages.frames(s.exercise.id),
@@ -181,7 +183,7 @@ fun ExerciseLibrary(
                     onClick = { onSelect(s.exercise.id) },
                 )
             }
-            item(key = "all_title") { LibraryTitle("Все упражнения", null) }
+            item(key = "all_title") { LibraryTitle(t("Все упражнения"), null) }
         }
         item {
             val pillsState = rememberLazyListState(initialFirstVisibleItemIndex = part?.ordinal ?: 0)
@@ -190,7 +192,7 @@ fun ExerciseLibrary(
                 contentPadding = PaddingValues(horizontal = PagePad, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item { FilterPill("Все", part == null, { vm.pick(null) }) }
+                item { FilterPill(t("Все"), part == null, { vm.pick(null) }) }
                 items(BodyPart.entries) { bp ->
                     FilterPill(bp.title, part == bp, { vm.pick(if (part == bp) null else bp) })
                 }
@@ -198,13 +200,13 @@ fun ExerciseLibrary(
         }
         onlyHome?.let { only ->
             item(key = "place") {
-                QuietLink(if (only) "Показать и упражнения для зала" else "Только то, что можно дома", vm::togglePlace, Modifier.padding(start = PagePad - 6.dp))
+                QuietLink(if (only) t("Показать и упражнения для зала") else t("Только то, что можно дома"), vm::togglePlace, Modifier.padding(start = PagePad - 6.dp))
             }
         }
         if (items.isEmpty()) {
             item {
                 Text(
-                    "Ничего не нашлось. Попробуйте другое слово или сбросьте фильтр.",
+                    t("Ничего не нашлось. Попробуйте другое слово или сбросьте фильтр."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                     modifier = Modifier.padding(horizontal = PagePad, vertical = 24.dp),
@@ -243,7 +245,7 @@ private fun ExerciseRow(e: Exercise, images: ExerciseImages, line: Boolean, last
     DrawingRow(
         frames = images.frames(e.id),
         title = e.name,
-        note = (listOf(e.equipment.title) + e.primary.map { it.title.lowercase() }).joinToString(", "),
+        note = (listOf(e.equipment.title) + e.primary.map { it.title.low() }).joinToString(", "),
         modifier = Modifier.padding(horizontal = PagePad).cardRow(!line, last),
         line = line,
         onClick = onClick,

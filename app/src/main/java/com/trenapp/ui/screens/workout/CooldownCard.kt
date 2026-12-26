@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.background
@@ -63,7 +64,7 @@ fun CooldownCard(
     LaunchedEffect(expandWhen) { if (expandWhen) expanded = true }
     if (done) return
     SoftCard(modifier, padding = PaddingValues(0.dp), animated = true) {
-        StepHeader("Заминка", "5–10 минут после последнего подхода", expanded, { expanded = !expanded }, onDone)
+        StepHeader(t("Заминка"), t("5–10 минут после последнего подхода"), expanded, { expanded = !expanded }, onDone)
         if (expanded) {
             Spacer(Modifier.height(6.dp))
             Cooldown.steps(load, home).forEachIndexed { i, step ->
@@ -87,7 +88,7 @@ internal fun StepHeader(title: String, note: String, expanded: Boolean, onToggle
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).wideClick(label = if (expanded) "Свернуть" else "Показать шаги", onClick = onToggle).heightIn(min = 60.dp).padding(vertical = 8.dp),
+            Modifier.weight(1f).wideClick(label = if (expanded) t("Свернуть") else t("Показать шаги"), onClick = onToggle).heightIn(min = 60.dp).padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -102,6 +103,6 @@ internal fun StepHeader(title: String, note: String, expanded: Boolean, onToggle
             )
         }
         Spacer(Modifier.width(10.dp))
-        TonalButton("Сделана", onDone, compact = true)
+        TonalButton(t("Сделана"), onDone, compact = true)
     }
 }

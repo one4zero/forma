@@ -347,7 +347,7 @@ class HomeTest {
     }
 
     private fun program(place: String = "", gear: String = "", accent: String = "") = ProgramEntity(
-        id = 7, name = "П", description = "", goal = Goal.FITNESS.name, level = Experience.BEGINNER.name, daysPerWeek = 3,
+        id = 7, ruName = "П", ruDescription = "", goal = Goal.FITNESS.name, level = Experience.BEGINNER.name, daysPerWeek = 3,
         reentryWeeks = 0, createdAt = 1, startedAt = 1, place = place, gear = gear, accent = accent,
     )
 

@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.profile
 
+import com.trenapp.TrenApp
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.t
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
@@ -78,9 +81,13 @@ data class SignalStatus(
     val marked: Set<String> = emptySet(),
     /** Значок в строке состояния включён: уведомление ведёт служба, иначе оно только в шторке. */
     val liveIcon: Boolean = true,
+    /** Оболочка известна тем, что усыпляет приложения. На остальных телефонах службы тренировки хватает и так. */
+    val harsh: Boolean = true,
+    /** Точные будильники разрешены; без них сигнал в режиме «без значка» может опоздать. */
+    val exact: Boolean = true,
 ) {
     /** Работа в фоне: по системе или по отметке человека (у vivo и похожих система этого не видит). */
-    val batteryOk: Boolean get() = battery || MARK_BATTERY in marked
+    val batteryOk: Boolean get() = battery || !harsh || MARK_BATTERY in marked
 
     /** Без этого сигнал об отдыхе в свёрнутом приложении не придёт или опоздает. */
     val essentialOk: Boolean get() = notifications && restChannel && batteryOk
@@ -118,6 +125,8 @@ fun readSignalStatus(
         overlay = Settings.canDrawOverlays(context),
         marked = marked,
         liveIcon = liveIcon,
+        harsh = oemHelp() != null,
+        exact = (context.applicationContext as TrenApp).container.signals.exactAllowed,
     )
 }
 
@@ -158,7 +167,7 @@ private fun oemHelp(): OemHelp? {
     return when {
         m.contains("vivo") || m.contains("iqoo") -> OemHelp(
             "vivo",
-            "Разрешите KuwatUp автозапуск и работу в фоне, а в настройках батареи для KuwatUp выберите режим без ограничений.",
+            t("Разрешите KuwatUp автозапуск и работу в фоне, а в настройках батареи для KuwatUp выберите режим без ограничений."),
             listOf(
                 c("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
                 c("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
@@ -168,12 +177,12 @@ private fun oemHelp(): OemHelp? {
         )
         m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> OemHelp(
             "Xiaomi",
-            "Включите для KuwatUp автозапуск, а в контроле активности выберите «Нет ограничений».",
+            t("Включите для KuwatUp автозапуск, а в контроле активности выберите «Нет ограничений»."),
             listOf(c("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
         )
         m.contains("huawei") -> OemHelp(
             "Huawei",
-            "В запуске приложений отключите для KuwatUp автоматическое управление и разрешите работу в фоне.",
+            t("В запуске приложений отключите для KuwatUp автоматическое управление и разрешите работу в фоне."),
             listOf(
                 c("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
                 c("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
@@ -181,19 +190,19 @@ private fun oemHelp(): OemHelp? {
         )
         m.contains("honor") -> OemHelp(
             "Honor",
-            "В запуске приложений отключите для KuwatUp автоматическое управление и разрешите работу в фоне.",
+            t("В запуске приложений отключите для KuwatUp автоматическое управление и разрешите работу в фоне."),
             listOf(c("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
         )
         m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> OemHelp(
-            Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
-            "Разрешите KuwatUp автозапуск и работу в фоне.",
+            Build.MANUFACTURER.cap(),
+            t("Разрешите KuwatUp автозапуск и работу в фоне."),
             listOf(
                 c("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
                 c("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
                 c("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
             ),
         )
-        m.contains("samsung") -> OemHelp("Samsung", "В настройках батареи для KuwatUp выберите «Без ограничений».", emptyList())
+        m.contains("samsung") -> OemHelp("Samsung", t("В настройках батареи для KuwatUp выберите «Без ограничений»."), emptyList())
         else -> null
     }
 }
@@ -264,17 +273,17 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
     Column {
         CheckRow(
             ok = status.notifications,
-            title = "Уведомления",
-            text = if (status.notifications) "Разрешены" else "Выключены: в свёрнутом приложении сигнал об отдыхе не придёт",
-            action = if (status.notifications) null else ("Разрешить" to ::allowNotifications),
+            title = t("Уведомления"),
+            text = if (status.notifications) t("Разрешены") else t("Выключены: в свёрнутом приложении сигнал об отдыхе не придёт"),
+            action = if (status.notifications) null else (t("Разрешить") to ::allowNotifications),
         )
         if (status.notifications && !status.restChannel) {
             Divider()
             CheckRow(
                 ok = false,
-                title = "Сигнал конца отдыха",
-                text = "Выключен в настройках уведомлений KuwatUp",
-                action = "Включить" to {
+                title = t("Сигнал конца отдыха"),
+                text = t("Выключен в настройках уведомлений KuwatUp"),
+                action = t("Включить") to {
                     context.openNotificationSettings(Signals.channelFor(prefs.first, prefs.second))
                 },
             )
@@ -283,9 +292,9 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
             Divider()
             CheckRow(
                 ok = false,
-                title = if (status.liveIcon) "Тренировка на экране блокировки" else "Тренировка в шторке",
-                text = if (status.liveIcon) "Уведомление «Идёт тренировка» выключено" else "Уведомление «Идёт тренировка, без значка» выключено",
-                action = "Включить" to {
+                title = if (status.liveIcon) t("Тренировка на экране блокировки") else t("Тренировка в шторке"),
+                text = if (status.liveIcon) t("Уведомление «Идёт тренировка» выключено") else t("Уведомление «Идёт тренировка, без значка» выключено"),
+                action = t("Включить") to {
                     context.openNotificationSettings(if (status.liveIcon) WorkoutLive.CHANNEL else WorkoutLive.CHANNEL_QUIET)
                 },
             )
@@ -296,11 +305,11 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
                 ok = promoted,
                 title = "Live Updates",
                 text = if (promoted) {
-                    "Таймер тренировки в строке состояния и крупно на экране блокировки"
+                    t("Таймер тренировки в строке состояния и крупно на экране блокировки")
                 } else {
-                    "Выключены: тренировка будет обычным уведомлением"
+                    t("Выключены: тренировка будет обычным уведомлением")
                 },
-                action = if (promoted) null else ("Включить" to {
+                action = if (promoted) null else (t("Включить") to {
                     if (Build.VERSION.SDK_INT < 36 || !context.tryStart(
                             Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                         )
@@ -314,44 +323,49 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
         if (overlayRow) CheckRow(
             ok = status.overlay,
             optional = true,
-            title = "Таймер у камеры",
+            title = t("Таймер у камеры"),
             text = if (status.overlay) {
-                "Пока приложение свёрнуто, отдых виден в капсуле у камеры"
+                t("Пока приложение свёрнуто, отдых виден в капсуле у камеры")
             } else {
-                "Разрешите показ поверх других приложений: отдых будет виден у камеры, пока приложение свёрнуто"
+                t("Разрешите показ поверх других приложений: отдых будет виден у камеры, пока приложение свёрнуто")
             },
-            action = if (status.overlay) null else ("Разрешить" to { context.openOverlaySettings() }),
+            action = if (status.overlay) null else (t("Разрешить") to { context.openOverlaySettings() }),
         )
         Divider()
         val batteryMarked = !status.battery && SignalStatus.MARK_BATTERY in status.marked
         CheckRow(
-            ok = status.batteryOk,
-            title = "Работа в фоне",
+            ok = if (status.battery || batteryMarked) true else if (status.harsh) false else null,
+            title = t("Работа в фоне"),
             text = when {
-                status.battery -> "Без ограничений"
-                batteryMarked -> "Отмечено вами"
-                else -> "Система может усыплять KuwatUp, и сигнал опоздает"
+                status.battery -> t("Без ограничений")
+                batteryMarked -> t("Отмечено вами")
+                else -> t("Если сигнал опаздывает, откройте сведения о приложении, раздел «Батарея», и выберите «Без ограничений»")
             },
-            action = if (status.battery) null else ((if (batteryMarked) "Открыть" else "Разрешить") to {
-                @android.annotation.SuppressLint("BatteryLife")
-                val asked = !batteryMarked && context.tryStart(
-                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")),
-                )
-                if (!asked && !context.tryStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) context.openAppDetails()
-            }),
+            action = if (status.battery) null else (t("Открыть") to { context.openAppDetails() }),
             quiet = when {
                 status.battery -> null
-                batteryMarked -> "Снять отметку" to { mark(SignalStatus.MARK_BATTERY, false) }
+                batteryMarked -> t("Снять отметку") to { mark(SignalStatus.MARK_BATTERY, false) }
                 // Оболочка может хранить своё «без ограничений», которого система не видит.
-                else -> "Уже разрешил" to { mark(SignalStatus.MARK_BATTERY, true) }
+                else -> t("Уже разрешил") to { mark(SignalStatus.MARK_BATTERY, true) }
             },
         )
+        if (!status.exact && Build.VERSION.SDK_INT >= 31) {
+            Divider()
+            CheckRow(
+                ok = null,
+                title = t("Точные сигналы"),
+                text = t("Нужны, если значок тренировки выключен: без них конец отдыха может прозвучать на минуту позже"),
+                action = t("Открыть") to {
+                    if (!context.tryStart(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))) context.openAppDetails()
+                },
+            )
+        }
         if (showInfoRows) {
             oemHelp()?.let { oem ->
                 Divider()
                 ManualRow(
                     done = SignalStatus.MARK_AUTOSTART in status.marked,
-                    title = "Автозапуск на ${oem.brand}",
+                    title = t("Автозапуск на {0}", oem.brand),
                     text = oem.hint,
                     onOpen = { if (oem.screens.none { context.tryStart(Intent().setComponent(it)) }) context.openAppDetails() },
                     onMark = { mark(SignalStatus.MARK_AUTOSTART, it) },
@@ -360,8 +374,8 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayR
             Divider()
             ManualRow(
                 done = SignalStatus.MARK_LOCKSCREEN in status.marked,
-                title = "Экран блокировки",
-                text = "Если тренировки не видно на заблокированном экране, включите для KuwatUp показ уведомлений на экране блокировки.",
+                title = t("Экран блокировки"),
+                text = t("Если тренировки не видно на заблокированном экране, включите для KuwatUp показ уведомлений на экране блокировки."),
                 onOpen = { context.openNotificationSettings() },
                 onMark = { mark(SignalStatus.MARK_LOCKSCREEN, it) },
             )
@@ -375,9 +389,9 @@ private fun ManualRow(done: Boolean, title: String, text: String, onOpen: () -> 
     CheckRow(
         ok = if (done) true else null,
         title = title,
-        text = if (done) "Отмечено вами" else text,
-        action = "Открыть" to onOpen,
-        quiet = if (done) "Снять отметку" to { onMark(false) } else "Сделано" to { onMark(true) },
+        text = if (done) t("Отмечено вами") else text,
+        action = t("Открыть") to onOpen,
+        quiet = if (done) t("Снять отметку") to { onMark(false) } else t("Сделано") to { onMark(true) },
     )
 }
 
@@ -435,13 +449,13 @@ private fun CheckRow(
 fun SignalSetupDialog(onDismiss: () -> Unit) {
     val status = rememberSignalStatus()
     ConfirmDialog(
-        title = "Сигналы на тренировке",
-        text = "Чтобы телефон напомнил о следующем подходе при погашенном экране, а время отдыха было видно на экране блокировки:",
-        confirm = "Готово",
+        title = t("Сигналы на тренировке"),
+        text = t("Чтобы телефон напомнил о следующем подходе при погашенном экране, а время отдыха было видно на экране блокировки:"),
+        confirm = t("Готово"),
         onConfirm = onDismiss,
         onDismiss = onDismiss,
-        dismiss = "Позже",
+        dismiss = t("Позже"),
     ) {
-        if (status != null) SignalChecklist(status)
+        if (status != null) SignalChecklist(status, overlayRow = false)
     }
 }

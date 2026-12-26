@@ -18,13 +18,13 @@ class FoodAdvisorTest {
             FoodEntity(
                 id = i + 1L,
                 seedKey = o.getString("key"),
-                name = o.getString("name"),
-                category = o.optString("cat"),
+                ruName = o.getString("name"),
+                ruCategory = o.optString("cat"),
                 kcal = o.getDouble("kcal"),
                 protein = o.getDouble("p"),
                 fat = o.getDouble("f"),
                 carbs = o.getDouble("c"),
-                servingName = o.optString("sn"),
+                ruServingName = o.optString("sn"),
                 servingGrams = o.optDouble("sg", 0.0),
                 waterPer100 = o.optDouble("w", 0.0),
             )
@@ -116,9 +116,9 @@ class FoodAdvisorTest {
 
     @Test
     fun `custom foods get a role by their macros`() {
-        val bar = FoodEntity(id = 999, name = "Мой творожок", kcal = 100.0, protein = 15.0, fat = 2.0, carbs = 5.0, isCustom = true)
+        val bar = FoodEntity(id = 999, ruName = "Мой творожок", kcal = 100.0, protein = 15.0, fat = 2.0, carbs = 5.0, isCustom = true)
         assertEquals(FoodRole.PROTEIN, FoodAdvisor.roleByMacros(bar))
-        val cereal = FoodEntity(id = 998, name = "Хлопья", kcal = 370.0, protein = 8.0, fat = 3.0, carbs = 78.0, isCustom = true)
+        val cereal = FoodEntity(id = 998, ruName = "Хлопья", kcal = 370.0, protein = 8.0, fat = 3.0, carbs = 78.0, isCustom = true)
         assertEquals(FoodRole.CARB, FoodAdvisor.roleByMacros(cereal))
     }
 

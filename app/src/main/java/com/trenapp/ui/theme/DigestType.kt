@@ -1,5 +1,6 @@
 package com.trenapp.ui.theme
 
+import com.trenapp.i18n.I18n
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -36,6 +37,6 @@ object DigestType {
         fontSize = size.sp,
         lineHeight = line.sp,
         // Без языка этот шрифт рисует кириллицу по-болгарски.
-        localeList = LocaleList("ru"),
+        localeList = LocaleList(I18n.lang.tag),
     )
 }

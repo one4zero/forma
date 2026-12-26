@@ -1,5 +1,6 @@
 package com.trenapp.data.sync
 
+import com.trenapp.i18n.t
 import android.app.Activity
 import android.content.Context
 import android.util.Base64
@@ -13,6 +14,7 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.trenapp.BuildConfig
+import kotlinx.coroutines.CancellationException
 
 /** Системное окно «Войти через Google». Пароль видит только Google. */
 object GoogleSignIn {
@@ -32,14 +34,19 @@ object GoogleSignIn {
             if (c is CustomCredential && c.type in TYPES) {
                 Result.Token(GoogleIdTokenCredential.createFrom(c.data).idToken)
             } else {
-                Result.Failed("Google не передал вход. Попробуйте ещё раз")
+                Result.Failed(t("Google не передал вход. Попробуйте ещё раз"))
             }
         } catch (_: GetCredentialCancellationException) {
             Result.Cancelled
         } catch (_: NoCredentialException) {
-            Result.Failed("На телефоне нет аккаунта Google. Добавьте его в настройках телефона")
-        } catch (e: GetCredentialException) {
-            Result.Failed("Вход через Google не открылся. Проверьте интернет и сервисы Google Play")
+            Result.Failed(t("На телефоне нет аккаунта Google. Добавьте его в настройках телефона"))
+        } catch (_: GetCredentialException) {
+            Result.Failed(t("Вход через Google не открылся. Проверьте интернет и сервисы Google Play"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Битый ответ сервисов Google: библиотека бросает его мимо своих исключений.
+            Result.Failed(t("Вход через Google не открылся. Проверьте интернет и сервисы Google Play"))
         }
     }
 

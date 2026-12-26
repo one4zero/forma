@@ -31,7 +31,7 @@ class ShareFactsTest {
 
     @Test
     fun `сравнение скрывается, а на квадрате строк нет совсем`() {
-        val r = WorkoutResult(WorkoutSessionEntity(title = "Верх Б", startedAt = 0), emptyList(), volumeBefore = 500.0)
+        val r = WorkoutResult(WorkoutSessionEntity(ruTitle = "Верх Б", startedAt = 0), emptyList(), volumeBefore = 500.0)
         assertEquals(listOf("К прошлой такой же" to "−500 кг"), DigestFacts.picked(r, emptySet(), 2))
         assertTrue(DigestFacts.picked(r, setOf(SharePart.COMPARE), 2).isEmpty())
         assertTrue(DigestFacts.picked(r, emptySet(), 0).isEmpty())

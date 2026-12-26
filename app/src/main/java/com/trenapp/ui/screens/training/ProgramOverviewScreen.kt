@@ -1,5 +1,7 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.t
 import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.theme.ControlShape
@@ -136,7 +138,7 @@ fun ProgramOverviewScreen(
                 }
                 item(key = "add-${d.day.id}") {
                     TonalButton(
-                        "Добавить упражнение",
+                        t("Добавить упражнение"),
                         { onAdd(d.day.id) },
                         Modifier.fillMaxWidth().padding(start = PagePad, end = PagePad, top = onSheet(14.dp), bottom = 14.dp),
                         icon = Icons.Rounded.Add,
@@ -163,9 +165,9 @@ fun ProgramOverviewScreen(
     renaming?.let { d ->
         var text by remember(d.day.id) { mutableStateOf(d.day.name) }
         ConfirmDialog(
-            title = "Название дня",
-            text = "Например, «Верх тела» или «Понедельник».",
-            confirm = "Сохранить",
+            title = t("Название дня"),
+            text = t("Например, «Верх тела» или «Понедельник»."),
+            confirm = t("Сохранить"),
             onConfirm = {
                 scope.launch { container.programs.renameDay(d.day.id, text) }
                 renaming = null
@@ -199,9 +201,9 @@ private fun OverviewHeader(p: ActiveProgram) {
         if (minutes.isNotEmpty()) {
             val lo = minutes.min()
             val hi = minutes.max()
-            add(if (lo == hi) "Тренировка около $lo минут" else "Тренировка $lo–$hi минут")
+            add(if (lo == hi) t("Тренировка около {0} минут", lo) else t("Тренировка {0}–{1} минут", lo, hi))
         }
-        if (sets > 0) add("${setsWord(sets)} в неделю")
+        if (sets > 0) add(t("{0} в неделю", setsWord(sets)))
     }
     Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp)) {
         Text(p.program.name, style = MaterialTheme.typography.headlineMedium, color = Palette.Ivory)
@@ -212,7 +214,7 @@ private fun OverviewHeader(p: ActiveProgram) {
         Text(p.program.description + ".", style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Нажмите на упражнение, чтобы поменять подходы, повторы и отдых, заменить или убрать его.",
+            t("Нажмите на упражнение, чтобы поменять подходы, повторы и отдых, заменить или убрать его."),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextHint,
         )
@@ -243,7 +245,7 @@ private fun DayHeader(d: ProgramDayView, number: Int, onRename: () -> Unit) {
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("День $number", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
+            Text(t("День {0}", number), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
             Text(d.day.name, style = MaterialTheme.typography.headlineLarge, color = Palette.Ivory)
             Spacer(Modifier.height(2.dp))
             Text(d.day.focus, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
@@ -254,7 +256,7 @@ private fun DayHeader(d: ProgramDayView, number: Int, onRename: () -> Unit) {
             )
         }
         IconButton(onClick = onRename) {
-            Icon(Icons.Rounded.Edit, contentDescription = "Переименовать ${d.day.name}", tint = Palette.TextSecondary)
+            Icon(Icons.Rounded.Edit, contentDescription = t("Переименовать {0}", d.day.name), tint = Palette.TextSecondary)
         }
     }
 }
@@ -268,11 +270,11 @@ private fun VolumeCard(p: ActiveProgram, modifier: Modifier = Modifier) {
     val volume = remember(p) { weeklyVolume(p) }
     if (volume.isEmpty()) return
     SoftCard(modifier) {
-        Text("Подходы в неделю по мышцам", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
+        Text(t("Подходы в неделю по мышцам"), style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Основная мышца упражнения — целый подход, вспомогательная — половина. " +
-                "Для роста обычно хватает 10–20 подходов в неделю.",
+            t("Основная мышца упражнения — целый подход, вспомогательная — половина. " +
+                "Для роста обычно хватает 10–20 подходов в неделю."),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )
@@ -311,13 +313,13 @@ private fun setsWord(n: Int): String {
     val m10 = n % 10
     val m100 = n % 100
     val w = when {
-        m100 in 11..14 -> "рабочих подходов"
-        m10 == 1 -> "рабочий подход"
-        m10 in 2..4 -> "рабочих подхода"
-        else -> "рабочих подходов"
+        m100 in 11..14 -> t("рабочих подходов")
+        m10 == 1 -> t("рабочий подход")
+        m10 in 2..4 -> t("рабочих подхода")
+        else -> t("рабочих подходов")
     }
     return "$n $w"
 }
 
 private fun formatSets(v: Double): String =
-    if (v == v.roundToInt().toDouble()) "${v.roundToInt()}" else "%.1f".format(v).replace('.', ',')
+    if (v == v.roundToInt().toDouble()) "${v.roundToInt()}" else "%.1f".format(v).replace('.', I18n.comma)

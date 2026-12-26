@@ -189,8 +189,8 @@ class ProgramRepository(
         // Что выбрали при сборке, это и есть новые данные профиля.
         store.update { it.copy(daysPerWeek = daysPerWeek, place = profile.place, gear = profile.gear, accent = profile.accent) }
         val program = ProgramEntity(
-            name = generated.name,
-            description = generated.description,
+            ruName = generated.name,
+            ruDescription = generated.description,
             goal = profile.goal.name,
             level = profile.experience.name,
             daysPerWeek = daysPerWeek,
@@ -202,7 +202,7 @@ class ProgramRepository(
             accent = setup.accent.name,
         )
         val days = generated.days.mapIndexed { i, d ->
-            ProgramDayEntity(programId = 0, dayIndex = i, name = d.name, focus = d.focus) to
+            ProgramDayEntity(programId = 0, dayIndex = i, ruName = d.name, ruFocus = d.focus) to
                 d.items.mapIndexed { order, it ->
                     ProgramExerciseEntity(
                         dayId = 0,
@@ -303,7 +303,8 @@ class ProgramRepository(
     suspend fun renameDay(dayId: Long, name: String) {
         val d = dao.getDay(dayId) ?: return
         val clean = name.trim()
-        if (clean.isNotEmpty()) dao.updateDay(d.copy(name = clean.take(40)))
+        // Название не меняли: пусть остаётся русским в базе и переводится, а не застывает на языке экрана.
+        if (clean.isNotEmpty() && clean != d.name) dao.updateDay(d.copy(ruName = clean.take(40)))
     }
 
     suspend fun move(programExerciseId: Long, up: Boolean) {

@@ -1,5 +1,6 @@
 package com.trenapp.data.db
 
+import com.trenapp.i18n.tr
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -39,8 +40,9 @@ data class ExerciseEntity(
 @Entity(tableName = "programs")
 data class ProgramEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String,
-    val description: String,
+    /** Тексты приложения лежат в базе по-русски, переводятся при показе: [name] вместо [ruName]. */
+    @ColumnInfo(name = "name") val ruName: String,
+    @ColumnInfo(name = "description") val ruDescription: String,
     val goal: String,
     val level: String,
     val daysPerWeek: Int,
@@ -54,7 +56,10 @@ data class ProgramEntity(
     @ColumnInfo(defaultValue = "") val place: String = "",
     @ColumnInfo(defaultValue = "") val gear: String = "",
     @ColumnInfo(defaultValue = "") val accent: String = "",
-)
+) {
+    val name: String get() = tr(ruName)
+    val description: String get() = tr(ruDescription)
+}
 
 @Entity(
     tableName = "program_days",
@@ -70,9 +75,12 @@ data class ProgramDayEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val programId: Long,
     val dayIndex: Int,
-    val name: String,
-    val focus: String,
-)
+    @ColumnInfo(name = "name") val ruName: String,
+    @ColumnInfo(name = "focus") val ruFocus: String,
+) {
+    val name: String get() = tr(ruName)
+    val focus: String get() = tr(ruFocus)
+}
 
 @Entity(
     tableName = "program_exercises",
@@ -101,7 +109,7 @@ data class WorkoutSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val programId: Long? = null,
     val programDayId: Long? = null,
-    val title: String,
+    @ColumnInfo(name = "title") val ruTitle: String,
     val startedAt: Long,
     val finishedAt: Long? = null,
     val note: String = "",
@@ -120,6 +128,7 @@ data class WorkoutSessionEntity(
     /** Дома под рукой были гантели. Снаряжение меняют и посреди программы, поэтому записано у каждой тренировки. */
     @ColumnInfo(defaultValue = "0") val dumbbells: Boolean = false,
 ) {
+    val title: String get() = tr(ruTitle)
     val closedOrders: Set<Int> get() = closedExercises.split(',').mapNotNull { it.toIntOrNull() }.toSet()
 }
 
@@ -228,14 +237,14 @@ data class BodyMeasureEntity(
 data class FoodEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val seedKey: String? = null,
-    val name: String,
-    val category: String = "",
+    @ColumnInfo(name = "name") val ruName: String,
+    @ColumnInfo(name = "category") val ruCategory: String = "",
     val kcal: Double,
     val protein: Double,
     val fat: Double,
     val carbs: Double,
     val fiber: Double = 0.0,
-    val servingName: String = "",
+    @ColumnInfo(name = "servingName") val ruServingName: String = "",
     val servingGrams: Double = 0.0,
     val barcode: String? = null,
     val isCustom: Boolean = false,
@@ -248,10 +257,22 @@ data class FoodEntity(
     @ColumnInfo(defaultValue = "0") val isEdited: Boolean = false,
     /** Витамины, минералы и омега-3 на 100 г строкой [com.trenapp.domain.MicroText]; пусто — состав неизвестен. */
     @ColumnInfo(defaultValue = "") val micros: String = "",
-)
+) {
+    val name: String get() = tr(ruName)
+    val category: String get() = tr(ruCategory)
+    val servingName: String get() = tr(ruServingName)
+}
 
 /** Состав продукта без остального: читается сразу для всех, и убранных из списка тоже — записи с ними остались в дневнике. */
-data class FoodMicros(val id: Long, val seedKey: String?, val name: String, val category: String, val micros: String)
+data class FoodMicros(
+    val id: Long,
+    val seedKey: String?,
+    @ColumnInfo(name = "name") val ruName: String,
+    @ColumnInfo(name = "category") val ruCategory: String,
+    val micros: String,
+) {
+    val name: String get() = tr(ruName)
+}
 
 @Entity(
     tableName = "recipe_ingredients",
@@ -278,7 +299,7 @@ data class MealEntryEntity(
     val epochDay: Long,
     val mealType: String,
     val foodId: Long? = null,
-    val name: String,
+    @ColumnInfo(name = "name") val ruName: String,
     val grams: Double,
     val kcal: Double,
     val protein: Double,
@@ -290,7 +311,7 @@ data class MealEntryEntity(
     /** Вода из этой записи (чай, молоко, протеин на воде): входит в воду за день. */
     @ColumnInfo(defaultValue = "0") val waterMl: Double = 0.0,
     /** Сколько штук или порций, если записывали штуками: «3 шт». Пусто — только граммы. */
-    @ColumnInfo(defaultValue = "") val portion: String = "",
+    @ColumnInfo(name = "portion", defaultValue = "") val ruPortion: String = "",
     /** Спортпит: какая это добавка (имя [com.trenapp.domain.Supplement]), для календаря приёмов. Пусто — своя или не добавка. */
     @ColumnInfo(defaultValue = "") val supplement: String = "",
     /**
@@ -298,7 +319,10 @@ data class MealEntryEntity(
      * Пусто — не выбирали, определяется по времени записи.
      */
     @ColumnInfo(defaultValue = "") val timing: String = "",
-)
+) {
+    val name: String get() = com.trenapp.domain.SupplementCalc.shown(supplement, ruName, grams)
+    val portion: String get() = tr(ruPortion)
+}
 
 @Entity(tableName = "water_entries", indices = [Index("epochDay")])
 data class WaterEntryEntity(

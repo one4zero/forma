@@ -1,5 +1,9 @@
 package com.trenapp.ui.screens.progress
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.cap
+import com.trenapp.i18n.low
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +43,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val dayTitle = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("ru"))
+private val dayTitle get() = DateTimeFormatter.ofPattern("EEEE, d MMMM", I18n.locale)
 
 private const val DAY_MS = 24 * 60 * 60 * 1000L
 
@@ -67,7 +71,7 @@ private suspend fun load(c: AppContainer, day: Long): DayInfo {
         workouts = c.workouts.finishedBetween(from, to).first().mapNotNull { c.workouts.result(it.id) },
         food = c.nutrition.kcalByDay(day, day).first().firstOrNull(),
         waterMl = c.nutrition.waterByDay(day, day).first().sumOf { it.ml },
-        intakes = c.nutrition.supplementsBetween(day, day).first().map { "${it.name}, ${it.intakeTiming(spans, zone).title.lowercase()}" },
+        intakes = c.nutrition.supplementsBetween(day, day).first().map { "${it.name}, ${it.intakeTiming(spans, zone).title.low()}" },
         weight = c.body.weights.first().firstOrNull { it.epochDay == day }?.weight,
         tape = c.body.measures.first().firstOrNull { it.day == day },
         targets = NutritionCalculator.targets(c.profileStore.profile.first()),
@@ -84,13 +88,13 @@ internal fun DaySheet(day: Long, onDismiss: () -> Unit, onOpenSession: (Long) ->
     val today = LocalDate.now().toEpochDay()
     AppSheet(onDismiss) { close ->
         Text(
-            LocalDate.ofEpochDay(day).format(dayTitle).replaceFirstChar { it.uppercase() } + if (day == today) ", сегодня" else "",
+            LocalDate.ofEpochDay(day).format(dayTitle).cap() + if (day == today) t(", сегодня") else "",
             style = MaterialTheme.typography.titleLarge,
             color = Palette.Ivory,
         )
         if (d.empty) {
             Text(
-                if (day > today) "Этот день ещё впереди" else "За этот день ничего не записано",
+                if (day > today) t("Этот день ещё впереди") else t("За этот день ничего не записано"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.TextSecondary,
                 modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
@@ -100,29 +104,29 @@ internal fun DaySheet(day: Long, onDismiss: () -> Unit, onOpenSession: (Long) ->
         d.food?.let { f -> Food(f, d.targets, unfinished = day == today) }
         if (d.waterMl > 0) {
             val left = d.targets.waterMl - d.waterMl
-            Group("Вода") {
+            Group(t("Вода")) {
                 ValueWithDelta(
-                    "${formatThousands(d.waterMl)} мл",
-                    if (left <= 0) "норма" else "−${formatThousands(left)}",
+                    t("{0} мл", formatThousands(d.waterMl)),
+                    if (left <= 0) t("норма") else "−${formatThousands(left)}",
                     if (left <= 0) Palette.Water else Palette.TextSecondary,
                 )
             }
         }
         if (d.intakes.isNotEmpty()) {
-            Group("Добавки") { d.intakes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory) } }
+            Group(t("Добавки")) { d.intakes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory) } }
         }
-        d.weight?.let { kg -> Group("Вес") { Text("${formatKg(kg)} кг", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory) } }
+        d.weight?.let { kg -> Group(t("Вес")) { Text(t("{0} кг", formatKg(kg)), style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory) } }
         d.tape?.let { t ->
-            Group("Замеры, см") {
+            Group(t("Замеры, см")) {
                 Text(
-                    BodySite.entries.mapNotNull { s -> t.cm[s]?.let { "${s.title.lowercase()}\u00A0${formatKg(it)}" } }.joinToString(", ").replaceFirstChar { it.uppercase() },
+                    BodySite.entries.mapNotNull { s -> t.cm[s]?.let { "${s.title.low()}\u00A0${formatKg(it)}" } }.joinToString(", ").cap(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.Ivory,
                 )
             }
         }
         if (day <= today) {
-            HeaderButton("Дневник питания за этот день", { close { onOpenDiary(day) } }, Modifier.padding(top = 18.dp).fillMaxWidth())
+            HeaderButton(t("Дневник питания за этот день"), { close { onOpenDiary(day) } }, Modifier.padding(top = 18.dp).fillMaxWidth())
         }
     }
 }
@@ -137,7 +141,7 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Workout(w: WorkoutResult, onOpen: () -> Unit) = Group("Тренировка") {
+private fun Workout(w: WorkoutResult, onOpen: () -> Unit) = Group(t("Тренировка")) {
     Text(w.session.title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
     Text(
         listOfNotNull(minutesCount(w.durationMin), setsCount(w.sets), formatVolume(w.volume).takeIf { w.volume > 0 }).joinToString(", "),
@@ -146,26 +150,26 @@ private fun Workout(w: WorkoutResult, onOpen: () -> Unit) = Group("Тренир�
     )
     w.exercises.forEach { e ->
         Column(Modifier.padding(top = 10.dp)) {
-            Text(e.exercise.name + if (e.isRecord) ", рекорд" else "", style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
+            Text(e.exercise.name + if (e.isRecord) t(", рекорд") else "", style = MaterialTheme.typography.bodyMedium, color = Palette.Ivory)
             Text(setsSummary(e.exercise, e.sets), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
     }
     Spacer(Modifier.height(14.dp))
-    HeaderButton("Итоги тренировки", onOpen, Modifier.fillMaxWidth())
+    HeaderButton(t("Итоги тренировки"), onOpen, Modifier.fillMaxWidth())
 }
 
 @Composable
-private fun Food(f: DayKcal, t: NutritionTargets, unfinished: Boolean) = Group("Питание") {
+private fun Food(f: DayKcal, t: NutritionTargets, unfinished: Boolean) = Group(t("Питание")) {
     val kcal = f.kcal.roundToInt()
     val delta = kcal - t.kcal
     ValueWithDelta(
-        "${formatThousands(kcal)} ккал",
+        t("{0} ккал", formatThousands(kcal)),
         (if (delta > 0) "+" else if (delta < 0) "−" else "") + formatThousands(abs(delta)),
         if (unfinished) Palette.TextSecondary else kcalColor(delta.toFloat(), t.kcal),
     )
     Text(
-        "Белок ${f.protein.roundToInt()}, жиры ${f.fat.roundToInt()}, углеводы ${f.carbs.roundToInt()} г. Норма ${formatThousands(t.kcal)} ккал" +
-            if (unfinished) ", день ещё идёт" else "",
+        t("Белок {0}, жиры {1}, углеводы {2} г. Норма {3} ккал", f.protein.roundToInt(), f.fat.roundToInt(), f.carbs.roundToInt(), formatThousands(t.kcal)) +
+            if (unfinished) t(", день ещё идёт") else "",
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextSecondary,
         modifier = Modifier.padding(top = 4.dp),

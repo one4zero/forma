@@ -1,5 +1,8 @@
 package com.trenapp.ui.screens.workout
 
+import com.trenapp.i18n.I18n
+import com.trenapp.i18n.plural
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import com.trenapp.ui.components.CardGap
@@ -61,22 +64,23 @@ import java.util.Locale
 import kotlin.math.roundToLong
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.QuietLink
-import com.trenapp.ui.plural
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
-private val dateFormat = DateTimeFormatter.ofPattern("d MMMM, EEEE", Locale.forLanguageTag("ru"))
+private val dateFormat get() = DateTimeFormatter.ofPattern(I18n.fullDate, I18n.locale)
 
 fun formatDate(epochMs: Long): String =
     Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormat)
 
+/** Только число и месяц: «24 декабря». */
+fun formatDay(epochMs: Long): String =
+    Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofPattern("d MMMM", I18n.locale))
+
 fun formatVolume(kg: Double): String {
     val v = kg.roundToLong()
-    return if (v >= 10_000) {
-        "%,d".format(Locale.forLanguageTag("ru"), v).replace(' ', ' ') + " кг"
-    } else {
-        "$v кг"
-    }
+    // Число и «кг» не должны расходиться по разным строкам.
+    val number = if (v >= 10_000) DigestFacts.grouped(kg) else "$v"
+    return t("{0} кг", number).replace(' ', '\u00a0')
 }
 
 /**
@@ -147,7 +151,7 @@ fun WorkoutResultScreen(
                 )
                 if (justFinished && r.exercises.any { it.exercise.trackType != TrackType.CARDIO && it.sets.none { s -> s.rpe != null } }) {
                     Text(
-                        "Отметьте, как прошли упражнения: от этого зависит, сколько прибавить в следующий раз.",
+                        t("Отметьте, как прошли упражнения: от этого зависит, сколько прибавить в следующий раз."),
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                         modifier = Modifier.padding(top = 12.dp - onSheet(12.dp), bottom = 12.dp - onSheet(12.dp)),
@@ -169,22 +173,24 @@ fun WorkoutResultScreen(
                     )
                 } }
                 // Тихо и в самом низу: сюда доходят, только если ищут.
-                if (!justFinished) QuietLink("Удалить тренировку", { deleting = true }, Modifier.align(Alignment.CenterHorizontally))
+                if (!justFinished) QuietLink(t("Удалить тренировку"), { deleting = true }, Modifier.align(Alignment.CenterHorizontally))
             }
             Row(
                 Modifier.padding(horizontal = if (Look.flat) PagePad else CardGap, vertical = 12.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (!digest.isEmpty) TonalButton("Поделиться", { sharing = true }, Modifier.weight(1f).fillMaxHeight())
-                PillButton(if (justFinished) "Готово" else "Назад", onDone, Modifier.weight(1f).fillMaxHeight())
+                if (!digest.isEmpty) TonalButton(t("Поделиться"), { sharing = true }, Modifier.weight(1f).fillMaxHeight())
+                // Старую тренировку только смотрят: звать лаймом некуда, и он спорил бы с красным на фигуре.
+                if (justFinished) PillButton(t("Готово"), onDone, Modifier.weight(1f).fillMaxHeight())
+                else TonalButton(t("Назад"), onDone, Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
     if (deleting) ConfirmDialog(
-        title = "Удалить тренировку?",
-        text = "${r.session.title}, ${formatDate(r.session.startedAt)}: ${r.sets}\u00a0${plural(r.sets, "подход", "подхода", "подходов")}. " +
-            "Рекорды и графики пересчитаются без неё. Вернуть тренировку не получится.",
-        confirm = "Удалить",
+        title = t("Удалить тренировку?"),
+        text = t("{0}, {1}: {2}\u00a0{3}. " +
+            "Рекорды и графики пересчитаются без неё. Вернуть тренировку не получится.", r.session.title, formatDate(r.session.startedAt), r.sets, plural(r.sets, "подход", "подхода", "подходов")),
+        confirm = t("Удалить"),
         destructive = true,
         onConfirm = {
             deleting = false
@@ -194,7 +200,7 @@ fun WorkoutResultScreen(
             }
         },
         onDismiss = { deleting = false },
-        dismiss = "Оставить",
+        dismiss = t("Оставить"),
     )
     if (sharing) ShareDigestSheet(
         r, digest,
@@ -229,9 +235,9 @@ private fun ResultRow(e: ExerciseResult, onOpen: () -> Unit, onEffort: (com.tren
     val text = when (e.exercise.trackType) {
         TrackType.CARDIO -> e.sets.joinToString(", ") {
             val params = com.trenapp.domain.CardioFields.describe(it, com.trenapp.domain.CardioFields.of(e.exercise.id))
-            "${(it.durationSec + 30) / 60} мин" + if (params.isNotEmpty()) ", $params" else ""
+            t("{0} мин", (it.durationSec + 30) / 60) + if (params.isNotEmpty()) ", $params" else ""
         }
-        TrackType.TIME -> e.sets.joinToString(", ") { "${it.durationSec} сек" }
+        TrackType.TIME -> e.sets.joinToString(", ") { t("{0} сек", it.durationSec) }
         TrackType.BODYWEIGHT_REPS -> Progression.describe(e.sets, bodyweight = true)
         TrackType.WEIGHT_REPS -> Progression.describe(e.sets, bodyweight = false)
     }

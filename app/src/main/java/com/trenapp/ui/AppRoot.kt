@@ -1,5 +1,6 @@
 package com.trenapp.ui
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.components.lift
 import com.trenapp.ui.components.BarTab
@@ -95,6 +96,7 @@ object Routes {
     const val ACCOUNT = "account"
     const val ABOUT = "about"
     const val LICENSES = "licenses"
+    const val PRIVACY = "privacy"
     const val ACHIEVEMENTS = "achievements"
     const val MONTH_REPORT = "month_report"
     const val WEIGHT = "weight"
@@ -120,14 +122,14 @@ private object PickMode {
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-private val tabs = listOf(
-    Tab(Routes.HOME, "Главная", Icons.Rounded.Home),
-    Tab(Routes.TRAINING, "Тренировки", Icons.Rounded.FitnessCenter),
-    Tab(Routes.NUTRITION, "Питание", Icons.Rounded.Restaurant),
-    Tab(Routes.PROGRESS, "Прогресс", Icons.Rounded.BarChart),
-    Tab(Routes.PROFILE, "Профиль", Icons.Rounded.Person),
+private val tabs get() = listOf(
+    Tab(Routes.HOME, t("Главная"), Icons.Rounded.Home),
+    Tab(Routes.TRAINING, t("Тренировки"), Icons.Rounded.FitnessCenter),
+    Tab(Routes.NUTRITION, t("Питание"), Icons.Rounded.Restaurant),
+    Tab(Routes.PROGRESS, t("Прогресс"), Icons.Rounded.BarChart),
+    Tab(Routes.PROFILE, t("Профиль"), Icons.Rounded.Person),
 )
-private val barTabs = tabs.map { BarTab(it.label, it.icon) }
+private val barTabs get() = tabs.map { BarTab(it.label, it.icon) }
 
 @Composable
 fun appContainer(): AppContainer = (LocalContext.current.applicationContext as TrenApp).container
@@ -367,10 +369,10 @@ private fun MainScaffold() {
                 val context = LocalContext.current
                 var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 ExercisePickerScreen(
-                    title = if (mode == PickMode.REPLACE || mode == PickMode.REPLACE_WORKOUT) "Заменить на" else "Добавить упражнение",
+                    title = if (mode == PickMode.REPLACE || mode == PickMode.REPLACE_WORKOUT) t("Заменить на") else t("Добавить упражнение"),
                     note = when (mode) {
-                        PickMode.REPLACE -> "Изменится программа, история останется"
-                        PickMode.REPLACE_WORKOUT -> "Только в этой тренировке"
+                        PickMode.REPLACE -> t("Изменится программа, история останется")
+                        PickMode.REPLACE_WORKOUT -> t("Только в этой тренировке")
                         else -> null
                     },
                     insteadOf = entry.arguments?.getString("from"),
@@ -402,9 +404,9 @@ private fun MainScaffold() {
                             // Экран, куда возвращаемся, может и не показывать программу: говорим, что замена прошла.
                             if (mode == PickMode.REPLACE || gone) {
                                 val text = when {
-                                    !gone -> "Программа изменена"
-                                    mode == PickMode.REPLACE -> "Этого упражнения в программе уже нет"
-                                    else -> "Этого дня уже нет: программа сменилась"
+                                    !gone -> t("Программа изменена")
+                                    mode == PickMode.REPLACE -> t("Этого упражнения в программе уже нет")
+                                    else -> t("Этого дня уже нет: программа сменилась")
                                 }
                                 android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
                             }
@@ -476,16 +478,19 @@ private fun MainScaffold() {
                 com.trenapp.ui.screens.profile.PulseScreen(onBack = { nav.back() })
             }
             composable(Routes.ACCOUNT) {
-                com.trenapp.ui.screens.profile.AccountScreen(onBack = { nav.back() })
+                com.trenapp.ui.screens.profile.AccountScreen(onBack = { nav.back() }, onOpenPrivacy = { nav.open(Routes.PRIVACY) })
             }
             composable(Routes.DATA) {
                 com.trenapp.ui.screens.profile.DataScreen(onBack = { nav.back() })
             }
             composable(Routes.ABOUT) {
-                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.back() }, onOpenLicenses = { nav.open(Routes.LICENSES) })
+                com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.back() }, onOpenLicenses = { nav.open(Routes.LICENSES) }, onOpenPrivacy = { nav.open(Routes.PRIVACY) })
             }
             composable(Routes.LICENSES) {
                 com.trenapp.ui.screens.profile.LicensesScreen(onBack = { nav.back() })
+            }
+            composable(Routes.PRIVACY) {
+                com.trenapp.ui.screens.profile.PrivacyScreen(onBack = { nav.back() })
             }
             composable(Routes.EDIT_PROFILE) {
                 val container = appContainer()

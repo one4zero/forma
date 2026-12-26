@@ -1,5 +1,6 @@
 package com.trenapp.ui.screens.training
 
+import com.trenapp.i18n.t
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
@@ -50,52 +51,52 @@ fun PlannedExerciseSheet(
         Spacer(Modifier.height(12.dp))
 
         if (track != TrackType.CARDIO) {
-            StepperRow("Подходов", "${item.sets}",
+            StepperRow(t("Подходов"), "${item.sets}",
                 onMinus = { scope.launch { container.programs.setSets(item.id, item.sets - 1) } },
                 onPlus = { scope.launch { container.programs.setSets(item.id, item.sets + 1) } },
             )
         }
         val unit = when (track) {
-            TrackType.CARDIO -> "минут"
-            TrackType.TIME -> "секунд"
-            else -> "повторов"
+            TrackType.CARDIO -> t("минут")
+            TrackType.TIME -> t("секунд")
+            else -> t("повторов")
         }
         val step = if (track == TrackType.TIME) 5 else 1
-        StepperRow("От, $unit", "${item.repsMin}",
+        StepperRow(t("От, {0}", unit), "${item.repsMin}",
             onMinus = { scope.launch { container.programs.setReps(item.id, item.repsMin - step, item.repsMax) } },
             onPlus = { scope.launch { container.programs.setReps(item.id, item.repsMin + step, maxOf(item.repsMax, item.repsMin + step)) } },
         )
-        StepperRow("До, $unit", "${item.repsMax}",
+        StepperRow(t("До, {0}", unit), "${item.repsMax}",
             onMinus = { scope.launch { container.programs.setReps(item.id, minOf(item.repsMin, item.repsMax - step), item.repsMax - step) } },
             onPlus = { scope.launch { container.programs.setReps(item.id, item.repsMin, item.repsMax + step) } },
         )
         if (track != TrackType.CARDIO) {
-            StepperRow("Отдых", restLabel(item.restSec),
+            StepperRow(t("Отдых"), restLabel(item.restSec),
                 onMinus = { scope.launch { container.programs.setRest(item.id, item.restSec - 15) } },
                 onPlus = { scope.launch { container.programs.setRest(item.id, item.restSec + 15) } },
             )
         }
 
         Spacer(Modifier.height(12.dp))
-        SheetAction(Icons.AutoMirrored.Rounded.MenuBook, "Техника выполнения") {
+        SheetAction(Icons.AutoMirrored.Rounded.MenuBook, t("Техника выполнения")) {
             close { onOpenExercise(current.exercise.id) }
         }
-        SheetAction(Icons.Rounded.SwapHoriz, "Заменить упражнение") {
+        SheetAction(Icons.Rounded.SwapHoriz, t("Заменить упражнение")) {
             close { onReplace(item.id, current.exercise.id) }
         }
-        SheetAction(Icons.Rounded.ArrowUpward, "Переместить выше") {
+        SheetAction(Icons.Rounded.ArrowUpward, t("Переместить выше")) {
             scope.launch { container.programs.move(item.id, up = true) }
         }
-        SheetAction(Icons.Rounded.ArrowDownward, "Переместить ниже") {
+        SheetAction(Icons.Rounded.ArrowDownward, t("Переместить ниже")) {
             scope.launch { container.programs.move(item.id, up = false) }
         }
-        SheetAction(Icons.Rounded.DeleteOutline, "Убрать из дня") { confirmRemove = true }
+        SheetAction(Icons.Rounded.DeleteOutline, t("Убрать из дня")) { confirmRemove = true }
     }
     if (confirmRemove) {
         com.trenapp.ui.components.ConfirmDialog(
-            title = "Убрать упражнение из дня?",
-            text = "«${current.exercise.name}» пропадёт из этого дня программы. История тренировок останется.",
-            confirm = "Убрать",
+            title = t("Убрать упражнение из дня?"),
+            text = t("«{0}» пропадёт из этого дня программы. История тренировок останется.", current.exercise.name),
+            confirm = t("Убрать"),
             destructive = true,
             onConfirm = {
                 confirmRemove = false

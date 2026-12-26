@@ -1,5 +1,6 @@
 package com.trenapp.ui.components
 
+import com.trenapp.i18n.t
 import com.trenapp.ui.theme.AxisStyle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -200,7 +201,7 @@ fun CalorieRing(eaten: Int, target: Int, modifier: Modifier = Modifier, size: Dp
         modifier
             .size(size)
             .semantics {
-                contentDescription = if (left >= 0) "Съедено $eaten из $target ккал, осталось $left" else "Съедено $eaten из $target ккал, сверх нормы ${-left}"
+                contentDescription = if (left >= 0) t("Съедено {0} из {1} ккал, осталось {2}", eaten, target, left) else t("Съедено {0} из {1} ккал, сверх нормы {2}", eaten, target, -left)
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -238,7 +239,7 @@ fun CalorieRing(eaten: Int, target: Int, modifier: Modifier = Modifier, size: Dp
                 color = if (left < 0) Palette.Danger else Palette.Ivory,
             )
             Text(
-                if (left >= 0) "осталось" else "сверх нормы",
+                if (left >= 0) t("осталось") else t("сверх нормы"),
                 style = MaterialTheme.typography.labelSmall,
                 color = Palette.TextSecondary,
             )

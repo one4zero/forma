@@ -1,0 +1,1 @@
+Signing in with Google is optional. If you do, your records sync between your phones, and you can delete the account right in the app.

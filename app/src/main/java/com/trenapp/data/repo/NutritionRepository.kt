@@ -1,5 +1,6 @@
 package com.trenapp.data.repo
 
+import com.trenapp.i18n.k
 import android.content.Context
 import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.DayTotals
@@ -61,8 +62,18 @@ fun MealEntryEntity.eatenAt(zone: java.time.ZoneId = java.time.ZoneId.systemDefa
 fun atTime(epochDay: Long, time: java.time.LocalTime, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long =
     java.time.LocalDate.ofEpochDay(epochDay).atTime(time).atZone(zone).toInstant().toEpochMilli()
 
-/** «ё» и «е» считаем одной буквой, регистр не важен. */
-fun searchKey(s: String): String = s.lowercase().replace('ё', 'е')
+/** Регистр не важен, «ё» и «е» — одна буква, турецкие буквы равны похожим латинским. */
+fun searchKey(s: String): String = buildString(s.length) {
+    // В турецком пишут и «sut», и «süt», и заглавные İ и I там разные буквы: для поиска всё это одно и то же.
+    for (c in s.lowercase(java.util.Locale.ROOT)) {
+        if (c == '\u0307') continue
+        val at = ACCENTED.indexOf(c)
+        append(if (at < 0) c else PLAIN[at])
+    }
+}
+
+private const val ACCENTED = "ёıçğöşüâîû"
+private const val PLAIN = "еicgosuaiu"
 
 class NutritionRepository(
     private val context: Context,
@@ -103,14 +114,14 @@ class NutritionRepository(
                 val key = o.getString("key")
                 val entity = FoodEntity(
                     seedKey = key,
-                    name = o.getString("name"),
-                    category = o.optString("cat"),
+                    ruName = o.getString("name"),
+                    ruCategory = o.optString("cat"),
                     kcal = o.getDouble("kcal"),
                     protein = o.getDouble("p"),
                     fat = o.getDouble("f"),
                     carbs = o.getDouble("c"),
                     fiber = o.optDouble("fi", 0.0),
-                    servingName = o.optString("sn"),
+                    ruServingName = o.optString("sn"),
                     servingGrams = o.optDouble("sg", 0.0),
                     waterPer100 = o.optDouble("w", 0.0),
                     micros = seedMicros(o.optJSONObject("n")),
@@ -173,8 +184,8 @@ class NutritionRepository(
      * Капсул в списке нет: сколько в них чего, написано на банке, а ИИ это только придумает.
      */
     suspend fun withoutMicros(eaten: List<Long>): List<FoodEntity> = foods.all()
-        .filter { it.micros.isBlank() && it.category != MicroBook.SPORT && (it.id in eaten || (it.isCustom && !it.isArchived)) }
-        .filter { Supplement.detect(it.name)?.isCapsule != true }
+        .filter { it.micros.isBlank() && it.ruCategory != MicroBook.SPORT && (it.id in eaten || (it.isCustom && !it.isArchived)) }
+        .filter { Supplement.detect(it.ruName)?.isCapsule != true }
         .distinctBy { searchKey(it.name.trim()) }
         .sortedWith(compareBy({ it.id !in eaten }, { it.name }))
         .take(30)
@@ -196,14 +207,14 @@ class NutritionRepository(
         micros: Map<Micro, Double> = emptyMap(),
     ): Long = foods.insert(
         FoodEntity(
-            name = name.trim(),
-            category = CUSTOM_CATEGORY,
+            ruName = name.trim(),
+            ruCategory = CUSTOM_CATEGORY,
             kcal = kcal,
             protein = protein,
             fat = fat,
             carbs = carbs,
             fiber = fiber,
-            servingName = servingName.trim(),
+            ruServingName = servingName.trim(),
             servingGrams = servingGrams,
             isCustom = true,
             // У напитка вода — всё, что не белки, жиры и углеводы.
@@ -236,17 +247,18 @@ class NutritionRepository(
             else -> (100.0 - protein - fat - carbs).coerceIn(0.0, 100.0)
         }
         // Из продукта базы сделали другой: витамины прежнего ему не подходят. Внесённые человеком остаются.
-        val other = f.seedKey != null && f.name != name.trim() && f.micros.isNotEmpty() && f.micros == seedMicrosOf(f.seedKey)
+        val other = f.seedKey != null && f.name != name.trim() && f.ruName != name.trim() && f.micros.isNotEmpty() && f.micros == seedMicrosOf(f.seedKey)
         val known = if (other) emptyMap() else MicroText.read(f.micros)
         foods.update(
             f.copy(
-                name = name.trim(),
+                // Форму открыли на другом языке и название не тронули: в базе остаётся русское, иначе перевод потеряется.
+                ruName = if (name.trim() == f.name) f.ruName else name.trim(),
                 kcal = kcal.round1(),
                 protein = protein.round1(),
                 fat = fat.round1(),
                 carbs = carbs.round1(),
                 fiber = fiber.round1(),
-                servingName = if (pieceGrams == null) "" else f.servingName.ifBlank { "1 шт" },
+                ruServingName = if (pieceGrams == null) "" else f.ruServingName.ifBlank { k("1 шт") },
                 servingGrams = pieceGrams ?: 0.0,
                 waterPer100 = water,
                 micros = MicroText.write(known + micros),
@@ -295,7 +307,7 @@ class NutritionRepository(
             epochDay = day,
             mealType = meal.name,
             foodId = food.id,
-            name = if (note != null) "${food.name}, $note" else food.name,
+            ruName = if (note != null) "${food.ruName}, $note" else food.ruName,
             grams = grams,
             kcal = p.kcal.round1(),
             protein = p.protein.round1(),
@@ -304,14 +316,14 @@ class NutritionRepository(
             fiber = p.fiber.round1(),
             createdAt = at ?: System.currentTimeMillis(),
             waterMl = (food.waterPer100 * grams / 100.0).round1(),
-            portion = portion,
+            ruPortion = portion,
             supplement = if (meal == MealType.SUPPLEMENTS) supplementOf(food)?.name.orEmpty() else "",
         )
     }
 
     /** Какая это добавка: готовая позиция из базы или свой продукт с понятным названием. */
     private fun supplementOf(food: FoodEntity): Supplement? =
-        if (food.seedKey != null) Supplement.forSeedKey(food.seedKey) else Supplement.detect(food.name)
+        if (food.seedKey != null) Supplement.forSeedKey(food.seedKey) else Supplement.detect(food.ruName)
 
     /**
      * Записывает порцию добавки, собранную вручную (порошок и жидкость, капсулы), без ссылки на продукт.
@@ -322,7 +334,7 @@ class NutritionRepository(
             epochDay = day,
             mealType = MealType.SUPPLEMENTS.name,
             foodId = null,
-            name = d.name,
+            ruName = d.name,
             supplement = s.name,
             timing = timing?.name.orEmpty(),
             grams = d.grams,
@@ -340,14 +352,14 @@ class NutritionRepository(
         val e = diary.getMeal(entryId) ?: return
         diary.updateMeal(
             e.copy(
-                name = d.name,
+                ruName = d.name,
                 grams = d.grams,
                 kcal = d.kcal.round1(),
                 protein = d.protein.round1(),
                 fat = d.fat.round1(),
                 carbs = d.carbs.round1(),
                 waterMl = d.waterMl.round1(),
-                portion = "",
+                ruPortion = "",
             ),
         )
     }
@@ -366,7 +378,7 @@ class NutritionRepository(
                 carbs = (e.carbs * k).round1(),
                 fiber = (e.fiber * k).round1(),
                 waterMl = (e.waterMl * k).round1(),
-                portion = portion,
+                ruPortion = portion,
             ),
         )
     }
@@ -397,7 +409,7 @@ class NutritionRepository(
                 carbs = p.carbs.round1(),
                 fiber = p.fiber.round1(),
                 waterMl = water.round1(),
-                portion = portion,
+                ruPortion = portion,
                 createdAt = at ?: e.createdAt,
                 mealType = meal?.name ?: e.mealType,
             ),
@@ -446,14 +458,14 @@ class NutritionRepository(
 
         /** Версия foods.json, в которой у продуктов появилась клетчатка. */
         private const val FIBER_SEED_VERSION = 3
-        const val CUSTOM_CATEGORY = "Мои продукты"
+        val CUSTOM_CATEGORY = k("Мои продукты")
 
         /** Человек поправил цифры по этикетке, а не сделал из продукта базы другой: витамины базы ему подходят. */
-        internal fun sameFood(edited: FoodEntity, seed: FoodEntity): Boolean = SeedFood.same(edited.name, edited.kcal, seed.name, seed.kcal)
+        internal fun sameFood(edited: FoodEntity, seed: FoodEntity): Boolean = SeedFood.same(edited.ruName, edited.kcal, seed.ruName, seed.kcal)
         val CATEGORY_ORDER = listOf(
-            CUSTOM_CATEGORY, "Мясо и птица", "Рыба и морепродукты", "Яйца и молочное", "Крупы и гарниры", "Хлеб",
-            "Овощи", "Фрукты и ягоды", "Орехи и семена", "Спортивное питание", "Готовые блюда",
-            "Масла, соусы, сладкое", "Сладости и снеки", "Напитки",
+            CUSTOM_CATEGORY, k("Мясо и птица"), k("Рыба и морепродукты"), k("Яйца и молочное"), k("Крупы и гарниры"), k("Хлеб"),
+            k("Овощи"), k("Фрукты и ягоды"), k("Орехи и семена"), k("Спортивное питание"), k("Готовые блюда"),
+            k("Масла, соусы, сладкое"), k("Сладости и снеки"), k("Напитки"),
         )
         private fun Double.round1(): Double = (this * 10).roundToInt() / 10.0
     }

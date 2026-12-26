@@ -1,5 +1,7 @@
 package com.trenapp.domain
 
+import com.trenapp.i18n.k
+import com.trenapp.i18n.tr
 import com.trenapp.data.db.DayKcal
 import com.trenapp.data.db.DayWater
 import java.time.DayOfWeek
@@ -77,11 +79,14 @@ object WeekStreaks {
     }
 }
 
-enum class GoalType(val title: String, val max: Int, val start: Int) {
-    WORKOUTS("Тренировки", 31, 12),
-    WATER("Норма воды", 31, 20),
-    PROTEIN("Норма белка", 31, 20),
-    KCAL("Калории в норме", 31, 20),
+enum class GoalType(private val ruTitle: String, val max: Int, val start: Int) {
+    WORKOUTS(k("Тренировки"), 31, 12),
+    WATER(k("Норма воды"), 31, 20),
+    PROTEIN(k("Норма белка"), 31, 20),
+    KCAL(k("Калории в норме"), 31, 20),
+    ;
+
+    val title: String get() = tr(ruTitle)
 }
 
 /** Цель месяца: одна, действует каждый месяц, пока её не поменяют. */
