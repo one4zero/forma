@@ -31,6 +31,14 @@ enum class Supplement(
     val drinkWater: Double = 0.0,
     /** Вес одной капсулы, г. 0 — не капсулы. */
     val capsuleG: Double = 0.0,
+    /** Сколько действующего вещества в капсуле: с этого начинается выбор. 0 — не указываем. */
+    val strengthDefault: Int = 0,
+    val strengthStep: Int = 1,
+    val strengthMax: Int = 0,
+    val strengthUnit: String = "мг",
+    /** Чего именно: на упаковке рядом стоит и вес соли, и вес масла. */
+    val strengthOf: String = "",
+    val tablet: Boolean = false,
 ) {
     PROTEIN("Протеин", 375.0, 75.0, 5.0, 8.0, 30, 5, 120, 250, listOf(Liquid.WATER, Liquid.MILK)),
     GAINER("Гейнер", 380.0, 20.0, 3.2, 70.0, 100, 10, 300, 300, listOf(Liquid.WATER, Liquid.MILK)),
@@ -38,12 +46,57 @@ enum class Supplement(
     BCAA("BCAA", 410.0, 90.0, 0.0, 8.0, 10, 1, 30, 400, listOf(Liquid.WATER)),
     PREWORKOUT("Предтреник", 93.0, 0.0, 0.0, 25.0, 10, 1, 30, 300, listOf(Liquid.WATER)),
     ISOTONIC("Изотоник", 24.0, 0.0, 0.0, 6.0, 0, 0, 0, 500, emptyList(), drinkWater = 0.94),
-    OMEGA3("Омега-3", 900.0, 0.0, 100.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0),
-    VITAMIN_D("Витамин D", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.3),
+    OMEGA3(
+        "Омега-3", 900.0, 0.0, 100.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0,
+        strengthDefault = 300, strengthStep = 50, strengthMax = 2000, strengthOf = "EPA и DHA вместе",
+    ),
+    VITAMIN_D(
+        "Витамин D", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.3,
+        strengthDefault = 1000, strengthStep = 500, strengthMax = 50_000, strengthUnit = "МЕ",
+    ),
+    MULTIVITAMIN(
+        "Мультивитамины", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 100, strengthStep = 10, strengthMax = 500, strengthUnit = "% нормы", strengthOf = "в среднем по витаминам",
+    ),
+    MAGNESIUM(
+        "Магний", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 100, strengthStep = 50, strengthMax = 1000, strengthOf = "самого магния, а не цитрата",
+    ),
+    ZINC(
+        "Цинк", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.5, tablet = true,
+        strengthDefault = 10, strengthStep = 5, strengthMax = 100, strengthOf = "самого цинка, а не соли",
+    ),
+    IRON(
+        "Железо", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 0.5, tablet = true,
+        strengthDefault = 14, strengthStep = 1, strengthMax = 200, strengthOf = "самого железа, а не соли",
+    ),
+    CALCIUM(
+        "Кальций", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 500, strengthStep = 100, strengthMax = 2000, strengthOf = "самого кальция, а не карбоната",
+    ),
+    VITAMIN_C(
+        "Витамин C", 0.0, 0.0, 0.0, 0.0, 1, 1, 10, 0, listOf(Liquid.WATER), capsuleG = 1.0, tablet = true,
+        strengthDefault = 100, strengthStep = 100, strengthMax = 3000,
+    ),
     ;
 
     val isReadyDrink: Boolean get() = powderDefault == 0
     val isCapsule: Boolean get() = capsuleG > 0
+    val strengthRange: IntRange get() = 0..strengthMax
+
+    /** Сколько чего даёт приём, если действующего вещества в нём всего [amount] своих единиц. */
+    fun micros(amount: Double): Map<Micro, Double> = if (amount <= 0) emptyMap() else when (this) {
+        OMEGA3 -> mapOf(Micro.OMEGA3 to amount)
+        VITAMIN_D -> mapOf(Micro.D to amount / Micro.IU_PER_MCG)
+        MAGNESIUM -> mapOf(Micro.MAGNESIUM to amount)
+        ZINC -> mapOf(Micro.ZINC to amount)
+        IRON -> mapOf(Micro.IRON to amount)
+        CALCIUM -> mapOf(Micro.CALCIUM to amount)
+        VITAMIN_C -> mapOf(Micro.C to amount)
+        // Минералов в таблетке почти нет, их записывают отдельно.
+        MULTIVITAMIN -> Micro.ON_LABEL.mapValues { it.value * amount / 100 }
+        else -> emptyMap()
+    }
 
     /** Сколько порошка или капсул можно записать за раз: число вписывают и сами, не только шагами. */
     val powderRange: IntRange get() = 1..powderMax
@@ -54,6 +107,11 @@ enum class Supplement(
     companion object {
         const val LIQUID_STEP = 50
         const val LIQUID_MAX = 3000
+
+        /** Вокруг тренировки. Имён в этом списке много, поэтому остальное живёт на странице «Нутриенты». */
+        val SPORT = listOf(PROTEIN, GAINER, CREATINE, BCAA, PREWORKOUT, ISOTONIC, OMEGA3, VITAMIN_D)
+        val VITAMINS = listOf(MULTIVITAMIN, MAGNESIUM, ZINC, IRON, CALCIUM, VITAMIN_C)
+
         val QUICK_VOLUMES = listOf(200, 250, 300, 330, 400, 500)
 
         /** Готовые позиции спортпита из базы продуктов. Батончик — это еда, не добавка. */
@@ -76,16 +134,21 @@ enum class Supplement(
          */
         fun detect(name: String): Supplement? {
             val n = name.trim().lowercase().replace('ё', 'е')
-            val aliases = entries.associateWith { listOf(it.title.lowercase().replace('ё', 'е')) } +
-                mapOf(
-                    OMEGA3 to listOf("омега-3", "омега 3", "омега3", "рыбий жир"),
-                    VITAMIN_D to listOf("витамин d", "витамин д", "витамин d3", "витамин д3"),
-                    PREWORKOUT to listOf("предтреник", "предтренировочный"),
-                    BCAA to listOf("bcaa", "аминокислоты bcaa"),
-                )
             return entries.firstOrNull { s ->
                 aliases.getValue(s).any { a -> n == a || (n.startsWith(a) && !n[a.length].isLetterOrDigit()) }
             }
+        }
+
+        private val aliases: Map<Supplement, List<String>> by lazy {
+            entries.associateWith { listOf(it.title.lowercase().replace('ё', 'е')) } +
+                mapOf(
+                    OMEGA3 to listOf("омега-3", "омега 3", "омега3", "рыбий жир"),
+                    VITAMIN_D to listOf("витамин d", "витамин д", "витамин d3", "витамин д3"),
+                    VITAMIN_C to listOf("витамин c", "витамин с", "аскорбиновая кислота", "аскорбинка"),
+                    MULTIVITAMIN to listOf("мультивитамины", "мультивитамин", "поливитамины"),
+                    PREWORKOUT to listOf("предтреник", "предтренировочный"),
+                    BCAA to listOf("bcaa", "аминокислоты bcaa"),
+                )
         }
 
         fun byName(name: String): Supplement? = entries.firstOrNull { it.name == name }
@@ -103,10 +166,16 @@ data class SupplementDose(
 )
 
 /** Из чего собрана порция: граммы порошка или число капсул, чем развели и сколько миллилитров. */
-data class DoseParts(val powder: Int, val liquid: Liquid?, val ml: Int)
+data class DoseParts(
+    val powder: Int,
+    val liquid: Liquid?,
+    val ml: Int,
+    /** Сколько действующего вещества в одной капсуле; 0 — не указали. */
+    val strength: Int = 0,
+)
 
 object SupplementCalc {
-    private val capsuleName = Regex("^, (\\d+) капсул\\S*(?:, вода (\\d+) мл)?$")
+    private val capsuleName = Regex("^, (\\d+) (?:капсул|таблет)\\S*(?:(?:,| по) (\\d+) (?:мг|МЕ|% нормы))?(?:, вода (\\d+) мл)?$")
     private val drinkName = Regex("^ (\\d+) мл$")
     private val powderName = Regex("^ (\\d+) г(?: (на \\S+) (\\d+) мл)?$")
 
@@ -118,21 +187,26 @@ object SupplementCalc {
         if (!name.startsWith(s.title)) return null
         val rest = name.removePrefix(s.title)
         val parts = when {
-            s.isCapsule -> capsuleName.find(rest)?.groupValues?.let { DoseParts(it[1].toIntOrNull() ?: 0, Liquid.WATER, it[2].toIntOrNull() ?: 0) }
+            s.isCapsule -> capsuleName.find(rest)?.groupValues?.let {
+                DoseParts(it[1].toIntOrNull() ?: 0, Liquid.WATER, it[3].toIntOrNull() ?: 0, it[2].toIntOrNull() ?: 0)
+            }
             s.isReadyDrink -> drinkName.find(rest)?.groupValues?.let { DoseParts(0, null, it[1].toIntOrNull() ?: 0) }
             else -> powderName.find(rest)?.groupValues?.let { g ->
                 DoseParts(g[1].toIntOrNull() ?: 0, s.liquids.firstOrNull { it.inName == g[2] } ?: s.liquids.first(), g[3].toIntOrNull() ?: 0)
             }
         } ?: return null
-        val again = dose(s, parts.powder, parts.liquid, parts.ml)
+        val again = dose(s, parts.powder, parts.liquid, parts.ml, parts.strength)
         return parts.takeIf { again.name == name && kotlin.math.abs(again.grams - grams) < 0.6 }
     }
 
     /**
      * Порция из порошка и жидкости. Миллилитр жидкости считаем за грамм:
      * для воды и молока разница меньше 3%.
+     *
+     * @param strength сколько действующего вещества в капсуле. Отдельного столбца у него нет: доза стоит в названии
+     *   («Витамин D, 1 капсула, 2000 МЕ») и оттуда же читается обратно, см. [parts]
      */
-    fun dose(s: Supplement, powderG: Int, liquid: Liquid?, liquidMl: Int): SupplementDose {
+    fun dose(s: Supplement, powderG: Int, liquid: Liquid?, liquidMl: Int, strength: Int = 0): SupplementDose {
         if (s.isCapsule) {
             val g = powderG * s.capsuleG
             val k = g / 100.0
@@ -140,7 +214,9 @@ object SupplementCalc {
             val lk = liquidMl / 100.0
             return SupplementDose(
                 name = buildString {
-                    append("${s.title}, $powderG ${ruPlural(powderG, "капсула", "капсулы", "капсул")}")
+                    val word = if (s.tablet) ruPlural(powderG, "таблетка", "таблетки", "таблеток") else ruPlural(powderG, "капсула", "капсулы", "капсул")
+                    append("${s.title}, $powderG $word")
+                    if (strength > 0) append("${if (powderG == 1) "," else " по"} $strength ${s.strengthUnit}")
                     if (liquidMl > 0) append(", вода $liquidMl мл")
                 },
                 grams = g + liquidMl,

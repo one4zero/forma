@@ -1,5 +1,6 @@
 package com.trenapp.data.sync
 
+import com.trenapp.data.db.AppDatabase
 import com.trenapp.data.db.SyncSchema
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -62,23 +63,44 @@ class SyncEngineTest {
         }
     }
 
-    private inner class Phone(private val api: PartsApi, private val session: Session = Session("u", "", "", "", "", Long.MAX_VALUE)) : SyncHome, SyncMemory, SyncSql {
+    /** @param old приложение 1.4: о витаминах у продуктов оно ещё не знает */
+    private inner class Phone(
+        private val api: PartsApi,
+        private val session: Session = Session("u", "", "", "", "", Long.MAX_VALUE),
+        old: Boolean = false,
+    ) : SyncHome, SyncMemory, SyncSql {
         val db: Connection = DriverManager.getConnection("jdbc:sqlite::memory:").also { c ->
             opened += c
             c.createStatement().use { s ->
                 s.executeUpdate("PRAGMA foreign_keys = ON")
                 create().forEach(s::executeUpdate)
+                if (old) s.executeUpdate("ALTER TABLE foods DROP COLUMN micros")
             }
         }
         val prefs = HashMap<String, Any>()
         override var owner = ""
         override var cursor: String? = null
         override var settings: Map<String, WireRow> = emptyMap()
-        val store = SyncStore(this)
+        override var format = ""
+        var store = SyncStore(this)
 
         init {
-            SyncSchema.plan(emptyMap()) { t -> query("PRAGMA table_info($t)").map { it["name"] as String } }.forEach { exec(it) }
+            install()
         }
+
+        private fun install() {
+            val now = query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND substr(name, 1, 5) = 'sync_'").associate { it["name"] as String to it["sql"] as String }
+            SyncSchema.plan(now) { t -> query("PRAGMA table_info($t)").map { it["name"] as String } }.forEach { exec(it) }
+        }
+
+        /** Приложение обновили до версии с витаминами. */
+        fun upgrade() {
+            exec(AppDatabase.MICROS_COLUMN)
+            install()
+            store = SyncStore(this)
+        }
+
+        override suspend fun format() = tx { it.format() } + unknown
 
         fun sync() = runBlocking { SyncEngine(api, this@Phone, this@Phone).sync(session) }
 
@@ -238,6 +260,88 @@ class SyncEngineTest {
         assertEquals(a.prefs, c.prefs)
     }
 
+    private fun Phone.micros(name: String) = one("SELECT micros FROM foods WHERE name = '$name'")
+
+    @Test
+    fun `витамины доходят до телефона, который обновился позже`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud)
+        val b = Phone(cloud, old = true)
+        a.add("foods", "name" to "Сырники", "isCustom" to 1, "kcal" to 230.0, "micros" to "ca=120 d=1")
+        a.sync()
+        b.sync()
+        assertEquals(230.0, b.one("SELECT kcal FROM foods"))
+        // Дальше в аккаунте многое меняется, и документ с сырниками старше отметки «уже получено».
+        repeat(3) { a.add("water_entries", "epochDay" to 20600 + it, "ml" to 250, "createdAt" to it); a.sync() }
+        b.sync()
+        b.upgrade()
+        assertEquals("", b.micros("Сырники"))
+        b.sync()
+        assertEquals("ca=120 d=1", b.micros("Сырники"))
+        val commits = cloud.commits
+        // Правка на обновившемся телефоне витаминов не стирает, а лишних отправок после обновления нет.
+        b.sync()
+        a.sync()
+        assertEquals(commits, cloud.commits)
+        b.exec("UPDATE foods SET kcal = 240")
+        b.sync()
+        a.sync()
+        assertEquals("ca=120 d=1", a.micros("Сырники"))
+        same(a, b)
+    }
+
+    @Test
+    fun `правка со старой версии витаминов не стирает`() {
+        val cloud = FakeCloud()
+        val a = Phone(cloud)
+        val b = Phone(cloud, old = true)
+        a.add("foods", "name" to "Сырники", "isCustom" to 1, "kcal" to 230.0, "micros" to "ca=120")
+        a.sync()
+        b.sync()
+        b.exec("UPDATE foods SET kcal = 250")
+        b.sync()
+        a.sync()
+        assertEquals(250.0, a.one("SELECT kcal FROM foods"))
+        assertEquals("ca=120", a.micros("Сырники"))
+        // Новый телефон берёт всё с сервера: витамины туда вернулись.
+        val c = Phone(cloud).apply { sync() }
+        assertEquals("ca=120", c.micros("Сырники"))
+        assertEquals(250.0, c.one("SELECT kcal FROM foods"))
+        b.sync()
+        a.sync()
+        val commits = cloud.commits
+        b.sync()
+        a.sync()
+        assertEquals("телефоны не перекидываются одной записью", commits, cloud.commits)
+    }
+
+    @Test
+    fun `продукт базы, из которого сделали другой, чужих витаминов не получает`() {
+        val cloud = FakeCloud()
+        fun Phone.seed(micros: Boolean) {
+            exec("INSERT OR REPLACE INTO sync_state (id, applying) VALUES (0, 1)")
+            listOf("cottage_5" to "Творог 5%", "pizza" to "Пицца, в среднем", "rice" to "Рис").forEach { (k, n) ->
+                add("foods", "seedKey" to k, "name" to n, "kcal" to 120.0, *(if (micros) arrayOf("micros" to "ca=164") else emptyArray()))
+            }
+            exec("INSERT OR REPLACE INTO sync_state (id, applying) VALUES (0, 0)")
+            SyncSchema.tables.first { it.name == "foods" }
+        }
+        val b = Phone(cloud, old = true).apply { seed(false) }
+        b.exec("INSERT OR IGNORE INTO sync_rows (tbl, rowKey, uid, updatedAt) SELECT 'foods', CAST(id AS TEXT), 'seed-' || seedKey, 1 FROM foods")
+        b.exec("UPDATE foods SET name = 'Сырники', kcal = 230, isEdited = 1 WHERE seedKey = 'cottage_5'")
+        b.exec("UPDATE foods SET kcal = 115, isEdited = 1 WHERE seedKey = 'pizza'")
+        b.exec("UPDATE foods SET isFavorite = 1 WHERE seedKey = 'rice'")
+        b.sync()
+        val c = Phone(cloud).apply { seed(true) }
+        c.exec("UPDATE foods SET name = 'Пицца с сыром' WHERE seedKey = 'pizza'")
+        c.exec("DELETE FROM sync_rows")
+        c.exec("INSERT INTO sync_rows (tbl, rowKey, uid, updatedAt) SELECT 'foods', CAST(id AS TEXT), 'seed-' || seedKey, 1 FROM foods")
+        c.sync()
+        assertEquals("", c.micros("Сырники"))
+        assertEquals("ca=164", c.one("SELECT micros FROM foods WHERE seedKey = 'pizza'"))
+        assertEquals("ca=164", c.micros("Рис"))
+    }
+
     @Test
     fun `настройку из новой версии старая не трогает и не стирает`() {
         val cloud = FakeCloud()
@@ -250,8 +354,10 @@ class SyncEngineTest {
         new.sync()
         assertEquals("да", new.prefs["new_key"])
         assertEquals(181, new.prefs["height_cm"])
-        // Телефон обновился: настройка наконец приходит.
+        // Телефон обновился: настройка приходит, хотя её с тех пор никто не менял.
         old.unknown = emptySet()
+        old.sync()
+        assertEquals("да", old.prefs["new_key"])
         new.prefs["new_key"] = "нет"
         new.sync()
         old.sync()

@@ -158,13 +158,14 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
 fun LicensesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val texts = remember {
-        listOf("figure.txt", "OFL-SofiaSans.txt").map { name ->
+        listOf("figure.txt", "OFL-SofiaSans.txt", "usda.txt").map { name ->
             context.assets.open("licenses/$name").bufferedReader().use { it.readText().trim() }
         }
     }
     SubScreen("Лицензии", onBack) {
         item { LicenseBlock("Фигура с мышцами", texts[0]) }
         item { LicenseBlock("Шрифты Sofia Sans и Sofia Sans Semi Condensed", texts[1], band = true) }
+        item { LicenseBlock("Состав продуктов", texts[2]) }
     }
 }
 

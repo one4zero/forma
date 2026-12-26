@@ -43,6 +43,17 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1. Thi
 
 Файлы шрифтов взяты из Google Fonts без изменений. Полный текст лицензии Sofia Sans лежит в `app/src/main/assets/licenses/` и попадает в APK, Outfit — в `tools/badges/fonts/`.
 
+## Состав продуктов: USDA и Matvaretabellen
+
+Витамины, минералы и омега-3 в `app/src/main/assets/data/foods.json` (поле `n`) собраны скриптом `tools/nutrients.py`.
+
+- U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, SR Legacy, 2019. fdc.nal.usda.gov. Общественное достояние, CC0 1.0. Продукты подобраны по смыслу, блюда сложены из продуктов с учётом готовки, числа округлены.
+- [Matvaretabellen 2026](https://www.matvaretabellen.no). Norwegian Food Safety Authority. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Отсюда шесть чисел: витамины A и C в говяжьей печени, фолаты и магний в чечевице, витамин D в лососе и скумбрии. Числа не изменены.
+
+Ведомства США и Норвегии не связаны с KuwatUp и не одобряли её.
+
 ## In English
 
 The figure images and 3D mesh in `app/src/main/assets/body/` and the pictures shared from the app are adapted from Écorché (https://github.com/Charleeh/ecorche), CC BY-SA 4.0, based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0. Changes: front and back renders and a light 3D mesh with baked maps; muscles, hands and feet slightly enlarged; structures merged into 19 muscle groups; head, hands and feet smoothed; lighting recomputed; colours added by the app. These images and the mesh are licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). They come as is, without warranties. None of these authors is connected with KuwatUp or endorses it. These terms do not cover the app's code.
+
+Vitamins and minerals of the built-in foods come from USDA FoodData Central, SR Legacy (CC0 1.0), and six values from Matvaretabellen 2026, Norwegian Food Safety Authority, https://www.matvaretabellen.no, CC BY 4.0, unchanged.

@@ -219,7 +219,12 @@ data class FoodEntity(
     @ColumnInfo(defaultValue = "0") val waterPer100: Double = 0.0,
     /** КБЖУ поправлены вручную: обновление встроенной базы их не трогает. */
     @ColumnInfo(defaultValue = "0") val isEdited: Boolean = false,
+    /** Витамины, минералы и омега-3 на 100 г строкой [com.trenapp.domain.MicroText]; пусто — состав неизвестен. */
+    @ColumnInfo(defaultValue = "") val micros: String = "",
 )
+
+/** Состав продукта без остального: читается сразу для всех, и убранных из списка тоже — записи с ними остались в дневнике. */
+data class FoodMicros(val id: Long, val seedKey: String?, val name: String, val category: String, val micros: String)
 
 @Entity(
     tableName = "recipe_ingredients",

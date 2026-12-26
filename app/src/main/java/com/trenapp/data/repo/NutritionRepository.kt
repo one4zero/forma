@@ -11,7 +11,12 @@ import com.trenapp.data.db.WaterEntryEntity
 import com.trenapp.data.db.quietly
 import com.trenapp.data.model.MealType
 import com.trenapp.data.prefs.ProfileStore
+import com.trenapp.domain.FoodDraft
 import com.trenapp.domain.IntakeTiming
+import com.trenapp.domain.Micro
+import com.trenapp.domain.MicroBook
+import com.trenapp.domain.MicroText
+import com.trenapp.domain.SeedFood
 import com.trenapp.domain.Supplement
 import com.trenapp.domain.SupplementDose
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +74,11 @@ class NutritionRepository(
     val allFoods: Flow<List<FoodEntity>> = foods.observeAll()
     val recentFoods: Flow<List<FoodEntity>> = foods.observeRecent()
 
+    /** Витамины всех продуктов, и убранных из списка тоже. */
+    val micros: Flow<List<com.trenapp.data.db.FoodMicros>> = foods.observeMicros()
+
     fun meals(day: Long): Flow<List<MealEntryEntity>> = diary.observeMeals(day)
+    fun mealsBetween(from: Long, to: Long): Flow<List<MealEntryEntity>> = diary.observeMealsBetween(from, to)
     fun totals(day: Long): Flow<DayTotals> = diary.observeTotals(day)
     fun water(day: Long): Flow<Int> = diary.observeWater(day)
     fun drinkWater(day: Long): Flow<Int> = diary.observeDrinkWater(day)
@@ -104,15 +113,27 @@ class NutritionRepository(
                     servingName = o.optString("sn"),
                     servingGrams = o.optDouble("sg", 0.0),
                     waterPer100 = o.optDouble("w", 0.0),
+                    micros = seedMicros(o.optJSONObject("n")),
                 )
                 val existing = foods.bySeedKey(key)
                 if (existing == null) {
                     foods.insert(entity)
                 } else if (existing.isEdited) {
-                    // КБЖУ поправлены вручную по этикетке: оставляем как есть, только дописываем клетчатку, если её не было.
-                    if (addFiber && existing.fiber == 0.0 && entity.fiber > 0) foods.update(existing.copy(fiber = entity.fiber))
+                    // КБЖУ поправлены вручную по этикетке: оставляем как есть, только дописываем то, чего не было.
+                    foods.update(
+                        existing.copy(
+                            fiber = if (addFiber && existing.fiber == 0.0) entity.fiber else existing.fiber,
+                            micros = existing.micros.ifEmpty { if (sameFood(existing, entity)) entity.micros else "" },
+                        ),
+                    )
                 } else {
-                    foods.update(entity.copy(id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived))
+                    foods.update(
+                        entity.copy(
+                            id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived,
+                            // Состав, который зависит от марки, человек мог внести сам.
+                            micros = entity.micros.ifEmpty { existing.micros },
+                        ),
+                    )
                 }
             }
             // Записи, сделанные до клетчатки, получают её из продукта.
@@ -120,6 +141,43 @@ class NutritionRepository(
         }
         store.setFoodSeedVersion(version)
     }
+
+    /** Витамины продукта, какими их даёт база. */
+    private suspend fun seedMicrosOf(key: String): String = withContext(Dispatchers.IO) {
+        val items = JSONObject(context.assets.open(SEED_PATH).bufferedReader().use { it.readText() }).getJSONArray("foods")
+        seedMicros((0 until items.length()).map(items::getJSONObject).firstOrNull { it.getString("key") == key }?.optJSONObject("n"))
+    }
+
+    private fun seedMicros(o: JSONObject?): String {
+        if (o == null) return ""
+        return MicroText.write(Micro.entries.filter { o.has(it.code) }.associateWith { o.getDouble(it.code) })
+    }
+
+    /**
+     * Дописывает витамины продуктам с теми же названиями, КБЖУ не трогает.
+     * @return сколько продуктов получили витамины
+     */
+    suspend fun addMicros(drafts: List<FoodDraft>): Int {
+        val found = drafts.filter { it.micros.isNotEmpty() }.associateBy { searchKey(it.name.trim()) }
+        if (found.isEmpty()) return 0
+        // Только тем, у кого витаминов нет: у продукта базы с таким же названием цифры из таблиц, они точнее ответа ИИ.
+        val match = foods.all().filter { it.micros.isBlank() }.mapNotNull { f ->
+            found[searchKey(f.name.trim())]?.let { f.copy(micros = MicroText.write(it.micros)) }
+        }
+        match.forEach { foods.update(it) }
+        return match.distinctBy { searchKey(it.name.trim()) }.size
+    }
+
+    /**
+     * Продукты без витаминов: сначала съеденные [eaten], за ними остальные свои. Больше тридцати ИИ за раз считает небрежно.
+     * Капсул в списке нет: сколько в них чего, написано на банке, а ИИ это только придумает.
+     */
+    suspend fun withoutMicros(eaten: List<Long>): List<FoodEntity> = foods.all()
+        .filter { it.micros.isBlank() && it.category != MicroBook.SPORT && (it.id in eaten || (it.isCustom && !it.isArchived)) }
+        .filter { Supplement.detect(it.name)?.isCapsule != true }
+        .distinctBy { searchKey(it.name.trim()) }
+        .sortedWith(compareBy({ it.id !in eaten }, { it.name }))
+        .take(30)
 
     suspend fun food(id: Long): FoodEntity? = foods.get(id)
     suspend fun foodByKey(key: String): FoodEntity? = foods.bySeedKey(key)
@@ -135,6 +193,7 @@ class NutritionRepository(
         servingGrams: Double,
         isDrink: Boolean = false,
         fiber: Double = 0.0,
+        micros: Map<Micro, Double> = emptyMap(),
     ): Long = foods.insert(
         FoodEntity(
             name = name.trim(),
@@ -149,6 +208,7 @@ class NutritionRepository(
             isCustom = true,
             // У напитка вода — всё, что не белки, жиры и углеводы.
             waterPer100 = if (isDrink) (100.0 - protein - fat - carbs).coerceIn(0.0, 100.0) else 0.0,
+            micros = MicroText.write(micros),
         ),
     )
 
@@ -166,6 +226,8 @@ class NutritionRepository(
         fiber: Double,
         pieceGrams: Double?,
         isDrink: Boolean,
+        /** Новые витамины заменяют прежние; те, о которых здесь ни слова, остаются. */
+        micros: Map<Micro, Double> = emptyMap(),
     ) {
         val f = foods.get(id) ?: return
         val water = when {
@@ -173,6 +235,9 @@ class NutritionRepository(
             f.waterPer100 > 0 -> f.waterPer100
             else -> (100.0 - protein - fat - carbs).coerceIn(0.0, 100.0)
         }
+        // Из продукта базы сделали другой: витамины прежнего ему не подходят. Внесённые человеком остаются.
+        val other = f.seedKey != null && f.name != name.trim() && f.micros.isNotEmpty() && f.micros == seedMicrosOf(f.seedKey)
+        val known = if (other) emptyMap() else MicroText.read(f.micros)
         foods.update(
             f.copy(
                 name = name.trim(),
@@ -184,6 +249,7 @@ class NutritionRepository(
                 servingName = if (pieceGrams == null) "" else f.servingName.ifBlank { "1 шт" },
                 servingGrams = pieceGrams ?: 0.0,
                 waterPer100 = water,
+                micros = MicroText.write(known + micros),
                 isEdited = f.isEdited || f.seedKey != null,
             ),
         )
@@ -381,6 +447,9 @@ class NutritionRepository(
         /** Версия foods.json, в которой у продуктов появилась клетчатка. */
         private const val FIBER_SEED_VERSION = 3
         const val CUSTOM_CATEGORY = "Мои продукты"
+
+        /** Человек поправил цифры по этикетке, а не сделал из продукта базы другой: витамины базы ему подходят. */
+        internal fun sameFood(edited: FoodEntity, seed: FoodEntity): Boolean = SeedFood.same(edited.name, edited.kcal, seed.name, seed.kcal)
         val CATEGORY_ORDER = listOf(
             CUSTOM_CATEGORY, "Мясо и птица", "Рыба и морепродукты", "Яйца и молочное", "Крупы и гарниры", "Хлеб",
             "Овощи", "Фрукты и ягоды", "Орехи и семена", "Спортивное питание", "Готовые блюда",

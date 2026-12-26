@@ -133,10 +133,10 @@ fun rememberMealPlan(day: Long): MealPlan {
     }
 }
 
-/** «Питание» из двух разделов: дневник и что съесть под остаток нормы. */
+/** «Питание» из трёх разделов: дневник, что съесть под остаток нормы и витамины с минералами. */
 @Composable
 fun NutritionScreen(
-    /** 0 — дневник, 1 — что съесть. */
+    /** 0 — дневник, 1 — что съесть, 2 — нутриенты. */
     section: Int,
     onSection: (Int) -> Unit,
     onAddFood: (MealType, Long) -> Unit,
@@ -145,14 +145,31 @@ fun NutritionScreen(
     openDay: Long?,
     onDayShown: () -> Unit,
 ) {
-    com.trenapp.ui.components.SectionPages(listOf("Дневник", "Что съесть"), section, onSection) { page ->
-        if (page == 0) Diary(onAddFood, onOpenFasting, openDay, onDayShown) else FoodAdvicePage()
+    val clock = com.trenapp.ui.screens.fasting.rememberNow()
+    val today = clock.toLocalDate().toEpochDay()
+    // День один на «Дневник» и «Нутриенты»: посмотрели вчера в одном — вчера и в другом.
+    var day by rememberSaveable { mutableLongStateOf(today) }
+    // Наступил новый день, а открыт был «сегодня»: переходим на новый, иначе завтрак запишется во вчера.
+    var knownToday by rememberSaveable { mutableLongStateOf(today) }
+    if (knownToday != today) {
+        if (day == knownToday) day = today
+        knownToday = today
+    }
+    com.trenapp.ui.components.SectionPages(listOf("Дневник", "Что съесть", "Нутриенты"), section, onSection) { page ->
+        when (page) {
+            0 -> Diary(day, { day = it }, clock, onAddFood, onOpenFasting, openDay, onDayShown)
+            1 -> FoodAdvicePage()
+            else -> NutrientsPage(day, today) { day = it }
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Diary(
+    day: Long,
+    onDay: (Long) -> Unit,
+    clock: java.time.LocalDateTime,
     onAddFood: (MealType, Long) -> Unit,
     onOpenFasting: () -> Unit,
     openDay: Long?,
@@ -162,19 +179,11 @@ private fun Diary(
     val repo = container.nutrition
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val t = NutritionCalculator.targets(profile)
-    val clock = com.trenapp.ui.screens.fasting.rememberNow()
     val today = clock.toLocalDate().toEpochDay()
-    var day by rememberSaveable { mutableLongStateOf(today) }
-    // Наступил новый день, а открыт был «сегодня»: переходим на новый, иначе завтрак запишется во вчера.
-    var knownToday by rememberSaveable { mutableLongStateOf(today) }
-    if (knownToday != today) {
-        if (day == knownToday) day = today
-        knownToday = today
-    }
     val list = rememberLazyListState()
     LaunchedEffect(openDay) {
         if (openDay != null) {
-            day = openDay.coerceAtMost(today)
+            onDay(openDay.coerceAtMost(today))
             // Дата стоит первой строкой: без прокрутки наверх не видно, чей это дневник.
             list.scrollToItem(0)
             onDayShown()
@@ -207,31 +216,14 @@ private fun Diary(
     val addTo: (MealType) -> Unit = { meal -> if (meal == MealType.SUPPLEMENTS) supplementsSheet = true else onAddFood(meal, day) }
     val edit: (MealEntryEntity) -> Unit = { e -> if (e.mealType == MealType.SUPPLEMENTS.name) supplementEditing = e else editing = e }
 
-    if (picking) DayPicker(day, today, t.kcal, { day = it }, { picking = false })
+    if (picking) DayPicker(day, today, t.kcal, onDay, { picking = false })
     if (loadedMeals != null) LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
         contentPadding = PaddingValues(start = PagePad, end = PagePad, bottom = listEnd()),
     ) {
         item(key = "day") {
-            Row(Modifier.padding(top = if (Look.flat) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).bleedStart(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { picking = true }) {
-                        Icon(Icons.Rounded.CalendarMonth, contentDescription = "Выбрать день", tint = Palette.Ivory, modifier = Modifier.size(22.dp))
-                    }
-                    IconButton(onClick = { day -= 1 }) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий день", tint = Palette.Ivory)
-                    }
-                    OneLine(shortDay(day, today), MaterialTheme.typography.titleLarge, Palette.Ivory, Modifier.weight(1f, fill = false))
-                    IconButton(onClick = { if (day < today) day += 1 }, enabled = day < today) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = "Следующий день",
-                            tint = if (day < today) Palette.Ivory else Palette.CardHighest,
-                        )
-                    }
-                }
-            }
+            DateRow(shortDay(day, today), day < today, { picking = true }, { onDay(day + it) })
         }
         if (fastDay) {
             item(key = "fast") {
@@ -452,7 +444,7 @@ private fun Diary(
 }
 
 /** «Сегодня», «Вчера», «21 декабря». */
-private fun shortDay(epochDay: Long, today: Long): String = when (epochDay) {
+internal fun shortDay(epochDay: Long, today: Long): String = when (epochDay) {
     today -> "Сегодня"
     today - 1 -> "Вчера"
     else -> LocalDate.ofEpochDay(epochDay).format(dayFormat)
@@ -604,7 +596,7 @@ internal fun diaryMeals(plan: MealPlan, meals: List<MealEntryEntity>): List<Meal
     return MealType.entries.filter { it in plan.meals || it == MealType.SUPPLEMENTS || it in used }
 }
 
-private fun diaryTitle(meal: MealType, plan: MealPlan): String = if (meal == MealType.SUPPLEMENTS) "Спортпит" else plan.title(meal)
+internal fun diaryTitle(meal: MealType, plan: MealPlan): String = if (meal == MealType.SUPPLEMENTS) "Спортпит" else plan.title(meal)
 
 /**
  * Следит за нормами сегодняшнего дня и возвращает те, что достигнуты только что. Уже отмеченные помнит
@@ -638,7 +630,7 @@ private fun rememberGoalBurst(today: Long): Set<DayGoal> {
 }
 
 /** Сдвигает начало строки за поле страницы: у стрелки свои пустые края, и без сдвига она стояла бы правее текста. */
-private fun Modifier.bleedStart(by: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleedStart(by: Dp): Modifier = layout { measurable, constraints ->
     val e = by.roundToPx()
     val p = measurable.measure(constraints.offset(horizontal = e))
     layout((p.width - e).coerceAtLeast(0), p.height) { p.place(-e, 0) }

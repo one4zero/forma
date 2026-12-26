@@ -17,9 +17,11 @@ object DaySources {
         entries: List<MealEntryEntity>,
         mealTitle: (MealEntryEntity) -> String,
         withGrams: Boolean = true,
+        /** Меньше этого на экране был бы «0»: у витаминов числа мельче, чем у белка. */
+        min: Double = MIN,
         value: (MealEntryEntity) -> Double,
     ): List<DaySource> = entries
-        .filter { value(it) >= MIN }
+        .filter { value(it) >= min }
         .groupBy { it.name.trim().lowercase() }
         .values
         .map { same ->
@@ -30,6 +32,22 @@ object DaySources {
         }
         .sortedByDescending { it.value }
 
+    /**
+     * То же за несколько дней: сколько продукт даёт в среднем за день и сколько дней его ели.
+     * @param days по скольким дням среднее, в том числе по тем, где продукта не было
+     */
+    fun average(entries: List<MealEntryEntity>, days: Int, min: Double, value: (MealEntryEntity) -> Double): List<DaySource> = entries
+        .groupBy { if (it.supplement.isEmpty()) it.name.trim().lowercase() else it.supplement }
+        .values
+        .map { same ->
+            val n = same.map { it.epochDay }.distinct().size
+            // Доза у добавки в названии, а она могла меняться: пишем просто «Витамин D».
+            val name = Supplement.byName(same.first().supplement)?.title ?: same.first().name.trim()
+            DaySource(name, "$n ${ruPlural(n, "день", "дня", "дней")} из $days", same.sumOf(value) / days.coerceAtLeast(1))
+        }
+        .filter { it.value >= min }
+        .sortedByDescending { it.value }
+
     /** Вода дня: отмеченная кнопкой одной строкой и напитки из дневника. */
     fun water(entries: List<MealEntryEntity>, plainMl: Int, mealTitle: (MealEntryEntity) -> String): List<DaySource> {
         val drinks = of(entries, mealTitle, withGrams = false) { it.waterMl }
@@ -37,6 +55,5 @@ object DaySources {
         return (plain + drinks).sortedByDescending { it.value }
     }
 
-    /** Меньше этого на экране было бы «0». */
     private const val MIN = 0.05
 }

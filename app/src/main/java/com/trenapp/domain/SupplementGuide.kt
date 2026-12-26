@@ -9,7 +9,7 @@ data class IntakeGuide(val dose: String, val text: String)
 
 object SupplementGuide {
     /** Работают, только если принимать каждый день: о пропуске таких напоминаем. */
-    val DAILY = listOf(Supplement.CREATINE, Supplement.OMEGA3, Supplement.VITAMIN_D)
+    val DAILY = listOf(Supplement.CREATINE, Supplement.OMEGA3, Supplement.VITAMIN_D) + Supplement.VITAMINS
 
     /** Больше этого креатина в день смысла нет, г. */
     const val CREATINE_ENOUGH = 5
@@ -33,7 +33,7 @@ object SupplementGuide {
         if (due.isEmpty()) null else "Сегодня ещё не приняли: " + due.joinToString(", ") { it.inText }
 
     private val Supplement.inText: String
-        get() = if (this == Supplement.VITAMIN_D) "витамин D" else title.lowercase()
+        get() = title.replaceFirstChar { it.lowercase() }
 
     /**
      * @param proteinLeft сколько белка осталось до нормы в этот день, г
@@ -70,13 +70,30 @@ object SupplementGuide {
             )
             Supplement.ISOTONIC -> IntakeGuide("Для кардио дольше часа", "На обычной силовой хватает воды.")
             Supplement.OMEGA3 -> IntakeGuide(
-                "1–2 г EPA и DHA в день",
-                "Вместе с едой. Смотрите сумму EPA и DHA на этикетке, а не вес капсулы. Если едите жирную рыбу дважды в неделю, не нужна.",
+                "250–500 мг EPA и DHA в день",
+                "Вместе с едой. Смотрите сумму EPA и DHA на этикетке, а не вес капсулы. Если едите жирную рыбу дважды в неделю, не нужна. " +
+                    "При болезнях сердца сначала спросите врача.",
             )
-            Supplement.VITAMIN_D -> IntakeGuide("1000–2000 МЕ в день", "С едой, где есть жир. Точнее дозу подскажет анализ на 25(OH)D.")
+            Supplement.VITAMIN_D -> IntakeGuide(
+                "${vitaminD(profile)}–2000 МЕ в день",
+                "С едой, где есть жир. ${vitaminD(profile)} МЕ — норма на день. Больше — после анализа на 25(OH)D или по совету врача.",
+            )
+            Supplement.MULTIVITAMIN -> IntakeGuide(
+                "Одна таблетка в день", "Полезны, когда еда однообразная или калорий мало. Обычную еду не заменяют.",
+            )
+            Supplement.MAGNESIUM -> IntakeGuide(
+                "100–250 мг в день", "Если редко едите крупы, орехи и зелень. Больше 250 мг в добавках может слабить. При болезнях почек только после врача.",
+            )
+            Supplement.ZINC -> IntakeGuide("До 15 мг в день", "Вместе с едой. Долго принимать больше 25 мг не стоит: мешает усваивать медь.")
+            Supplement.IRON -> IntakeGuide("Только по анализу", "Лишнее железо вредно. Сначала сдайте ферритин, дозу подберёт врач.")
+            Supplement.CALCIUM -> IntakeGuide("До 500 мг за раз", "Если мало сыра, творога и молока. Не вместе с железом: мешает ему усвоиться.")
+            Supplement.VITAMIN_C -> IntakeGuide("100–200 мг в день", "Обычно хватает овощей и фруктов. Большие дозы от простуды не защищают.")
         }
         return if (fastDay && s in DAILY) guide.copy(text = guide.text + " В пост — после заката, вместе с едой.") else guide
     }
+
+    /** Норма витамина D в МЕ: после 65 лет она больше. */
+    fun vitaminD(profile: UserProfile): Int = Micro.D.shown(Micro.D.norm(profile)).roundToInt()
 
     /** Граммы креатина в записи дневника; порцию из базы продуктов по весу не разобрать, считаем её обычной. */
     fun creatineGrams(name: String, grams: Double): Int =

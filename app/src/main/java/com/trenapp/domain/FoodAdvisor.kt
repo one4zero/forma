@@ -79,7 +79,6 @@ object FoodAdvisor {
         add(listOf("chicken_breast_boiled", "chicken_breast_raw", "chicken_breast_grilled"), Spec("chicken", FoodRole.PROTEIN, 100.0, 250.0))
         add(listOf("turkey_breast_raw"), Spec("turkey", FoodRole.PROTEIN, 100.0, 250.0))
         add(listOf("beef_lean_raw"), Spec("beef", FoodRole.PROTEIN, 100.0, 220.0))
-        add(listOf("pork_tenderloin_raw"), Spec("pork", FoodRole.PROTEIN, 100.0, 220.0))
         add(listOf("cod_raw", "pollock_raw", "hake_raw"), Spec("whitefish", FoodRole.PROTEIN, 120.0, 300.0))
         add(listOf("tuna_canned"), Spec("tuna", FoodRole.PROTEIN, 65.0, 185.0))
         add(listOf("shrimp_boiled"), Spec("shrimp", FoodRole.PROTEIN, 100.0, 250.0))

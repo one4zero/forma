@@ -62,6 +62,10 @@ class AccountStore(context: Context) : SyncMemory {
         get() = prefs.getString("cursor", null)
         set(v) = prefs.edit().putString("cursor", v).apply()
 
+    override var format: String
+        get() = prefs.getString("format", "").orEmpty()
+        set(v) = prefs.edit().putString("format", v).apply()
+
     override var settings: Map<String, WireRow>
         get() = prefs.getString("settings", null)?.let { s ->
             runCatching {

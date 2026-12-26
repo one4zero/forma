@@ -161,7 +161,7 @@ class Fixes136Test {
         assertTrue("Куриное филе, варёное" in find("куриное филе вареное"))
         listOf(
             "курица" to "Куриное филе, сырое", "индейка" to "Филе индейки, сырое", "яйца" to "Яйцо куриное", "помидоры" to "Помидор",
-            "огурцы" to "Огурец", "орехи" to "Грецкий орех", "картошка" to "Картофель, варёный", "свинина" to "Свиная вырезка, сырая",
+            "огурцы" to "Огурец", "орехи" to "Грецкий орех", "картошка" to "Картофель, варёный",
             "бананы" to "Банан", "говядина" to "Говядина постная, сырая", "курица вареная" to "Куриное филе, варёное",
         ).forEach { (q, name) -> assertTrue("$q: ${find(q)}", name in find(q)) }
         assertFalse("Курага" in find("курица"))
@@ -169,7 +169,7 @@ class Fixes136Test {
             .forEach { (q, name) -> assertTrue("$q: ${find(q)}", name in find(q)) }
         listOf("гречку", "гречки", "греча").forEach { q -> assertTrue("$q: ${find(q)}", find(q).isNotEmpty() && find(q).all { it.startsWith("Гречка") }) }
         // Похожее начало — ещё не та еда.
-        listOf("варенье", "сало", "суши", "сырок", "морс").forEach { q -> assertTrue("$q: ${find(q)}", find(q).isEmpty()) }
+        listOf("варенье", "сало", "свинина", "пиво", "суши", "сырок", "морс").forEach { q -> assertTrue("$q: ${find(q)}", find(q).isEmpty()) }
         assertEquals(2, WordSearch.rank("куриные грудки", "Куриная грудка"))
         // По названию нет, но есть такая категория.
         assertTrue("Лосось, сырой" in find("рыба"))

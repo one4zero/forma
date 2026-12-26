@@ -229,10 +229,13 @@ fun FoodSearchScreen(meal: MealType, openedDay: Long, onBack: () -> Unit, onAdde
                         // Свой продукт с тем же названием обновляется, а не дублируется.
                         val same = foods.firstOrNull { it.isCustom && it.name.equals(d.name, ignoreCase = true) }
                         val id = if (same != null) {
-                            repo.updateFood(same.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams ?: same.servingGrams.takeIf { it > 0 }, d.drink)
+                            repo.updateFood(same.id, d.name, d.kcal, d.protein, d.fat, d.carbs, d.fiber, d.pieceGrams ?: same.servingGrams.takeIf { it > 0 }, d.drink, d.micros)
                             same.id
                         } else {
-                            repo.createFood(d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) "1 шт" else "", d.pieceGrams ?: 0.0, isDrink = d.drink, fiber = d.fiber)
+                            repo.createFood(
+                                d.name, d.kcal, d.protein, d.fat, d.carbs, if (d.pieceGrams != null) "1 шт" else "", d.pieceGrams ?: 0.0,
+                                isDrink = d.drink, fiber = d.fiber, micros = d.micros,
+                            )
                         }
                         lastId = id
                         val grams = d.grams
@@ -304,8 +307,8 @@ private fun FoodRow(f: FoodEntity, onEdit: () -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** 50 продуктам (больше за раз не берём) хватает с запасом. */
-private const val MAX_JSON = 50_000
+/** 50 продуктам (больше за раз не берём) с витаминами хватает с запасом. */
+internal const val MAX_JSON = 100_000
 
 /**
  * Свой продукт или правка продукта. При создании есть переключатель «Вручную / JSON»:
@@ -431,19 +434,27 @@ private fun FoodFormDialog(
                     is FoodJsonResult.Error -> Text(r.message, style = MaterialTheme.typography.bodySmall, color = Palette.Fat)
                     is FoodJsonResult.Ok -> {
                         val logged = r.foods.count { it.grams != null }
+                        val rich = r.foods.count { it.micros.isNotEmpty() }
                         Text(
                             buildString {
                                 append(r.foods.joinToString(", ") { it.name })
                                 if (logged > 0) append(". В «$mealTitle» запишется: $logged")
+                                append(
+                                    when (rich) {
+                                        0 -> ". Витаминов нет"
+                                        r.foods.size -> ". С витаминами"
+                                        else -> ". С витаминами: $rich"
+                                    },
+                                )
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = Palette.TextSecondary,
-                            maxLines = 3,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     null -> Text(
-                        "«Копировать» — шаблон с просьбой посчитать КБЖУ: отправьте его ИИ вместе с фото или списком еды и вставьте ответ. Можно сразу несколько продуктов.",
+                        "«Копировать» — шаблон с просьбой посчитать КБЖУ, витамины и минералы: отправьте его ИИ вместе с фото или списком еды и вставьте ответ. Можно сразу несколько продуктов.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                     )

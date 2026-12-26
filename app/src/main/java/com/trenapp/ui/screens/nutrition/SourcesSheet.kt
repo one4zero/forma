@@ -20,9 +20,21 @@ import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.theme.Palette
 import kotlin.math.roundToInt
 
-/** Из чего набралось число дня: продукты по вкладу, больший сверху. */
+/**
+ * Из чего набралось число дня: продукты по вкладу, больший сверху.
+ * @param amount как написать вклад вместе с единицей; [hint] — строка под списком
+ */
 @Composable
-fun SourcesSheet(title: String, summary: String, unit: String, sources: List<DaySource>, empty: String, onDismiss: () -> Unit) {
+fun SourcesSheet(
+    title: String,
+    summary: String,
+    unit: String,
+    sources: List<DaySource>,
+    empty: String,
+    onDismiss: () -> Unit,
+    amount: (Double) -> String = { "${rounded(it)} $unit" },
+    hint: String? = null,
+) {
     AppSheet(onDismiss) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
         Text(summary, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
@@ -43,16 +55,20 @@ fun SourcesSheet(title: String, summary: String, unit: String, sources: List<Day
                     Text(s.note, style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("${amount(s.value)} $unit", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
+                    Text(amount(s.value), style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
                     Text(share(s.value, total), style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
                 }
             }
+        }
+        if (hint != null) {
+            Hairline()
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }
 
 /** Мелкие числа с десятыми, иначе вместо 0,4 г стоял бы ноль. */
-private fun amount(v: Double): String = if (v < 10) fmt1(v) else "${v.roundToInt()}"
+private fun rounded(v: Double): String = if (v < 10) fmt1(v) else "${v.roundToInt()}"
 
 internal fun share(value: Double, total: Double): String {
     val p = if (total > 0) (value * 100 / total).roundToInt() else 0

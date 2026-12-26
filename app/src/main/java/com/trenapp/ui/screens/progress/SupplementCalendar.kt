@@ -61,9 +61,9 @@ data class IntakeItem(
 }
 
 /** Какая это добавка: известная — по виду, своя — по названию. */
-fun MealEntryEntity.intakeKey(): String = supplement.ifBlank { "food:$name" }
+fun MealEntryEntity.intakeKey(): String = supplement.ifBlank { Supplement.detect(name)?.name ?: "food:$name" }
 
-fun MealEntryEntity.intakeTitle(): String = Supplement.byName(supplement)?.title ?: name
+fun MealEntryEntity.intakeTitle(): String = (Supplement.byName(supplement) ?: Supplement.detect(name))?.title ?: name
 
 /** Добавка, которую принимали в этом месяце, и сколько раз. */
 data class IntakeKind(val key: String, val title: String, val count: Int)

@@ -1,6 +1,7 @@
 package com.trenapp.data.sync
 
 import com.trenapp.data.db.SyncSchema
+import com.trenapp.domain.SeedFood
 import com.trenapp.domain.StepKind
 import org.json.JSONObject
 
@@ -47,6 +48,9 @@ class SyncStore(private val sql: SyncSql) {
     private fun columnsOf(table: String): List<String> = columns.getOrPut(table) {
         sql.query("PRAGMA table_info($table)").map { it["name"] as String }.filter { it != "id" }
     }
+
+    /** Столбцы, которые уходят на сервер: по ним видно, что приложение обновилось и понимает больше. */
+    fun format(): String = TABLES.joinToString(";") { t -> t.name + ":" + columnsOf(t.name).sorted().joinToString(",") }.hashCode().toString()
 
     /** Вход под другим аккаунтом или восстановленная копия: что было отправлено, неизвестно. */
     fun resetSent() = sql.exec("UPDATE sync_rows SET syncedAt = 0, part = ''")
@@ -124,7 +128,11 @@ class SyncStore(private val sql: SyncSql) {
                 sql.exec("UPDATE sync_rows SET deleted = 1, updatedAt = ?, syncedAt = ? WHERE tbl = ? AND uid = ?", row.at, row.at, t.name, uid)
                 return !gone
             }
-            val values = toLocal(t, row.value, fresh = gone) ?: return false
+            val came = toLocal(t, row.value, fresh = gone) ?: return false
+            // Правку сделала старая версия, которая о витаминах не знает.
+            val before = if (t.name == "foods" && !gone && !row.value.has(MICROS)) sql.query("SELECT * FROM foods WHERE id = ?", id).firstOrNull() else null
+            val other = before != null && before["seedKey"] != null && !sameFood(before, came)
+            val values = if (other) came + (MICROS to "") else came
             if (gone) {
                 if (t.parent == null) revived += part
                 val new = insert(t, values)
@@ -137,6 +145,10 @@ class SyncStore(private val sql: SyncSql) {
                     sql.exec("UPDATE ${t.name} SET ${values.keys.joinToString { "`$it` = ?" }} WHERE id = ?", *values.values.toTypedArray(), id)
                 }
                 sql.exec("UPDATE sync_rows SET updatedAt = ?, syncedAt = ? WHERE tbl = ? AND uid = ?", row.at, row.at, t.name, uid)
+                // На сервере витаминов больше нет, а здесь они есть: возвращаем.
+                if (before != null && !other && before[MICROS] != "") {
+                    sql.exec("UPDATE sync_rows SET ${SyncSchema.TOUCH} WHERE tbl = 'foods' AND uid = ?", uid)
+                }
             }
             return false
         }
@@ -149,6 +161,12 @@ class SyncStore(private val sql: SyncSql) {
         )
         return false
     }
+
+    /** Из продукта базы сделали другой: витамины прежнего ему не подходят. */
+    private fun sameFood(before: Map<String, Any?>, now: Map<String, Any?>): Boolean = SeedFood.same(
+        before["name"] as String, (before["kcal"] as Number).toDouble(),
+        (now["name"] ?: before["name"]) as String, ((now["kcal"] ?: before["kcal"]) as Number).toDouble(),
+    )
 
     private fun insert(t: Table, values: Map<String, Any?>): Long = sql.insert(
         "INSERT INTO ${t.name} (${values.keys.joinToString { "`$it`" }}) VALUES (${values.keys.joinToString { "?" }})",
@@ -283,6 +301,8 @@ class SyncStore(private val sql: SyncSql) {
     }
 
     companion object {
+        private const val MICROS = "micros"
+
         private fun uid(table: String, id: String) = "(SELECT k.uid FROM sync_rows k WHERE k.tbl = '$table' AND k.rowKey = CAST($id AS TEXT))"
 
         /** Начала номеров документов, от того, на что ссылаются, к тому, что ссылается. */

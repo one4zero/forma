@@ -12,6 +12,9 @@ interface SyncMemory {
 
     /** Настройки, согласованные с сервером. */
     var settings: Map<String, WireRow>
+
+    /** [SyncHome.format] при последнем обмене; пусто — обменов ещё не было или приложение было старым. */
+    var format: String
 }
 
 /** База и настройки телефона. */
@@ -25,6 +28,9 @@ interface SyncHome {
 
     /** Есть ли здесь такая настройка. Другой телефон мог обновиться раньше: незнакомое не трогаем и не стираем. */
     fun knows(key: String, value: Any?): Boolean = true
+
+    /** Что понимает эта версия приложения: столбцы и настройки. Меняется, когда их становится больше. */
+    suspend fun format(): String = tx { it.format() }
 
     /** Записи пришли: привести в порядок то, что из них выводится. */
     suspend fun arrived() = Unit
@@ -50,16 +56,24 @@ class SyncEngine(
             memory.settings = emptyMap()
             memory.owner = s.uid
         }
-        if (pull(s)) home.arrived()
+        // Старая версия пропускала то, чего не знала, а записи считала принятыми: после обновления читаем всё ещё раз.
+        val format = home.format()
+        val again = memory.format != format
+        if (again) home.tx { it.resetSent() }
+        if (pull(s, again)) home.arrived()
+        memory.format = format
         if (push(s)) home.arrived()
         return s
     }
 
-    /** @return что-то пришло */
-    private suspend fun pull(s: Session): Boolean {
+    /**
+     * @param all не только новое
+     * @return что-то пришло
+     */
+    private suspend fun pull(s: Session, all: Boolean): Boolean {
         val cursor = memory.cursor
         // Документы с разных телефонов могут появиться не по порядку времени: берём с запасом, повтор безвреден.
-        val since = cursor?.let { Instant.parse(it).minusSeconds(60).toString() }
+        val since = cursor?.takeUnless { all }?.let { Instant.parse(it).minusSeconds(60).toString() }
         val docs = ArrayList<CloudDoc>()
         while (true) {
             val page = cloud.changed(s, since, docs.lastOrNull())

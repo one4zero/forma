@@ -71,7 +71,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "trenapp.db"
-        const val VERSION = 10
+        const val VERSION = 11
 
         /** 1 → 2: вода в напитках и в записях дневника. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -190,6 +190,13 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = SYNC_TABLES.forEach(db::execSQL)
         }
 
+        /** Витамины и минералы у продуктов. Встроенные получают их при загрузке новой базы продуктов. */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(MICROS_COLUMN)
+        }
+
+        internal const val MICROS_COLUMN = "ALTER TABLE foods ADD COLUMN micros TEXT NOT NULL DEFAULT ''"
+
         internal val SYNC_TABLES = listOf(
             "CREATE TABLE IF NOT EXISTS `sync_rows` (`tbl` TEXT NOT NULL, `rowKey` TEXT NOT NULL, `uid` TEXT NOT NULL, " +
                 "`updatedAt` INTEGER NOT NULL, `syncedAt` INTEGER NOT NULL DEFAULT 0, `deleted` INTEGER NOT NULL DEFAULT 0, `part` TEXT NOT NULL DEFAULT '', " +
@@ -207,7 +214,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** @param name другое имя — для пробы: открывается ли файл резервной копии */
         fun create(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) = SyncSchema.install(db)
                 })

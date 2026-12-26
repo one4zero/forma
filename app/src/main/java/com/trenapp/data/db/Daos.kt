@@ -449,18 +449,25 @@ interface BodyMetricDao {
 
 @Dao
 interface FoodDao {
-    @Query("SELECT * FROM foods WHERE isArchived = 0 ORDER BY name")
+    /** Свинину и пиво из встроенной базы убрали: в списке их нет, а записи в дневнике с ними остаются. */
+    @Query("SELECT * FROM foods WHERE isArchived = 0 AND NOT ($GONE) ORDER BY name")
     fun observeAll(): Flow<List<FoodEntity>>
 
     @Query(
         "SELECT f.* FROM foods f JOIN (SELECT foodId, MAX(createdAt) AS lastAt FROM meal_entries " +
             "WHERE foodId IS NOT NULL GROUP BY foodId) m ON m.foodId = f.id " +
-            "WHERE f.isArchived = 0 ORDER BY m.lastAt DESC LIMIT 12",
+            "WHERE f.isArchived = 0 AND NOT ($GONE) ORDER BY m.lastAt DESC LIMIT 12",
     )
     fun observeRecent(): Flow<List<FoodEntity>>
 
     @Query("SELECT * FROM foods WHERE seedKey = :key")
     suspend fun bySeedKey(key: String): FoodEntity?
+
+    @Query("SELECT * FROM foods")
+    suspend fun all(): List<FoodEntity>
+
+    @Query("SELECT id, seedKey, name, category, micros FROM foods")
+    fun observeMicros(): Flow<List<FoodMicros>>
 
     @Query("SELECT COUNT(*) FROM foods WHERE seedKey IS NOT NULL")
     suspend fun seededCount(): Int
@@ -473,6 +480,11 @@ interface FoodDao {
 
     @Update
     suspend fun update(f: FoodEntity)
+
+    companion object {
+        /** По названию, а не только по ключу: переименованный продукт человек сделал своим. */
+        const val GONE = "seedKey IS NOT NULL AND name IN ('Свиная вырезка, сырая', 'Пиво светлое')"
+    }
 }
 
 data class FoodUse(val foodId: Long, val times: Int)
@@ -555,6 +567,9 @@ interface DiaryDao {
 
     @Query("SELECT * FROM meal_entries WHERE id = :id")
     suspend fun getMeal(id: Long): MealEntryEntity?
+
+    @Query("SELECT * FROM meal_entries WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay, createdAt")
+    fun observeMealsBetween(from: Long, to: Long): Flow<List<MealEntryEntity>>
 
     @Query("SELECT * FROM meal_entries WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay, createdAt")
     suspend fun mealsBetween(from: Long, to: Long): List<MealEntryEntity>

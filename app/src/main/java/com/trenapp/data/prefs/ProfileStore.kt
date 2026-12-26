@@ -123,6 +123,9 @@ class ProfileStore(private val context: Context) {
         p.asMap().entries.filter { it.key.name in shared || it.key.name.startsWith(DOSE) }.associate { it.key.name to it.value }
     }.distinctUntilChanged()
 
+    /** Меняется, когда приложение начинает понимать новые настройки. */
+    val syncedKeys: String get() = shared.keys.sorted().hashCode().toString()
+
     /** Знакомая ли это настройка и того ли она вида: значение не того вида уронило бы приложение при чтении. */
     fun isSynced(key: String, value: Any?): Boolean {
         val k = shared[key]

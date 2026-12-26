@@ -92,7 +92,28 @@ class SyncSchemaTest {
         val sync = create(10).filter { "sync_" in it }
         assertEquals(AppDatabase.SYNC_TABLES.toSet(), sync.toSet())
         assertEquals(create(9).toSet(), create(10).toSet() - sync.toSet())
-        assertEquals(10, AppDatabase.VERSION)
+    }
+
+    @Test
+    fun `витамины продуктов — новый столбец, учёт после него продолжает работать`() {
+        assertEquals(11, AppDatabase.VERSION)
+        val c = open(10).apply { install(); fillOld() }
+        val before = c.rows("SELECT id, seedKey, name FROM foods")
+        val at = c.sync("foods", 1)!![1]!!.toLong()
+        c.run(AppDatabase.MICROS_COLUMN)
+        // Новый столбец попал в условие «запись изменилась», поэтому триггеры ставятся заново, один раз.
+        assertTrue(c.install().isNotEmpty())
+        assertTrue(c.install().isEmpty())
+        assertEquals(before, c.rows("SELECT id, seedKey, name FROM foods"))
+        assertEquals(at, c.sync("foods", 1)!![1]!!.toLong())
+        // Столбцы те же, что ждёт Room от чистой установки.
+        fun columns(x: Connection) = x.rows("PRAGMA table_info(foods)").map { it.drop(1) }.toSet()
+        assertEquals(columns(open(11)), columns(c))
+        // Встроенная база витамины дописывает тихо, а человек — правкой, которая уйдёт на другой телефон.
+        c.quietly { c.run("UPDATE foods SET micros = 'a=1' WHERE id = 1") }
+        assertEquals(at, c.sync("foods", 1)!![1]!!.toLong())
+        c.run("UPDATE foods SET micros = 'a=2' WHERE id = 1")
+        assertTrue(c.sync("foods", 1)!![1]!!.toLong() > at)
     }
 
     @Test
