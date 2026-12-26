@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -444,6 +445,7 @@ fun FactPill(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, container: Color = Palette.CardHigh, inset: Dp = 14.dp) {
     Surface(
+        selected = selected,
         onClick = onClick,
         shape = ControlShape,
         color = if (selected) Palette.Ivory else container,
@@ -477,15 +479,16 @@ fun SegmentedPills(
         }
     }
     Surface(shape = ControlShape, color = container, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.padding(3.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             options.forEachIndexed { i, title ->
                 val isSel = i == selected
                 Surface(
+                    selected = isSel,
                     onClick = { onSelect(i) },
                     shape = RoundedCornerShape(4.dp),
                     color = if (isSel) Palette.Ivory else container,
                     contentColor = if (isSel) Palette.Ground else Palette.TextSecondary,
-                    modifier = Modifier.weight(shares[i]).heightIn(min = 40.dp),
+                    modifier = Modifier.weight(shares[i]).heightIn(min = 40.dp).semantics { role = Role.RadioButton },
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)) {
                         // На узком экране длинная подпись уменьшается, а не обрезается.
@@ -520,12 +523,13 @@ fun ChoiceCard(
     val source = remember { MutableInteractionSource() }
     val scale = pressScale(source)
     Surface(
+        selected = selected,
         onClick = onClick,
         interactionSource = source,
         shape = ControlShape,
         color = if (selected) Palette.CardHigh else Palette.Card,
         border = if (selected) BorderStroke(2.dp, Palette.Ivory) else null,
-        modifier = modifier.fillMaxWidth().scale(scale),
+        modifier = modifier.fillMaxWidth().scale(scale).semantics { role = Role.RadioButton },
     ) {
         Row(
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -649,6 +653,7 @@ fun ListRow(
     trailing: String? = null,
     badge: String? = null,
     chevron: Boolean = true,
+    subtitleColor: Color = Palette.TextSecondary,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -669,7 +674,7 @@ fun ListRow(
             }
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = subtitleColor)
             }
         }
         if (trailing != null) {
@@ -681,8 +686,8 @@ fun ListRow(
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = Palette.TextHint,
-                modifier = Modifier.size(20.dp),
+                tint = Palette.Arrow,
+                modifier = Modifier.size(16.dp),
             )
         }
     }

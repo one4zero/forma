@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import com.trenapp.ui.components.Motion
@@ -79,7 +80,9 @@ object Routes {
     const val ADVICE = "food_advice?meal={meal}"
     const val EXERCISE_PROGRESS = "exercise_progress/{id}"
     const val FASTING = "fasting"
-    const val SETTINGS = "settings"
+    const val TRAINING_SETTINGS = "training_settings"
+    const val PULSE = "pulse"
+    const val DATA = "data"
     const val ABOUT = "about"
     const val LICENSES = "licenses"
     const val ACHIEVEMENTS = "achievements"
@@ -139,6 +142,11 @@ private fun MainScaffold() {
     var tabRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     if (showBar && route != null && route != tabRoute) tabRoute = route
     val container = appContainer()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.LaunchedEffect(lifecycle) {
+        // Облегчённые недели могли закончиться, пока приложение было свёрнуто.
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { container.programs.finishReentry() }
+    }
     val openWorkout by com.trenapp.MainActivity.openWorkout.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(openWorkout) {
         val id = openWorkout ?: return@LaunchedEffect
@@ -186,7 +194,12 @@ private fun MainScaffold() {
                 TabPage(barHeight) {
                     HomeScreen(
                         onOpenTraining = { trainingSection = 0; nav.navigateTab(Routes.TRAINING) },
-                        onOpenNutrition = { nutritionSection = 0; nav.navigateTab(Routes.NUTRITION) },
+                        onOpenNutrition = {
+                            nutritionSection = 0
+                            // На «Главной» остаток за сегодня: и дневник открываем сегодняшний, а не тот, где его оставили.
+                            diaryDay = java.time.LocalDate.now().toEpochDay()
+                            nav.navigateTab(Routes.NUTRITION)
+                        },
                         onOpenProgress = { progressSection = 0; nav.navigateTab(Routes.PROGRESS) },
                         onOpenCalendar = { progressSection = 1; nav.navigateTab(Routes.PROGRESS) },
                         onOpenWorkout = { nav.openWorkout(it) },
@@ -414,16 +427,26 @@ private fun MainScaffold() {
             composable(Routes.PROFILE) {
                 TabPage(barHeight) {
                     ProfileScreen(
-                        onEditProfile = { nav.open(Routes.EDIT_PROFILE) },
-                        onOpenOverview = { nav.open(Routes.OVERVIEW) },
-                        onOpenFasting = { nav.open(Routes.FASTING) },
-                        onOpenSettings = { nav.open(Routes.SETTINGS) },
-                        onOpenAbout = { nav.open(Routes.ABOUT) },
+                        com.trenapp.ui.screens.profile.ProfileLinks(
+                            edit = { nav.open(Routes.EDIT_PROFILE) },
+                            overview = { nav.open(Routes.OVERVIEW) },
+                            training = { nav.open(Routes.TRAINING_SETTINGS) },
+                            pulse = { nav.open(Routes.PULSE) },
+                            fasting = { nav.open(Routes.FASTING) },
+                            data = { nav.open(Routes.DATA) },
+                            about = { nav.open(Routes.ABOUT) },
+                        ),
                     )
                 }
             }
-            composable(Routes.SETTINGS) {
-                com.trenapp.ui.screens.profile.SettingsScreen(onBack = { nav.back() })
+            composable(Routes.TRAINING_SETTINGS) {
+                com.trenapp.ui.screens.profile.TrainingSettingsScreen(onBack = { nav.back() })
+            }
+            composable(Routes.PULSE) {
+                com.trenapp.ui.screens.profile.PulseScreen(onBack = { nav.back() })
+            }
+            composable(Routes.DATA) {
+                com.trenapp.ui.screens.profile.DataScreen(onBack = { nav.back() })
             }
             composable(Routes.ABOUT) {
                 com.trenapp.ui.screens.profile.AboutScreen(onBack = { nav.back() }, onOpenLicenses = { nav.open(Routes.LICENSES) })

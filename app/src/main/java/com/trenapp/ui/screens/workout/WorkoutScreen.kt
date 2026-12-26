@@ -109,8 +109,10 @@ import com.trenapp.domain.RestState
 import com.trenapp.domain.StartingWeights
 import com.trenapp.domain.StopwatchState
 import com.trenapp.domain.Warmup
+import com.trenapp.domain.WorkoutEnd
 import com.trenapp.domain.WorkoutEstimate
 import com.trenapp.domain.formatKg
+import com.trenapp.domain.rangeText
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.Meter
@@ -119,6 +121,7 @@ import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.components.formatTimer
+import com.trenapp.ui.screens.training.planLabel
 import com.trenapp.ui.screens.training.restLabel
 import com.trenapp.ui.theme.Palette
 import androidx.lifecycle.repeatOnLifecycle
@@ -127,6 +130,12 @@ import kotlinx.coroutines.launch
 
 /** Правка подхода: что поменять в той строке, которая сейчас в базе. */
 private typealias SetEdit = (set: WorkoutSetEntity, change: (WorkoutSetEntity) -> WorkoutSetEntity) -> Unit
+
+/** Два касания ближе этого — одно двойное нажатие, а не два подхода. */
+private const val DOUBLE_PRESS_MS = 600L
+
+/** Секундомер короче этого запустили случайно: такой подход не записываем, секунды. */
+private fun shortestWatch(track: TrackType): Int = if (track == TrackType.CARDIO) 30 else 3
 
 private enum class FinishDialog { NONE, UNDONE, EMPTY, CANCEL }
 
@@ -175,8 +184,9 @@ fun WorkoutScreen(
     var signalSetup by remember { mutableStateOf(false) }
     var signalRowHidden by rememberSaveable { mutableStateOf(false) }
     // Первый раз сами объясняем, что включить: иначе человек узнает о проблеме, только когда сигнал не придёт.
-    LaunchedEffect(Unit) {
-        if (!signalStatus.essentialOk && !container.profileStore.explainedSignals()) {
+    val signalsMissing = signalStatus?.essentialOk == false
+    LaunchedEffect(signalsMissing) {
+        if (signalsMissing && !container.profileStore.explainedSignals()) {
             container.profileStore.setExplainedSignals()
             signalSetup = true
         }
@@ -201,19 +211,48 @@ fun WorkoutScreen(
 
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
 
+    // После отметки на месте кнопки сразу стоит кнопка следующего подхода: второе касание того же
+    // двойного нажатия не должно отметить и его.
+    val lastPress = remember { longArrayOf(0L) }
+    fun once(action: () -> Unit) {
+        val t = android.os.SystemClock.elapsedRealtime()
+        if (t - lastPress[0] < DOUBLE_PRESS_MS) return
+        lastPress[0] = t
+        action()
+    }
+
+    /** Останавливает секундомер этого подхода. null — он не шёл или его запустили случайно. */
+    fun takeWatch(we: WorkoutExercise, set: WorkoutSetEntity): Int? {
+        if (set.isDone || timer.stopwatch.value?.setId != set.id) return null
+        return timer.stopStopwatch()?.takeIf { it >= shortestWatch(we.exercise.trackType) }
+    }
+
+    suspend fun resumeIfPaused() {
+        if (w?.isPaused == true) {
+            repo.resume(sessionId)
+            timer.resume()
+        }
+    }
+
+    /** Подход с секундомером сделан: время, отметка и пульс за кардио. */
+    suspend fun saveWatched(we: WorkoutExercise, set: WorkoutSetEntity, sec: Int) {
+        repo.editSet(set.id) { it.copy(durationSec = sec) }
+        repo.toggleDone(set)
+        if (we.exercise.trackType == TrackType.CARDIO) {
+            container.appScope.launch { container.pulse.record(set.copy(isDone = true, completedAt = System.currentTimeMillis(), durationSec = sec)) }
+        }
+    }
+
     /** Подход отмечен: записываем отдых перед ним и запускаем отдых после него. */
     fun markDone(we: WorkoutExercise, set: WorkoutSetEntity) {
         val current = w ?: return
         // Вес и повторы уже введены: клавиатура закрывала бы следующий подход и таймер.
         focus.clearFocus()
         // Отметили подход, не нажав «Стоп»: записываем, сколько прошло, и освобождаем секундомер.
-        val sec = if (!set.isDone && timer.stopwatch.value?.setId == set.id) timer.stopStopwatch() else null
+        val sec = takeWatch(we, set)
         scope.launch {
             if (sec != null) repo.editSet(set.id) { it.copy(durationSec = sec) }
-            if (current.isPaused) {
-                repo.resume(sessionId)
-                timer.resume()
-            }
+            resumeIfPaused()
             val done = repo.toggleDone(set)
             if (!done) {
                 if (timer.state.value?.setId == set.id) timer.cancelRest()
@@ -228,9 +267,8 @@ fun WorkoutScreen(
             val left = current.exercises.flatMap { e -> e.sets.filter { !it.isDone && it.id != set.id }.map { e to it } }
             if (left.isEmpty() || we.exercise.trackType == TrackType.CARDIO) return@launch
             val next = left.firstOrNull { it.first.order == we.order } ?: left.first()
-            // В программе ноль — это «без отдыха», а не «не задано».
-            val pause = if (current.session.programDayId != null) we.restSec else profile.restTimerSec
-            timer.start(pause, set.id, we.order, next.first.exercise.name)
+            // Ноль — это «без отдыха»: таймер не запустится.
+            timer.start(we.restSec, set.id, we.order, next.first.exercise.name)
         }
     }
 
@@ -241,11 +279,17 @@ fun WorkoutScreen(
 
     fun startWatch(we: WorkoutExercise, set: WorkoutSetEntity) {
         val target = if (we.exercise.trackType == TrackType.CARDIO) set.durationSec else set.durationSec.takeIf { it > 0 } ?: we.repsMin
-        timer.startStopwatch(set.id, target)
+        scope.launch {
+            // Тренировка на паузе: иначе секундомер шёл бы, а часы тренировки стояли.
+            resumeIfPaused()
+            timer.startStopwatch(set.id, target)
+        }
     }
 
     fun stopWatch(we: WorkoutExercise, set: WorkoutSetEntity) {
         val sec = timer.stopStopwatch() ?: return
+        // Запустили случайно и сразу остановили: подход не сделан, записывать нечего.
+        if (sec < shortestWatch(we.exercise.trackType)) return
         scope.launch {
             repo.editSet(set.id) { it.copy(durationSec = sec) }
             if (!set.isDone) markDone(we, set.copy(durationSec = sec))
@@ -255,15 +299,10 @@ fun WorkoutScreen(
     /** «Завершить упражнение», пока идёт секундомер: этот подход тоже сделан. */
     fun finishExercise(we: WorkoutExercise) {
         val running = we.sets.firstOrNull { !it.isDone && it.id == timer.stopwatch.value?.setId }
-        val sec = if (running != null) timer.stopStopwatch() else null
+        val sec = running?.let { takeWatch(we, it) }
         scope.launch {
-            if (running != null && sec != null) {
-                repo.editSet(running.id) { it.copy(durationSec = sec) }
-                repo.toggleDone(running)
-                if (we.exercise.trackType == TrackType.CARDIO) {
-                    container.appScope.launch { container.pulse.record(running.copy(isDone = true, completedAt = System.currentTimeMillis(), durationSec = sec)) }
-                }
-            }
+            resumeIfPaused()
+            if (running != null && sec != null) saveWatched(we, running, sec)
             repo.finishExercise(sessionId, we.order)
         }
     }
@@ -280,9 +319,23 @@ fun WorkoutScreen(
         if (setIds != null && id !in setIds) timer.cancelStopwatch()
     }
 
+    /** Подход, который идёт по секундомеру прямо сейчас, и сколько он уже длится, секунды. */
+    fun runningSet(): Pair<WorkoutExercise, WorkoutSetEntity>? {
+        val watch = timer.stopwatch.value ?: return null
+        val we = w?.exercises?.firstOrNull { e -> e.sets.any { it.id == watch.setId && !it.isDone } } ?: return null
+        val ms = watch.elapsedMs(timer.now())
+        // Забытый на часы секундомер — не подход: пусть о неотмеченном спросят, а время тренировки обрежется как обычно.
+        if (ms < shortestWatch(we.exercise.trackType) * 1000L || ms > WorkoutEnd.FORGOTTEN_MS) return null
+        return we to we.sets.first { it.id == watch.setId }
+    }
+
     fun finishWorkout() {
+        // Завершили, не нажав «Стоп»: идущий подход тоже сделан.
+        val running = runningSet()
+        val sec = running?.let { (we, set) -> takeWatch(we, set) }
         scope.launch {
-            timer.skip()
+            if (running != null && sec != null) saveWatched(running.first, running.second, sec)
+            // Отдых после последнего подхода не пишем: это уже не отдых между подходами.
             timer.clear()
             onFinished(repo.finish(sessionId))
         }
@@ -291,9 +344,10 @@ fun WorkoutScreen(
     /** «Завершить тренировку»: если что-то не отмечено, сначала спрашиваем. */
     fun requestFinish() {
         val current = w ?: return
+        val done = current.doneSets + if (runningSet() != null) 1 else 0
         dialog = when {
-            current.doneSets == 0 -> FinishDialog.EMPTY
-            current.doneSets < current.totalSets -> FinishDialog.UNDONE
+            done == 0 -> FinishDialog.EMPTY
+            done < current.totalSets -> FinishDialog.UNDONE
             else -> {
                 finishWorkout()
                 FinishDialog.NONE
@@ -385,7 +439,7 @@ fun WorkoutScreen(
 
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         val firstForMuscles = remember(w.exercises.map { it.exercise.id }) { firstCompoundForMuscles(w.exercises) }
-        val signals = !signalStatus.essentialOk && !signalRowHidden
+        val signals = signalsMissing && !signalRowHidden
         val above = listOf(w.allFinished, signals, w.session.fasting).count { it }
         // Перешли к другому упражнению: его начало должно быть на экране.
         var shownOrder by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -420,7 +474,7 @@ fun WorkoutScreen(
             if (signals) {
                 item(key = "signals") {
                     SignalWarning(
-                        notifications = signalStatus.notifications,
+                        notifications = signalStatus?.notifications == true,
                         onSetup = { signalSetup = true },
                         onHide = { signalRowHidden = true },
                         modifier = Modifier.animateItem(),
@@ -462,18 +516,19 @@ fun WorkoutScreen(
                         stopwatch = stopwatch,
                         tick = if (stopwatch != null && current.sets.any { it.id == stopwatch?.setId }) tick else 0L,
                         onChange = ::changeSet,
-                        onToggle = { set -> markDone(current, set) },
+                        onToggle = { set -> if (set.isDone) markDone(current, set) else once { markDone(current, set) } },
                         onAddSet = { scope.launch { repo.addSet(sessionId, current) } },
                         onRemoveLastSet = { current.sets.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
                         onTechnique = { onOpenExercise(current.exercise.id) },
                         onProgress = { onOpenProgress(current.exercise.id) },
                         onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, current.order) } },
                         onReplace = { onReplaceExercise(current.order, current.exercise.id) },
-                        onFinishExercise = { finishExercise(current) },
+                        onFinishExercise = { once { finishExercise(current) } },
+                        onCloseSet = { once {} },
                         onEffort = { eff -> scope.launch { repo.setEffort(sessionId, current.order, eff) } },
                         onCollapse = null,
-                        onStartWatch = { set -> startWatch(current, set) },
-                        onStopWatch = { set -> stopWatch(current, set) },
+                        onStartWatch = { set -> once { startWatch(current, set) } },
+                        onStopWatch = { set -> once { stopWatch(current, set) } },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -505,17 +560,18 @@ fun WorkoutScreen(
                             stopwatch = stopwatch,
                             tick = if (stopwatch != null && we.sets.any { it.id == stopwatch?.setId }) tick else 0L,
                             onChange = ::changeSet,
-                            onToggle = { set -> markDone(we, set) },
+                            onToggle = { set -> if (set.isDone) markDone(we, set) else once { markDone(we, set) } },
                             onAddSet = { scope.launch { repo.addSet(sessionId, we) } },
                             onRemoveLastSet = { we.sets.lastOrNull()?.let { s -> scope.launch { repo.removeSet(s.id) } } },
                             onTechnique = { onOpenExercise(we.exercise.id) },
                             onProgress = { onOpenProgress(we.exercise.id) },
                             onRemoveExercise = { scope.launch { repo.removeExercise(sessionId, we.order) } },
                             onFinishExercise = null,
+                            onCloseSet = { once {} },
                             onEffort = null,
                             onCollapse = { opened = opened - we.order },
-                            onStartWatch = { set -> startWatch(we, set) },
-                            onStopWatch = { set -> stopWatch(we, set) },
+                            onStartWatch = { set -> once { startWatch(we, set) } },
+                            onStopWatch = { set -> once { stopWatch(we, set) } },
                             modifier = Modifier.animateItem(),
                         )
                     } else {
@@ -597,7 +653,7 @@ fun WorkoutScreen(
 
     when (dialog) {
         FinishDialog.UNDONE -> {
-            val left = (w?.totalSets ?: 0) - (w?.doneSets ?: 0)
+            val left = (w?.totalSets ?: 0) - (w?.doneSets ?: 0) - if (runningSet() != null) 1 else 0
             ConfirmDialog(
                 title = "Завершить тренировку?",
                 text = "Неотмеченные подходы ($left) не сохранятся. Сделанные останутся в истории.",
@@ -874,11 +930,8 @@ internal fun setsSummary(e: Exercise, sets: List<WorkoutSetEntity>): String = wh
     TrackType.WEIGHT_REPS -> Progression.describe(sets, bodyweight = false)
 }
 
-private fun planText(we: WorkoutExercise): String = when (we.exercise.trackType) {
-    TrackType.CARDIO -> "${we.repsMin}–${we.repsMax} минут"
-    TrackType.TIME -> "${we.sets.size} × ${we.repsMin}–${we.repsMax} секунд"
-    else -> "${we.sets.size} × ${we.repsMin}–${we.repsMax}" + if (we.restSec > 0) ", отдых ${restLabel(we.restSec)}" else ""
-}
+private fun planText(we: WorkoutExercise): String =
+    planLabel(we.exercise.trackType, we.sets.size, we.repsMin, we.repsMax, we.restSec)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -899,6 +952,8 @@ private fun ExerciseBlock(
     onReplace: (() -> Unit)? = null,
     /** null — упражнение уже завершено. */
     onFinishExercise: (() -> Unit)?,
+    /** «Готово» после правки: следующая кнопка встаёт на то же место, и двойное нажатие не должно её задеть. */
+    onCloseSet: () -> Unit,
     /** null — оценка стоит в строке сделанного упражнения. */
     onEffort: ((Effort?) -> Unit)?,
     onCollapse: (() -> Unit)?,
@@ -996,7 +1051,7 @@ private fun ExerciseBlock(
             }
             Spacer(Modifier.height(12.dp))
             when {
-                active != null && active.isDone -> TonalButton("Готово", { focus.clearFocus(); picked = null }, Modifier.fillMaxWidth())
+                active != null && active.isDone -> TonalButton("Готово", { focus.clearFocus(); picked = null; onCloseSet() }, Modifier.fillMaxWidth())
                 active != null -> PillButton(
                     if (we.sets.size == 1) "Сделано" else "Подход ${we.sets.indexOf(active) + 1} сделан",
                     { onToggle(active); picked = null },
@@ -1116,7 +1171,7 @@ private fun ExerciseMenu(
 
 /** «24 кг × 9», «12 раз», «45 сек», «20 мин, 6 км/ч». Повторов ещё нет — показан план. */
 private fun setText(we: WorkoutExercise, set: WorkoutSetEntity): String {
-    val plan = if (we.repsMin == we.repsMax) "${we.repsMin}" else "${we.repsMin}–${we.repsMax}"
+    val plan = rangeText(we.repsMin, we.repsMax)
     val reps = if (set.reps > 0) "${set.reps}" else plan
     return when (we.exercise.trackType) {
         TrackType.WEIGHT_REPS -> if (set.weight > 0) "${formatKg(set.weight)} кг × $reps" else "$reps раз"

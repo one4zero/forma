@@ -14,7 +14,10 @@ import com.trenapp.domain.ExerciseStatus
 import com.trenapp.domain.Plateau
 import com.trenapp.domain.PlateauAdvice
 import com.trenapp.domain.StepKind
+import com.trenapp.domain.SwapBack
 import com.trenapp.domain.Trend
+import com.trenapp.domain.rangeBefore
+import com.trenapp.domain.rowIds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -119,10 +122,10 @@ class PlateauRepository(
     val activeWeek: Flow<PlateauStepEntity?> = steps.map { Plateau.activeWeek(it) }
 
     /** Блоки в другом диапазоне и замены, срок которых вышел. */
-    val returns: Flow<List<ReturnItem>> = combine(steps, exercisesById) { steps, byId ->
-        Plateau.dueReturns(steps).map { s ->
+    val returns: Flow<List<ReturnItem>> = combine(steps, exercisesById, programItems) { steps, byId, items ->
+        Plateau.dueReturns(steps, items).map { s ->
             when (s.kind) {
-                StepKind.VARIANT.name -> ReturnItem(s, byId[s.toValue], byId[s.fromValue])
+                StepKind.VARIANT.name -> ReturnItem(s, byId[s.toValue], byId[SwapBack.parse(s.fromValue).exerciseId])
                 else -> ReturnItem(s, byId[s.exerciseId], null)
             }
         }
@@ -176,6 +179,12 @@ class PlateauRepository(
         }
     }
 
+    /** Это упражнение во всех днях программы: в сплите оно может стоять дважды. */
+    private suspend fun rows(exerciseId: String): List<ProgramExerciseEntity> =
+        programDao.getActive()?.let { p -> programDao.getProgramExercises(p.id).filter { it.exerciseId == exerciseId } }.orEmpty()
+
+    private fun ProgramExerciseEntity.range() = "$repsMin-$repsMax"
+
     /** Применить шаг лестницы к упражнению. */
     suspend fun apply(insight: ExerciseInsight, kind: StepKind = insight.advice?.kind ?: StepKind.DELOAD) {
         val now = System.currentTimeMillis()
@@ -185,11 +194,14 @@ class PlateauRepository(
             StepKind.RANGE -> {
                 val pe = item ?: return
                 val range = insight.advice?.range ?: return
-                programs.setReps(pe.id, range.first, range.second)
+                // Те же повторы в другой день тоже меняем. Свой диапазон, выбранный там нарочно, не трогаем.
+                val changed = rows(e.id).filter { it.range() == pe.range() }
+                changed.forEach { programs.setReps(it.id, range.first, range.second) }
                 dao.insert(
                     PlateauStepEntity(
                         exerciseId = e.id, kind = kind.name, appliedAt = now, untilAt = now + 5 * Plateau.WEEK,
-                        programExerciseId = pe.id, fromValue = "${pe.repsMin}-${pe.repsMax}", toValue = "${range.first}-${range.second}",
+                        programExerciseId = pe.id, fromValue = pe.range() + "|" + changed.joinToString(",") { it.id.toString() },
+                        toValue = "${range.first}-${range.second}",
                         weight = insight.advice.weight,
                     ),
                 )
@@ -197,11 +209,27 @@ class PlateauRepository(
             StepKind.VARIANT -> {
                 val pe = item ?: return
                 val v = insight.advice?.variant ?: return
-                programs.replaceExercise(pe.id, v.id, store.profile.first())
+                val rows = rows(e.id).ifEmpty { return }
+                // Если ещё идёт блок в другом диапазоне, запоминаем повторы до него: вернуть надо их. Сам блок на этом закончен.
+                // Блок из прошлой программы, забытый старой версией, сюда не относится: его пунктов уже нет.
+                val block = dao.getAll().lastOrNull { s ->
+                    s.kind == StepKind.RANGE.name && s.exerciseId == e.id && s.closedAt == null && rows.any { it.id in s.rowIds }
+                }
+                val before = block?.rangeBefore?.split("-")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }
+                val back = SwapBack(
+                    e.id,
+                    rows.map { r ->
+                        val old = before?.takeIf { r.id in block.rowIds && r.range() == block.toValue } ?: listOf(r.repsMin, r.repsMax)
+                        SwapBack.Plan(r.id, old[0], old[1], r.restSec)
+                    },
+                )
+                val profile = store.profile.first()
+                rows.forEach { programs.replaceExercise(it.id, v.id, profile) }
+                block?.let { dao.update(it.copy(closedAt = now)) }
                 dao.insert(
                     PlateauStepEntity(
                         exerciseId = e.id, kind = kind.name, appliedAt = now, untilAt = now + 6 * Plateau.WEEK,
-                        programExerciseId = pe.id, fromValue = e.id, toValue = v.id,
+                        programExerciseId = pe.id, fromValue = back.encode(), toValue = v.id,
                     ),
                 )
             }
@@ -228,16 +256,27 @@ class PlateauRepository(
     suspend fun finishReturn(item: ReturnItem, revert: Boolean) {
         val s = item.step
         if (revert) {
-            val pe = s.programExerciseId?.let { programDao.getProgramExercise(it) }
-            if (pe != null) {
-                when (s.kind) {
-                    // Упражнение с тех пор заменили: у нового свой диапазон.
-                    StepKind.RANGE.name -> if (pe.exerciseId == s.exerciseId) {
-                        val parts = s.fromValue.split("-").mapNotNull { it.toIntOrNull() }
-                        if (parts.size == 2) programs.setReps(pe.id, parts[0], parts[1])
+            when (s.kind) {
+                StepKind.RANGE.name -> {
+                    val old = s.rangeBefore.split("-").mapNotNull { it.toIntOrNull() }
+                    // Упражнение с тех пор заменили — у нового свой диапазон. Повторы в другом дне правили руками — их и оставляем.
+                    if (old.size == 2) {
+                        rows(s.exerciseId.orEmpty()).filter { it.id == s.programExerciseId || (it.id in s.rowIds && it.range() == s.toValue) }
+                            .forEach { programs.setReps(it.id, old[0], old[1]) }
                     }
-                    StepKind.VARIANT.name -> if (pe.exerciseId == s.toValue) {
-                        programs.replaceExercise(pe.id, s.fromValue, store.profile.first())
+                }
+                StepKind.VARIANT.name -> {
+                    val back = SwapBack.parse(s.fromValue)
+                    val profile = store.profile.first()
+                    rows(s.toValue).forEach { pe ->
+                        val plan = back.plans.firstOrNull { it.itemId == pe.id }
+                        // Новое упражнение добавили в этот день сами: оно к замене не относится.
+                        if (plan == null && pe.id != s.programExerciseId) return@forEach
+                        programs.replaceExercise(pe.id, back.exerciseId, profile)
+                        if (plan != null) {
+                            programs.setReps(pe.id, plan.repsMin, plan.repsMax)
+                            programs.setRest(pe.id, plan.restSec)
+                        }
                     }
                 }
             }
@@ -245,6 +284,6 @@ class PlateauRepository(
         dao.update(s.copy(closedAt = System.currentTimeMillis()))
     }
 
-    /** Отменить назначенную, но ещё не сделанную разгрузку. */
-    suspend fun cancel(step: PlateauStepEntity) = dao.update(step.copy(closedAt = System.currentTimeMillis()))
+    /** Отменить назначенную, но ещё не сделанную разгрузку. Её не было, поэтому и следа не остаётся. */
+    suspend fun cancel(step: PlateauStepEntity) = dao.delete(step)
 }

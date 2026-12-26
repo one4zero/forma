@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -59,6 +60,7 @@ class ProgramRepository(
     private val dao: ProgramDao,
     private val exerciseDao: ExerciseDao,
     private val store: ProfileStore,
+    private val plateauDao: com.trenapp.data.db.PlateauDao,
 ) {
     private val exercisesById: Flow<Map<String, Exercise>> =
         exerciseDao.observeAllIncludingArchived().map { list -> list.associate { it.id to it.toModel() } }.flowOn(Dispatchers.Default)
@@ -97,24 +99,14 @@ class ProgramRepository(
             ConditioningLimits.of(profile),
         )
         val now = System.currentTimeMillis()
-        // Облегчённый режим после перерыва не должен начинаться заново при каждой пересборке.
-        // Если он ещё идёт, новая программа его продолжает. Если уже прошёл, перерыв
-        // в профиле снимается: заново режим включится, только если отметить перерыв снова.
+        // Облегчённый режим после перерыва не должен начинаться заново при каждой пересборке:
+        // если он ещё идёт, новая программа его продолжает. Прошедший перерыв снимает [finishReentry],
+        // поэтому отметка в профиле здесь всегда новая.
         val previous = dao.getActive()
-        var reentryWeeks = profile.trainingBreak.reentryWeeks
-        var startedAt = now
-        var updated = profile
-        if (previous != null && previous.reentryWeeks > 0 && reentryWeeks > 0) {
-            if (reentryDaysLeft(previous, now) > 0) {
-                startedAt = previous.startedAt ?: now
-            } else {
-                reentryWeeks = 0
-                updated = updated.copy(trainingBreak = TrainingBreak.NONE)
-            }
-        }
+        val reentryWeeks = profile.trainingBreak.reentryWeeks
+        val startedAt = previous?.startedAt?.takeIf { reentryWeeks > 0 && reentryDaysLeft(previous, now) > 0 } ?: now
         // Выбрали другое число тренировок в неделю: это и есть новые данные профиля.
-        if (daysPerWeek != profile.daysPerWeek) updated = updated.copy(daysPerWeek = daysPerWeek)
-        if (updated != profile) store.save(updated)
+        if (daysPerWeek != profile.daysPerWeek) store.save(profile.copy(daysPerWeek = daysPerWeek))
         val program = ProgramEntity(
             name = generated.name,
             description = generated.description,
@@ -141,7 +133,21 @@ class ProgramRepository(
         }
         val id = dao.replaceActive(program, days)
         dao.deleteInactive()
+        plateauDao.closeBlocks(now)
         return id
+    }
+
+    /**
+     * Облегчённый режим закончился: отметка о перерыве своё отработала. Снимаем её сразу, чтобы она не занижала
+     * стартовые веса дальше и чтобы следующий перерыв, отмеченный в профиле, снова включил режим.
+     */
+    suspend fun finishReentry() {
+        val program = dao.getActive() ?: return
+        if (program.reentryWeeks <= 0 || reentryDaysLeft(program) > 0) return
+        val profile = store.profile.first()
+        // Сначала профиль: если прервёт на середине, в следующий раз доделаем.
+        if (profile.trainingBreak != TrainingBreak.NONE) store.save(profile.copy(trainingBreak = TrainingBreak.NONE))
+        dao.updateProgram(program.copy(reentryWeeks = 0))
     }
 
     suspend fun replaceExercise(programExerciseId: Long, newExerciseId: String, profile: UserProfile) {

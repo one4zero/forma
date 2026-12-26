@@ -129,6 +129,8 @@ fun WorkoutSupplementsCard(
         onEditPortion = null,
         sessions = spans,
         modifier = modifier,
+        place = { IntakeLink.placeAfter(it, span, sessionDay, LocalDate.now().toEpochDay(), System.currentTimeMillis(), zone) },
+        fit = { e, t -> IntakeLink.fit(t, e.createdAt, e.epochDay, span, sessionDay, zone) },
     )
 }
 
@@ -248,6 +250,10 @@ private fun SupplementsCardBody(
     modifier: Modifier = Modifier,
     /** Без карточки и без списка принятого: содержимое меню снизу экрана. */
     plain: Boolean = false,
+    /** День и момент записи, если приём отмечают не тогда, когда он был; null — записать сейчас в [logDay]. */
+    place: (IntakeTiming?) -> Pair<Long, Long>? = { null },
+    /** Куда сдвинуть запись, если с новым «до» или «после» она выпала бы из этого списка; null — оставить как есть. */
+    fit: (MealEntryEntity, IntakeTiming) -> Long? = { _, _ -> null },
     onAdded: (() -> Unit)? = null,
 ) {
     val container = appContainer()
@@ -297,7 +303,9 @@ private fun SupplementsCardBody(
                     DosePanel(s, logDay, timingChoices, defaultTiming) { dose, remembered, timing, touched ->
                         open = null
                         scope.launch {
-                            repo.addDose(logDay, s, dose, timing.takeIf { explicitDefault || touched })
+                            val chosen = timing.takeIf { explicitDefault || touched }
+                            val at = place(chosen)
+                            repo.addDose(at?.first ?: logDay, s, dose, chosen, at?.second)
                             container.profileStore.setLastDose(s.name, remembered)
                             onAdded?.invoke()
                         }
@@ -339,14 +347,14 @@ private fun SupplementsCardBody(
                 scope.launch {
                     repo.updateDose(e.id, d)
                     if (t != null) repo.setTiming(e.id, t)
-                    if (at != null) repo.setEntryTime(e.id, at)
+                    (at ?: t?.let { fit(e, it) })?.let { repo.setEntryTime(e.id, it) }
                 }
             },
             onSave = { t, at ->
                 opened = null
                 scope.launch {
                     if (t != null) repo.setTiming(e.id, t)
-                    if (at != null) repo.setEntryTime(e.id, at)
+                    (at ?: t?.let { fit(e, it) })?.let { repo.setEntryTime(e.id, it) }
                 }
             },
             onDelete = {
@@ -599,6 +607,7 @@ private fun Chip(
     onClick: () -> Unit,
 ) {
     Surface(
+        selected = selected,
         onClick = onClick,
         shape = ControlShape,
         color = if (selected) Palette.Ivory else Palette.CardHighest,

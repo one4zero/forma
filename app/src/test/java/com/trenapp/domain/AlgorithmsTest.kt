@@ -252,6 +252,7 @@ class ProgramGeneratorTest {
         assertEquals(4, cardioDays(Goal.FAT_LOSS, 4))
         assertEquals(2, cardioDays(Goal.RECOMP, 4))
         assertEquals(2, cardioDays(Goal.RECOMP, 3))
+        assertEquals(2, cardioDays(Goal.RECOMP, 2))
         assertEquals(0, cardioDays(Goal.MUSCLE_GAIN, 4))
         assertEquals(0, cardioDays(Goal.STRENGTH, 4))
     }

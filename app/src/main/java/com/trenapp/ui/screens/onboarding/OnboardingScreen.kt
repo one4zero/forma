@@ -57,6 +57,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,6 +88,7 @@ import com.trenapp.ui.components.ChoiceCard
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
 import com.trenapp.ui.components.ValueLabel
+import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -98,6 +102,9 @@ class OnboardingViewModel(
     private val body: com.trenapp.data.repo.BodyRepository,
     initial: UserProfile,
 ) : ViewModel() {
+    /** Анкету уже открывали: после выгрузки приложения модель новая, а номер шага система восстановила. */
+    var opened = false
+
     var draft by mutableStateOf(initial)
         private set
     var nameText by mutableStateOf(initial.name)
@@ -156,9 +163,12 @@ fun OnboardingScreen(initial: UserProfile, startStep: Int, onDone: () -> Unit) {
     val vm: OnboardingViewModel = viewModel { OnboardingViewModel(container.profileStore, container.body, initial) }
     var step by rememberSaveable { mutableIntStateOf(startStep) }
     val editing = initial.onboarded
-    // Систему попросили освободить память, и ответы пропали, а шаг остался: возвращаемся к первому,
-    // иначе норма калорий посчиталась бы на чужие рост и вес.
-    LaunchedEffect(Unit) { if (!editing && step > 1 && !vm.aboutValid) step = 1 }
+    // Система освободила память, и ответы пропали, а шаг остался: возвращаемся к первому, иначе норма
+    // посчиталась бы на чужие рост и вес, а при правке анкеты изменения молча бы потерялись.
+    LaunchedEffect(Unit) {
+        if (!vm.opened && step > 1) step = 1
+        vm.opened = true
+    }
 
     val back: () -> Unit = {
         if (step > startStep) step-- else if (editing) onDone()
@@ -343,7 +353,7 @@ private fun AboutStep(vm: OnboardingViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         InputField(
             "Возраст", vm.ageText, { vm.ageText = it.filter(Char::isDigit).take(2) }, Modifier.weight(1f),
-            suffix = "лет", error = vm.ageText.isNotEmpty() && vm.age == null,
+            suffix = vm.ageText.toIntOrNull()?.let { plural(it, "год", "года", "лет") } ?: "лет", error = vm.ageText.isNotEmpty() && vm.age == null,
         )
         InputField(
             "Рост", vm.heightText, { vm.heightText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f),
@@ -476,8 +486,9 @@ private fun ScheduleStep(vm: OnboardingViewModel) {
         (2..6).forEach { d ->
             val selected = vm.draft.daysPerWeek == d
             Surface(
+                selected = selected,
                 onClick = { vm.update { it.copy(daysPerWeek = d) } },
-                modifier = Modifier.weight(1f).height(64.dp),
+                modifier = Modifier.weight(1f).height(64.dp).semantics { role = Role.RadioButton },
                 shape = ControlShape,
                 color = if (selected) Palette.Ivory else Palette.Card,
             ) {

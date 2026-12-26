@@ -96,6 +96,7 @@ internal fun IntakeFilter(kinds: List<IntakeKind>, selected: String, onSelect: (
 @Composable
 internal fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
+        selected = selected,
         onClick = onClick,
         shape = ControlShape,
         color = if (selected) Palette.Ivory else Palette.CardHighest,

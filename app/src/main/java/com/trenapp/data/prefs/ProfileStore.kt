@@ -4,6 +4,7 @@ import com.trenapp.domain.City
 import com.trenapp.domain.FajrMethod
 import com.trenapp.domain.FastPeriod
 import com.trenapp.domain.FastSettings
+import com.trenapp.domain.FastWeekPlan
 import java.time.DayOfWeek
 import android.content.Context
 import android.os.Build
@@ -86,6 +87,7 @@ class ProfileStore(private val context: Context) {
         val fastSuhoorOffset = intPreferencesKey("fast_suhoor_offset")
         val fastIftarOffset = intPreferencesKey("fast_iftar_offset")
         val fastWeekdays = stringSetPreferencesKey("fast_weekdays")
+        val fastWeekPlans = stringSetPreferencesKey("fast_week_plans")
         val fastPeriods = stringSetPreferencesKey("fast_periods")
         val fastOn = stringSetPreferencesKey("fast_days_on")
         val fastOff = stringSetPreferencesKey("fast_days_off")
@@ -170,7 +172,8 @@ class ProfileStore(private val context: Context) {
             method = enumOr(p[Keys.fastMethod], FajrMethod.DUM_RF),
             suhoorOffsetMin = p[Keys.fastSuhoorOffset] ?: 0,
             iftarOffsetMin = p[Keys.fastIftarOffset] ?: 0,
-            weekdays = p[Keys.fastWeekdays].orEmpty().mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 1..7 }?.let(DayOfWeek::of) }.toSet(),
+            weekdays = weekdaysOf(p),
+            weekPlans = weekPlansOf(p),
             periods = p[Keys.fastPeriods].orEmpty().mapNotNull(FastPeriod::decode).sortedBy { it.start },
             daysOn = p[Keys.fastOn].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
             daysOff = p[Keys.fastOff].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
@@ -202,8 +205,20 @@ class ProfileStore(private val context: Context) {
         }
     }
 
+    private fun weekdaysOf(p: Preferences): Set<DayOfWeek> =
+        p[Keys.fastWeekdays].orEmpty().mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 1..7 }?.let(DayOfWeek::of) }.toSet()
+
+    /** До 1.3.6 дни недели хранились без даты и действовали на все дни сразу: прошлое оставляем как было. */
+    private fun weekPlansOf(p: Preferences): List<FastWeekPlan> =
+        p[Keys.fastWeekPlans]?.mapNotNull(FastWeekPlan::decode)?.sortedBy { it.from }
+            ?: weekdaysOf(p).takeIf { it.isNotEmpty() }?.let { listOf(FastWeekPlan(0, it)) }.orEmpty()
+
+    /** Новое расписание действует с сегодняшнего дня, прошлые дни не меняются. */
     suspend fun setFastWeekdays(days: Set<DayOfWeek>) {
-        context.dataStore.edit { it[Keys.fastWeekdays] = days.map { d -> d.value.toString() }.toSet() }
+        context.dataStore.edit {
+            it[Keys.fastWeekPlans] = FastWeekPlan.change(weekPlansOf(it), days, java.time.LocalDate.now().toEpochDay()).map(FastWeekPlan::encode).toSet()
+            it[Keys.fastWeekdays] = days.map { d -> d.value.toString() }.toSet()
+        }
     }
 
     suspend fun addFastPeriod(period: FastPeriod) {
@@ -259,12 +274,18 @@ class ProfileStore(private val context: Context) {
     /**
      * Отметки «уже разрешил» относятся к одному телефону. Данные переехали на другой (копия Google, перенос
      * или файл) — разрешений там ещё нет, поэтому отметки снимаются и приложение объяснит всё заново.
+     * То же после удаления и новой установки на том же телефоне: разрешения система забыла.
      */
     suspend fun bindPhone() {
-        val phone = "${Build.MANUFACTURER} ${Build.MODEL}"
+        val model = "${Build.MANUFACTURER} ${Build.MODEL}"
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val phone = "$model ${info.firstInstallTime}"
         if (context.dataStore.data.first()[Keys.phone] == phone) return
+        // До 1.3.6 записывали только модель. Обновление поверх — установка та же, отметки остаются.
+        val updated = info.lastUpdateTime != info.firstInstallTime
         context.dataStore.edit {
-            if (it[Keys.phone] != null) {
+            val before = it[Keys.phone]
+            if (before != null && !(before == model && updated)) {
                 it.remove(Keys.signalsMarked)
                 it.remove(Keys.explainedSignals)
                 it.remove(Keys.askedNotifications)

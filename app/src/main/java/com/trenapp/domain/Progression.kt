@@ -5,6 +5,9 @@ import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 import kotlin.math.roundToInt
 
+/** «8–12», а если границы совпали — просто «5». */
+fun rangeText(min: Int, max: Int): String = if (min == max) "$min" else "$min–$max"
+
 /** Что предложить на сегодня: вес и повторы для каждого подхода плюс короткое объяснение. */
 data class Suggestion(
     val weight: Double?,
@@ -28,6 +31,8 @@ data class ProgressionContext(
     val deload: DeloadKind? = null,
     /** Первая тренировка в новом диапазоне повторов: стартовый вес. */
     val rangeStart: Double? = null,
+    /** Диапазон не новый, а вернулись к прежнему. */
+    val rangeBack: Boolean = false,
     /** Сколько дней прошло с прошлого раза: после долгого перерыва начинаем легче. */
     val gapDays: Int = 0,
 )
@@ -137,10 +142,12 @@ object Progression {
         val top = last.maxOf { it.weight }
         val step = exercise.weightStep.takeIf { it > 0 } ?: 2.5
         val bar = barWeight(exercise, top)
+        // Ниже одного шага облегчать некуда: 0 кг на блоке — это уже не упражнение. Без отягощения ноль — обычное дело.
+        val floor = if (bodyweight) 0.0 else maxOf(bar, minOf(step, top))
         val summary = ((if (ctx.afterDeload) "До разгрузки: " else "В прошлый раз: ") + describe(last, bodyweight)).removeSuffix(".")
 
         afterBreak(ctx.gapDays)?.takeIf { top > 0 || bodyweight }?.let { part ->
-            val w = if (top > 0) maxOf(Plateau.floorTo(top * part, step), bar) else top
+            val w = if (top > 0) maxOf(Plateau.floorTo(top * part, step), floor) else top
             val reps = if (top > 0) repsMin else (last.map { it.reps }.average() * part).toInt().coerceAtLeast(1)
             val ago = gapText(ctx.gapDays)
             return Suggestion(
@@ -153,7 +160,7 @@ object Progression {
             )
         }
         ctx.rangeStart?.takeIf { it > 0 }?.let { w ->
-            return Suggestion(w, List(count) { repsMin }, "Новый диапазон $repsMin–$repsMax: начните с ${formatKg(w)} кг")
+            return Suggestion(w, List(count) { repsMin }, "${if (ctx.rangeBack) "Снова" else "Новый диапазон"} ${rangeText(repsMin, repsMax)}: начните с ${formatKg(w)} кг")
         }
         ctx.deload?.let { kind ->
             val title = if (kind == DeloadKind.WEEK) "Лёгкая неделя" else "Разгрузка"
@@ -161,7 +168,7 @@ object Progression {
                 val reps = (last.map { it.reps }.average().toInt() - 3).coerceAtLeast(repsMin.coerceAtMost(5))
                 return Suggestion(top, List(count) { reps }, "$title: $reps повторов, на 3 меньше обычного, без отказа")
             }
-            val w = maxOf(Plateau.deloadWeight(top, step), bar)
+            val w = maxOf(Plateau.deloadWeight(top, step), floor)
             if (w >= top) {
                 val reps = (repsMin - 2).coerceAtLeast(3)
                 return Suggestion(top, List(count) { reps }, "$title: ${formatKg(top)} кг на $reps повторов, без отказа")
@@ -236,7 +243,7 @@ object Progression {
                     avg < repsMin - 3 -> minOf(top - step, roundTo(top * 0.9, step)).coerceAtLeast(0.0)
                     // Чуть не добрали после прибавки — шаг назад, к весу, который получался.
                     else -> (top - step).coerceAtLeast(0.0)
-                }.coerceAtLeast(minOf(bar, top))
+                }.coerceAtLeast(minOf(floor, top))
                 Suggestion(
                     weight = down,
                     reps = List(count) { repsMin },

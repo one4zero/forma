@@ -12,10 +12,12 @@ import com.trenapp.data.model.TrackType
 import com.trenapp.data.prefs.ProfileStore
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.data.repo.eatenAt
+import com.trenapp.domain.DayRange
 import com.trenapp.domain.IntakeLink
 import com.trenapp.domain.IntakeTiming
 import com.trenapp.domain.MealPlan
 import com.trenapp.domain.NutritionCalculator
+import com.trenapp.domain.PeriodStats
 import com.trenapp.domain.SessionSpan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -50,6 +52,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         val fast = store.fastSettings.first()
         val workouts = db.workoutDao()
         val sessions = workouts.finishedSince(fromMs)
+        val firstDay = (if (days == null) sessions else workouts.finishedSince(0)).minOfOrNull { it.startedAt }?.let(::day)
         val sets = workouts.doneSetsSince(fromMs).groupBy { it.sessionId }
         val exerciseIds = (sets.values.flatten().map { it.exerciseId } + programExerciseIds()).distinct()
         val exercises = if (exerciseIds.isEmpty()) emptyMap() else db.exerciseDao().getByIds(exerciseIds).associateBy { it.id }
@@ -64,7 +67,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         buildString {
             header(this, today, fromDay, days)
             profile(this, profile, body)
-            summary(this, sessions, meals, body, profile, days, fromDay, today)
+            summary(this, sessions, meals, body, profile, days, firstDay, fromDay, today)
             val tracked = exercises.mapValues { (_, e) -> e.name to (TrackType.entries.firstOrNull { it.name == e.trackType } ?: TrackType.WEIGHT_REPS) }
             program(this, tracked)
             body(this, body)
@@ -146,14 +149,16 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
         body: List<BodyMetricEntity>,
         p: UserProfile,
         days: Int?,
+        /** День самой первой тренировки в приложении; null — их ещё не было. */
+        firstDay: LocalDate?,
         from: LocalDate,
         today: LocalDate,
     ) {
         out.appendLine("## Коротко за период")
         out.appendLine()
-        val span = days ?: sessions.firstOrNull()?.let { (today.toEpochDay() - day(it.startedAt).toEpochDay() + 1).toInt() } ?: 0
-        val weeks = (span / 7.0).coerceAtLeast(1.0)
-        out.appendLine("- Тренировок: ${sessions.size}, в среднем ${num(sessions.size / weeks)} в неделю")
+        // Как в «Средних показателях»: считаем с первой тренировки, а не с начала периода, когда приложения ещё не было.
+        val perWeek = firstDay?.let { PeriodStats.perWeek(sessions.size, DayRange(from.toEpochDay(), today.toEpochDay()), it.toEpochDay()) } ?: 0.0
+        out.appendLine("- Тренировок: ${sessions.size}, в среднем ${num(perWeek)} в неделю")
         val byDay = meals.groupBy { it.epochDay }
         // Дни, когда еду записывали полностью: от 800 ккал. Остальные — вероятно, недозаписанные.
         val full = byDay.filterValues { it.sumOf { m -> m.kcal } >= 800 }
@@ -195,7 +200,7 @@ class AiExport(private val app: Application, private val db: AppDatabase, privat
             out.appendLine("- День ${d.dayIndex + 1}, ${d.name}" + (if (d.focus.isNotBlank()) " (${d.focus})" else "") + ":")
             dao.getDayExercises(d.id).forEach { e ->
                 val (name, track) = names[e.exerciseId] ?: (e.exerciseId to TrackType.WEIGHT_REPS)
-                val range = if (e.repsMin == e.repsMax) "${e.repsMin}" else "${e.repsMin}–${e.repsMax}"
+                val range = com.trenapp.domain.rangeText(e.repsMin, e.repsMax)
                 val rest = if (e.restSec > 0) ", отдых ${e.restSec} с" else ""
                 val plan = when (track) {
                     TrackType.CARDIO -> "$range мин"

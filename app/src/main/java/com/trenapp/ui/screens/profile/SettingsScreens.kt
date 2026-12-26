@@ -2,21 +2,21 @@ package com.trenapp.ui.screens.profile
 
 import com.trenapp.ui.components.PagePad
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,25 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.trenapp.data.prefs.UserProfile
-import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.BrandMark
+import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.ListRow
-import com.trenapp.ui.components.SegmentedPills
-import com.trenapp.ui.components.SoftCard
+import com.trenapp.ui.components.Slab
 import com.trenapp.ui.theme.Palette
-import kotlinx.coroutines.launch
-
-private val restOptions = listOf(60, 90, 120, 180)
-
-private fun restLabel(sec: Int) = if (sec % 60 == 0) "${sec / 60} мин" else "${sec / 60}:${"%02d".format(sec % 60)}"
 
 /** Страница загрузки: APK и что изменилось в каждой версии. */
 private const val RELEASES_URL = "https://github.com/one4zero/forma/releases"
@@ -60,8 +51,9 @@ internal fun rememberVersionName(): String {
 
 /** Экран второго уровня из «Профиля»: стрелка назад, заголовок и список карточек. */
 @Composable
-private fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(Palette.Ground)) {
+internal fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+    // Фон доходит до низа экрана, а список заканчивается над системными кнопками.
+    Column(Modifier.fillMaxSize().background(Palette.Ground).navigationBarsPadding()) {
         Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = Palette.Ivory)
@@ -70,42 +62,29 @@ private fun SubScreen(title: String, onBack: () -> Unit, content: LazyListScope.
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = PagePad, end = PagePad, top = 8.dp, bottom = 28.dp),
             content = content,
         )
     }
 }
 
-/** Всё, что настраивается один раз: отдых, сигналы, пульс, выгрузка и резервная копия. */
+/**
+ * Раздел настроек: заголовок, пояснение и содержимое. Соседние разделы чередуют полосу и фон,
+ * поэтому границу видно без черты.
+ */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
-    val container = appContainer()
-    val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
-    val scope = rememberCoroutineScope()
-
-    SubScreen("Настройки", onBack) {
-        item {
-            SoftCard {
-                Text("Отдых между подходами", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                Text(
-                    "Для свободных тренировок: в программе отдых задан у каждого упражнения.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
-                Spacer(Modifier.height(10.dp))
-                SegmentedPills(
-                    options = restOptions.map(::restLabel),
-                    selected = restOptions.indexOf(profile.restTimerSec).coerceAtLeast(0),
-                    onSelect = { i -> scope.launch { container.profileStore.setRestTimer(restOptions[i]) } },
-                    container = Palette.CardHigh,
-                )
-            }
+internal fun SettingsBlock(title: String, note: String?, band: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val body: @Composable ColumnScope.() -> Unit = {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+        if (note != null) {
+            Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 4.dp))
         }
-        item { SignalsCard() }
-        item { PulseCard() }
-        item { AiExportCard() }
-        item { BackupCard() }
+        content()
+    }
+    if (band) {
+        Slab(top = 20.dp, bottom = 16.dp, content = body)
+    } else {
+        Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 26.dp), content = body)
     }
 }
 
@@ -116,36 +95,31 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
 
     SubScreen("О приложении", onBack) {
         item {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                BrandMark(size = 56.dp)
-                Spacer(Modifier.height(12.dp))
-                Text("FORMA", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
-                Text("Версия $version", style = MaterialTheme.typography.bodySmall, color = Palette.TextHint)
-            }
-        }
-        item {
-            SoftCard {
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 26.dp)) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BrandMark(size = 56.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("FORMA", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)
+                    Text("Версия $version", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+                }
                 Text(
                     "Дневник тренировок и питания для зала. Программа собирается под цель и график, " +
                         "подсказывает, когда добавить вес, а когда разгрузиться. Норма калорий, БЖУ, " +
                         "клетчатки и воды считается из профиля, дни поста учитываются.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     "Работает без интернета и без аккаунта: записи хранятся на этом телефоне. " +
                         "Если в телефоне включено резервное копирование, Android сохраняет их в ваш аккаунт Google.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
             }
         }
         item {
-            SoftCard(padding = PaddingValues(vertical = 2.dp)) {
+            Slab(top = 8.dp, bottom = 8.dp) {
                 ListRow(
                     title = "Новые версии",
                     subtitle = "APK и что изменилось, на GitHub",
@@ -154,25 +128,19 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
             }
         }
         item {
-            SoftCard(padding = PaddingValues(top = 14.dp, bottom = 2.dp)) {
-                Column {
-                    Text("Фигура с мышцами", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Сделана из открытой 3D-модели Écorché, автор Charleeh. Модель собрана из BodyParts3D, " +
-                            "© The Database Center for Life Science, и Z-Anatomy, автор Gauthier Kervyn. " +
-                            "Для FORMA изменена.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.TextSecondary,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
+            SettingsBlock(
+                "Фигура с мышцами",
+                "Сделана из открытой 3D-модели Écorché, автор Charleeh. Модель собрана из BodyParts3D, " +
+                    "© The Database Center for Life Science, и Z-Anatomy, автор Gauthier Kervyn. " +
+                    "Для FORMA изменена.",
+            ) {
+                Spacer(Modifier.height(8.dp))
                 ListRow(
                     title = "Модель Écorché",
                     subtitle = "Страница автора на GitHub",
                     onClick = { runCatching { uri.openUri(MODEL_URL) } },
                 )
-                HorizontalDivider(color = Palette.Divider)
+                Hairline()
                 ListRow(
                     title = "Лицензии",
                     subtitle = "Фигура CC BY-SA 4.0, шрифты OFL 1.1",
@@ -193,17 +161,15 @@ fun LicensesScreen(onBack: () -> Unit) {
         }
     }
     SubScreen("Лицензии", onBack) {
-        item { LicenseCard("Фигура с мышцами", texts[0]) }
-        item { LicenseCard("Шрифты Sofia Sans и Sofia Sans Semi Condensed", texts[1]) }
+        item { LicenseBlock("Фигура с мышцами", texts[0]) }
+        item { LicenseBlock("Шрифты Sofia Sans и Sofia Sans Semi Condensed", texts[1], band = true) }
     }
 }
 
 @Composable
-private fun LicenseCard(title: String, text: String) {
-    SoftCard {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-        Spacer(Modifier.height(6.dp))
-        SelectionContainer {
+private fun LicenseBlock(title: String, text: String, band: Boolean = false) {
+    SettingsBlock(title, null, band) {
+        SelectionContainer(Modifier.padding(top = 6.dp)) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
     }

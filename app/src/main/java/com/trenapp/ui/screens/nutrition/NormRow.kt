@@ -54,7 +54,7 @@ val KcalLine = Color(0xFFA39B8F)
 internal fun OpenArrow() = Icon(
     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
     contentDescription = null,
-    tint = Color(0xFF6E665B),
+    tint = Palette.Arrow,
     modifier = Modifier.size(ArrowSize),
 )
 

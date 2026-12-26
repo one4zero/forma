@@ -86,7 +86,10 @@ object MonthCardImage {
         r.records.take(3).forEach { add(Row("Рекорд, ${it.name.replaceFirstChar(Char::lowercase)}", "${formatKg(it.weight)} кг", formatKg(it.before))) }
         if (r.proteinDays > 0) add(Row("Норма белка", days(r.proteinDays)))
         if (r.waterDays > 0) add(Row("Норма воды", days(r.waterDays)))
-        if (isEmpty()) add(Row("Нагрузку получили", "${r.muscles.count { it.value > 0 }} мышц из ${MuscleWeek.shown.size}"))
+        if (isEmpty()) {
+            val n = r.muscles.count { it.value > 0 }
+            add(Row("Нагрузку получили", "$n ${plural(n, "мышца", "мышцы", "мышц")} из ${MuscleWeek.shown.size}"))
+        }
     }
 
     private fun days(n: Int) = "$n ${plural(n, "день", "дня", "дней")}"

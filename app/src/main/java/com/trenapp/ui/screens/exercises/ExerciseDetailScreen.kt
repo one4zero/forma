@@ -45,6 +45,7 @@ import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 import com.trenapp.ui.appContainer
 import com.trenapp.domain.Similar
+import com.trenapp.domain.rangeText
 import com.trenapp.ui.components.DrawingRow
 import com.trenapp.ui.components.ExerciseFrames
 import com.trenapp.ui.components.FactPill
@@ -123,7 +124,7 @@ fun ExerciseDetailScreen(
                         title = "Ваш прогресс",
                         subtitle = "${history.size} ${com.trenapp.domain.ruPlural(history.size, "тренировка", "тренировки", "тренировок")}, последняя: " +
                             when (e.trackType) {
-                                com.trenapp.data.model.TrackType.CARDIO -> "${last.sets.sumOf { it.durationSec } / 60} мин"
+                                com.trenapp.data.model.TrackType.CARDIO -> "${(last.sets.sumOf { it.durationSec } + 30) / 60} мин"
                                 com.trenapp.data.model.TrackType.TIME -> last.sets.joinToString(", ") { "${it.durationSec} сек" }
                                 else -> com.trenapp.domain.Progression.describe(last.sets, e.trackType == com.trenapp.data.model.TrackType.BODYWEIGHT_REPS)
                             },
@@ -208,9 +209,9 @@ private fun Cautions(items: List<String>) {
 }
 
 private fun repsLabel(e: Exercise): String = when (e.trackType) {
-    TrackType.TIME -> "${e.repsMin}–${e.repsMax} секунд" + if (e.bodyPart == BodyPart.CARDIO) " работы" else ""
-    TrackType.CARDIO -> "${e.repsMin}–${e.repsMax} минут"
-    else -> "${e.repsMin}–${e.repsMax} повторов"
+    TrackType.TIME -> "${rangeText(e.repsMin, e.repsMax)} секунд" + if (e.bodyPart == BodyPart.CARDIO) " работы" else ""
+    TrackType.CARDIO -> "${rangeText(e.repsMin, e.repsMax)} минут"
+    else -> "${rangeText(e.repsMin, e.repsMax)} повторов"
 }
 
 @Composable

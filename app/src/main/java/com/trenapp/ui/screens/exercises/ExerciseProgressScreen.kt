@@ -49,12 +49,14 @@ import com.trenapp.data.db.PlateauStepEntity
 import com.trenapp.data.model.TrackType
 import com.trenapp.data.repo.Exercise
 import com.trenapp.data.repo.ExerciseInsight
+import com.trenapp.data.repo.isInterval
 import com.trenapp.domain.Effort
 import com.trenapp.domain.ExerciseSession
 import com.trenapp.domain.Plateau
 import com.trenapp.domain.Progression
 import com.trenapp.domain.StepKind
 import com.trenapp.domain.Trend
+import com.trenapp.domain.rangeBefore
 import com.trenapp.domain.formatKg
 import com.trenapp.domain.ruPlural
 import com.trenapp.ui.appContainer
@@ -162,10 +164,15 @@ private fun StatusCard(
         val status = insight?.status
         val (title, text) = when {
             e.trackType == TrackType.CARDIO -> "Кардио" to "${sessions.size} ${ruPlural(sessions.size, "тренировка", "тренировки", "тренировок")}. Сравнивать по весу здесь нечего: смотрите время и пульс в истории."
-            status == null -> "Давно не было" to "За последние 16 недель тренировок с этим упражнением нет."
+            // Интервалы по весу и повторам не сравнить, как и кардио.
+            e.isInterval -> "Интервалы" to "${sessions.size} ${ruPlural(sessions.size, "тренировка", "тренировки", "тренировок")}. Рост здесь не считаем: смотрите время в истории."
+            status == null && sessions.last().startedAt < System.currentTimeMillis() - 16 * Plateau.WEEK ->
+                "Давно не было" to "За последние 16 недель тренировок с этим упражнением нет."
+            // Ещё считается.
+            status == null -> " " to " "
             status.trend == Trend.NEW -> "Пока мало данных" to "Нужно хотя бы две обычные тренировки, чтобы сравнивать."
-            status.trend == Trend.RISING -> "Растёт" to risingText(e, sessions, status.first, status.last)
-            status.trend == Trend.HOLDING -> "Держится" to holdingText(status.without, insight.deficit)
+            status.trend == Trend.RISING -> "Растёт" to risingText(e, status)
+            status.trend == Trend.HOLDING -> "Держится" to holdingText(status, insight.deficit)
             else -> "Прогресс встал" to stallLine(insight)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
@@ -239,22 +246,35 @@ private fun LevelCard(e: Exercise, sessions: List<ExerciseSession>) {
     }
 }
 
-private fun risingText(e: Exercise, sessions: List<ExerciseSession>, first: com.trenapp.domain.Performance?, last: com.trenapp.domain.Performance?): String {
-    val regular = sessions.filter { it.regular }
-    val days = if (regular.size >= 2) ((regular.last().startedAt - regular.first().startedAt) / Plateau.DAY).toInt() else 0
+/** Рост за то же время, за которое его и считали: последние 16 недель после последнего большого перерыва. */
+internal fun risingText(e: Exercise, status: com.trenapp.domain.ExerciseStatus): String {
+    val first = status.first
+    val last = status.last
+    val days = ((status.lastAt - status.firstAt) / Plateau.DAY).toInt()
     val period = when {
         days < 14 -> "за ${days.coerceAtLeast(1)} ${ruPlural(days.coerceAtLeast(1), "день", "дня", "дней")}"
         else -> "за ${days / 7} ${ruPlural(days / 7, "неделю", "недели", "недель")}"
     }
     if (first == null || last == null) return "Последняя тренировка лучше прежних."
     return when {
-        e.trackType == TrackType.TIME -> "С ${first.e1rm.roundToInt()} до ${last.e1rm.roundToInt()} сек $period."
-        last.top > 0 && last.top != first.top -> "Рабочий вес с ${formatKg(first.top)} до ${formatKg(last.top)} кг $period."
+        e.trackType == TrackType.TIME ->
+            if (last.e1rm.roundToInt() > first.e1rm.roundToInt()) {
+                "С ${first.e1rm.roundToInt()} до ${last.e1rm.roundToInt()} сек $period."
+            } else {
+                "Последняя тренировка лучше прежних: в сумме дольше."
+            }
+        last.top > first.top && first.top > 0 -> "Рабочий вес с ${formatKg(first.top)} до ${formatKg(last.top)} кг $period."
+        last.top > first.top -> "Последняя тренировка лучше прежних: с отягощением ${formatKg(last.top)} кг."
+        last.top < first.top -> "Последняя тренировка лучше прежних: больше повторов с меньшим весом."
+        last.top <= 0 -> "Последняя тренировка лучше прежних: больше повторов."
         else -> "Последняя тренировка лучше прежних: больше повторов на том же весе."
     }
 }
 
-private fun holdingText(without: Int, deficit: Boolean): String {
+private fun holdingText(status: com.trenapp.domain.ExerciseStatus, deficit: Boolean): String {
+    val without = status.without
+    // Верх плана: ждать подсказки о застое незачем, расти надо другим способом.
+    if (status.full) return "Верх плана держится. Чтобы расти дальше, поднимите его в программе или возьмите вариант сложнее."
     val base = "$without ${ruPlural(without, "тренировка", "тренировки", "тренировок")} без роста."
     return if (deficit) "$base В дефиците калорий удержание — нормально." else "$base Если так будет ещё раз-другой, подскажем, что сделать."
 }
@@ -376,7 +396,7 @@ private fun RecordsCard(e: Exercise, sessions: List<ExerciseSession>) {
         when (e.trackType) {
             TrackType.CARDIO -> {
                 val longest = all.maxBy { s -> s.sets.sumOf { it.durationSec } }
-                InfoRow("Дольше всего", "${longest.sets.sumOf { it.durationSec } / 60} мин, ${dateOf(longest.startedAt).format(dayMonth)}")
+                InfoRow("Дольше всего", "${(longest.sets.sumOf { it.durationSec } + 30) / 60} мин, ${dateOf(longest.startedAt).format(dayMonth)}")
                 InfoRow("Тренировок", "${sessions.size}")
             }
             TrackType.TIME -> {
@@ -414,7 +434,7 @@ private fun StepsCard(steps: List<PlateauStepEntity>) {
             val date = dateOf(s.appliedAt).format(dayMonth)
             val text = when (s.kind) {
                 StepKind.DELOAD.name -> "Разгрузка, $date" + if (s.closedAt == null) ", ещё впереди" else ""
-                StepKind.RANGE.name -> "Диапазон ${s.toValue.replace('-', '–')} вместо ${s.fromValue.replace('-', '–')}, с $date"
+                StepKind.RANGE.name -> "Диапазон ${s.toValue.replace('-', '–')} вместо ${s.rangeBefore.replace('-', '–')}, с $date"
                 StepKind.VARIANT.name -> "Замена упражнения, $date"
                 StepKind.HOLD.name -> "Решили держать вес, $date"
                 StepKind.WEEK.name -> "Лёгкая неделя, $date"

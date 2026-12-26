@@ -24,6 +24,7 @@ sealed interface FoodJsonResult {
 
 /**
  * Продукты из JSON: один объект, массив или объект со списком в «products» / «foods» / «items».
+ * Несколько таких кусков подряд (завтрак и обед двумя блоками) складываются вместе.
  * Текст вокруг JSON (ответ ИИ, блок ```json) пропускается. Ключи можно писать по-английски
  * или по-русски, числа — строкой и с запятой.
  */
@@ -60,19 +61,37 @@ object FoodJson {
     private val LISTS = listOf("products", "foods", "items", "продукты")
 
     fun parse(text: String): FoodJsonResult {
-        val start = text.indexOfFirst { it == '[' || it == '{' }
-        val end = text.indexOfLast { it == ']' || it == '}' }
-        if (start < 0 || end <= start) return FoodJsonResult.Error("Не нашёл JSON. Вставьте объект {…} или список […], как в шаблоне.")
-        val root = runCatching { JSONTokener(text.substring(start, end + 1)).nextValue() }.getOrNull()
-            ?: return FoodJsonResult.Error("JSON не читается: проверьте скобки, кавычки и запятые.")
-        val items: List<Any?> = when (root) {
-            is JSONArray -> List(root.length()) { root.opt(it) }
-            is JSONObject -> {
-                val list = LISTS.firstNotNullOfOrNull { k -> keyOf(root, k)?.let { root.opt(it) as? JSONArray } }
-                if (list != null) List(list.length()) { list.opt(it) } else listOf(root)
+        val unreadable = FoodJsonResult.Error("JSON не читается: проверьте скобки, кавычки и запятые.")
+        val chunks = ArrayList<List<Any?>>()
+        var at = 0
+        while (true) {
+            val start = text.indexOfAny(charArrayOf('[', '{'), at)
+            if (start < 0) break
+            val end = closing(text, start)
+            val chunk = text.substring(start, if (end < 0) text.length else end + 1)
+            val root = if (end < 0) null else runCatching { JSONTokener(chunk).nextValue() }.getOrNull()
+            when {
+                root is JSONArray -> chunks.add(List(root.length()) { root.opt(it) })
+                root is JSONObject -> {
+                    val list = LISTS.firstNotNullOfOrNull { k -> keyOf(root, k)?.let { root.opt(it) as? JSONArray } }
+                    if (list != null) {
+                        chunks.add(List(list.length()) { list.opt(it) })
+                    } else if (raw(root, NAME) != null || chunks.none { c -> c.any { it is JSONObject } }) {
+                        chunks.add(listOf(root))
+                    }
+                    // Иначе это итог после списка: «{"kcal": 1500, …}» без названия.
+                }
+                // Пропустить испорченный кусок молча нельзя: человек решил бы, что добавилось всё.
+                '{' in chunk && ':' in chunk -> return unreadable
             }
-            else -> return FoodJsonResult.Error("Нужен объект {…} или список […].")
+            // Скобка в обычном тексте, например «[на 100 г]», — не JSON, идём дальше.
+            at = if (end < 0) start + 1 else end + 1
         }
+        if (chunks.isEmpty()) {
+            return if (text.any { it == '[' || it == '{' }) unreadable else FoodJsonResult.Error("Не нашёл JSON. Вставьте объект {…} или список […], как в шаблоне.")
+        }
+        // Списки без единого объекта рядом с настоящими — тоже текст: сноска «[1]».
+        val items = chunks.filter { c -> c.any { it is JSONObject } }.ifEmpty { chunks.take(1) }.flatten()
         if (items.isEmpty()) return FoodJsonResult.Error("Список пустой.")
         if (items.size > MAX_ITEMS) return FoodJsonResult.Error("За раз — не больше $MAX_ITEMS продуктов.")
         val out = ArrayList<FoodDraft>(items.size)
@@ -82,6 +101,25 @@ object FoodJson {
             out += draft(o, label).getOrElse { return FoodJsonResult.Error(it.message.orEmpty()) }
         }
         return FoodJsonResult.Ok(out)
+    }
+
+    /** Где закрывается скобка, открытая в [start]; скобки внутри строк не считаются. -1 — не закрыта. */
+    private fun closing(text: String, start: Int): Int {
+        var depth = 0
+        var quoted = false
+        var i = start
+        while (i < text.length) {
+            val c = text[i]
+            when {
+                quoted && c == '\\' -> i++
+                c == '"' -> quoted = !quoted
+                quoted -> Unit
+                c == '[' || c == '{' -> depth++
+                c == ']' || c == '}' -> if (--depth == 0) return i
+            }
+            i++
+        }
+        return -1
     }
 
     private fun draft(o: JSONObject, label: String): Result<FoodDraft> = runCatching {

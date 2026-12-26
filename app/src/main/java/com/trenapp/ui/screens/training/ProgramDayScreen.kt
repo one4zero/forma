@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.trenapp.data.model.TrackType
+import com.trenapp.domain.rangeText
+import com.trenapp.ui.plural
 import com.trenapp.data.repo.PlannedExercise
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
@@ -39,13 +41,14 @@ import com.trenapp.ui.exercisesCount
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-fun planLabel(e: PlannedExercise): String {
-    val i = e.item
-    return when (e.exercise.trackType) {
-        TrackType.CARDIO -> "${i.repsMin}–${i.repsMax} минут"
-        TrackType.TIME -> "${i.sets} × ${i.repsMin}–${i.repsMax} секунд"
-        else -> "${i.sets} × ${i.repsMin}–${i.repsMax}" + if (i.restSec > 0) ", отдых ${restLabel(i.restSec)}" else ""
-    }
+fun planLabel(e: PlannedExercise): String =
+    planLabel(e.exercise.trackType, e.item.sets, e.item.repsMin, e.item.repsMax, e.item.restSec)
+
+/** «3 × 8–12, отдых 2 мин», «3 × 30–60 секунд», «20 минут». */
+fun planLabel(track: TrackType, sets: Int, min: Int, max: Int, restSec: Int): String = when (track) {
+    TrackType.CARDIO -> "${rangeText(min, max)} ${plural(max, "минута", "минуты", "минут")}"
+    TrackType.TIME -> "$sets × ${rangeText(min, max)} ${plural(max, "секунда", "секунды", "секунд")}"
+    else -> "$sets × ${rangeText(min, max)}" + if (restSec > 0) ", отдых ${restLabel(restSec)}" else ""
 }
 
 fun restLabel(sec: Int): String = when {

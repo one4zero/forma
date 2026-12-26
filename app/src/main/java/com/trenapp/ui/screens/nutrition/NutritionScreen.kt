@@ -323,13 +323,16 @@ private fun Diary(
         }
     }
 
+    // Читаем заранее: лист не вырос бы вслед за строкой «Убрать», которая появилась уже после открытия.
+    val lastWater by remember(day) { repo.lastWater(day) }.collectAsStateWithLifecycle(initialValue = null)
     if (waterSheet) {
         WaterSheet(
             water = water,
             target = t.waterMl,
             drinkWater = drinkWater,
             onAdd = { ml -> scope.launch { repo.addWater(day, ml) } },
-            onUndo = { scope.launch { repo.undoWater(day) } },
+            last = lastWater,
+            onUndo = { id -> scope.launch { repo.removeWater(id) } },
             onDismiss = { waterSheet = false },
         )
     }
@@ -477,8 +480,10 @@ private fun WaterSheet(
     water: Int,
     target: Int,
     drinkWater: Int,
+    /** Последняя вода, записанная кнопкой; null — вся вода дня из напитков. */
+    last: com.trenapp.data.db.WaterEntryEntity?,
     onAdd: (Int) -> Unit,
-    onUndo: () -> Unit,
+    onUndo: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var custom by remember { mutableStateOf(false) }
@@ -510,21 +515,21 @@ private fun WaterSheet(
                 }
                 VolumeChip("Другой объём") { custom = true }
             }
-            if (water > 0) {
+            if (last != null) {
                 Spacer(Modifier.height(6.dp))
                 QuietLink("Убрать последнюю запись", { undo = true }, Modifier.offset(x = (-6).dp))
             }
         }
     }
-    if (undo) {
+    if (undo && last != null) {
         ConfirmDialog(
             title = "Убрать последнюю запись воды?",
-            text = "Последний добавленный объём пропадёт из дня.",
+            text = "Из дня пропадёт запись на ${last.ml} мл.",
             confirm = "Убрать",
             destructive = true,
             onConfirm = {
                 undo = false
-                onUndo()
+                onUndo(last.id)
                 onDismiss()
             },
             onDismiss = { undo = false },

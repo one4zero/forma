@@ -67,6 +67,11 @@ data class ExerciseStatus(
     val first: Performance?,
     val last: Performance?,
     val best: Performance?,
+    /** Когда были [first] и [last]. */
+    val firstAt: Long = 0,
+    val lastAt: Long = 0,
+    /** Упражнение на время держится на верху плана: расти по нему больше некуда. */
+    val full: Boolean = false,
 )
 
 /** Шаги при застое: по нарастающей. HOLD — «понятно, держим»; WEEK — лёгкая неделя для всей программы. */
@@ -82,6 +87,44 @@ data class PlateauAdvice(
     /** Для VARIANT: на что заменить. */
     val variant: Exercise? = null,
 )
+
+/** С какого веса начать в диапазоне: [back] — вернулись к прежнему, а не попробовали новый. */
+data class RangeStart(val weight: Double, val back: Boolean)
+
+/**
+ * Что вернуть после замены упражнения при застое: само упражнение и его план в каждом дне программы.
+ * Хранится строкой «id|пункт:мин:макс:отдых|…»; у шагов, записанных раньше, только id.
+ */
+data class SwapBack(val exerciseId: String, val plans: List<Plan>) {
+    data class Plan(val itemId: Long, val repsMin: Int, val repsMax: Int, val restSec: Int)
+
+    fun encode(): String = (listOf(exerciseId) + plans.map { "${it.itemId}:${it.repsMin}:${it.repsMax}:${it.restSec}" }).joinToString("|")
+
+    companion object {
+        fun parse(s: String): SwapBack {
+            val parts = s.split("|")
+            val plans = parts.drop(1).mapNotNull { p ->
+                val n = p.split(":").mapNotNull { it.toLongOrNull() }
+                if (n.size == 4) Plan(n[0], n[1].toInt(), n[2].toInt(), n[3].toInt()) else null
+            }
+            return SwapBack(parts.first(), plans)
+        }
+    }
+}
+
+/** Повторы до блока: «8-12». После «|» в [PlateauStepEntity.fromValue] идут пункты программы, которые он поменял. */
+val PlateauStepEntity.rangeBefore: String get() = fromValue.substringBefore('|')
+
+/** Пункты программы, которые поменял шаг. У записанных раньше — только один. */
+val PlateauStepEntity.rowIds: Set<Long>
+    get() {
+        val saved = when (kind) {
+            StepKind.RANGE.name -> fromValue.substringAfter('|', "").split(",").mapNotNull { it.toLongOrNull() }
+            StepKind.VARIANT.name -> SwapBack.parse(fromValue).plans.map { it.itemId }
+            else -> emptyList()
+        }
+        return (saved + listOfNotNull(programExerciseId)).toSet()
+    }
 
 object Plateau {
 
@@ -172,7 +215,10 @@ object Plateau {
         val best = same.maxBy { it.e1rm }
         // Падение: две последние тренировки заметно ниже лучшей.
         val declining = without >= 2 && same.takeLast(2).all { it.e1rm < best.e1rm * 0.95 }
+        // Верх плана держится, и расти по этому плану уже некуда.
         val full = track == TrackType.TIME && ceiling != null && perf.last().e1rm >= ceiling
+        val firstAt = regular.first().first.startedAt
+        val lastAt = regular.last().first.startedAt
         val trend = when {
             full && without > 0 -> Trend.HOLDING
             counted >= threshold && declining -> Trend.DECLINING
@@ -180,7 +226,7 @@ object Plateau {
             without == 0 -> Trend.RISING
             else -> Trend.HOLDING
         }
-        return ExerciseStatus(trend, without, perf.size, perf.first(), perf.last(), best)
+        return ExerciseStatus(trend, without, perf.size, perf.first(), perf.last(), best, firstAt, lastAt, full)
     }
 
     /** Дефицит калорий по цели: держать силу в нём — уже хороший результат. */
@@ -236,6 +282,26 @@ object Plateau {
     fun weightForRange(e1rm: Double, min: Int, step: Double): Double {
         if (e1rm <= 0) return 0.0
         return floorTo(e1rm / (1 + (min + 1) / 30.0), step)
+    }
+
+    /**
+     * Первая тренировка в другом диапазоне: прежний вес под него не годится. Нужна и после блока, когда
+     * вернулись к прежним повторам: последний результат был в тяжёлом или лёгком диапазоне.
+     * @param last последняя обычная тренировка с упражнением
+     */
+    fun rangeStart(e: Exercise, steps: List<PlateauStepEntity>, last: ExerciseSession?, repsMin: Int, repsMax: Int): RangeStart? {
+        val plan = "$repsMin-$repsMax"
+        val mine = steps.filter { it.kind == StepKind.RANGE.name && it.exerciseId == e.id }
+        val open = mine.lastOrNull { it.closedAt == null && it.toValue == plan }
+        if (open != null) {
+            val weight = open.weight ?: return null
+            return if (last == null || last.startedAt < open.appliedAt) RangeStart(weight, back = false) else null
+        }
+        if (last == null) return null
+        mine.lastOrNull { it.closedAt != null && it.rangeBefore == plan && last.startedAt >= it.appliedAt && last.startedAt < it.closedAt } ?: return null
+        val p = performance(e.trackType, last.sets) ?: return null
+        val weight = weightForRange(p.e1rm, repsMin, e.weightStep.takeIf { it > 0 } ?: 2.5)
+        return if (p.top > 0 && weight > 0) RangeStart(weight, back = true) else null
     }
 
     /** Облегчённый вес для разгрузки: минус 10 %, вниз до шага. */
@@ -303,10 +369,20 @@ object Plateau {
     fun pendingDeload(exerciseId: String, steps: List<PlateauStepEntity>): PlateauStepEntity? =
         steps.lastOrNull { it.kind == StepKind.DELOAD.name && it.exerciseId == exerciseId && it.closedAt == null }
 
-    /** Блок в другом диапазоне или замена, срок которых вышел: пора решить, возвращать ли. */
-    fun dueReturns(steps: List<PlateauStepEntity>, now: Long = System.currentTimeMillis()): List<PlateauStepEntity> =
-        steps.filter {
-            (it.kind == StepKind.RANGE.name || it.kind == StepKind.VARIANT.name) &&
-                it.closedAt == null && (it.untilAt ?: Long.MAX_VALUE) <= now
+    /**
+     * Блок в другом диапазоне или замена, срок которых вышел: пора решить, возвращать ли.
+     * @param items упражнения программы: если этого пункта уже нет или в нём другое упражнение, возвращать нечего
+     */
+    fun dueReturns(
+        steps: List<PlateauStepEntity>,
+        items: List<com.trenapp.data.db.ProgramExerciseEntity>,
+        now: Long = System.currentTimeMillis(),
+    ): List<PlateauStepEntity> = steps.filter { s ->
+        val holds = when (s.kind) {
+            StepKind.RANGE.name -> s.exerciseId
+            StepKind.VARIANT.name -> s.toValue
+            else -> return@filter false
         }
+        s.closedAt == null && (s.untilAt ?: Long.MAX_VALUE) <= now && s.rowIds.let { ids -> items.any { it.id in ids && it.exerciseId == holds } }
+    }
 }

@@ -45,6 +45,8 @@ object Palette {
     val Big = Color(0xFFE9E2D7)
     val TextSecondary = Color(0xFFC9C2B8)
     val TextHint = Color(0xFFA8A196)
+    /** Стрелка «откроется»: стоит почти в каждой строке, поэтому бледная. */
+    val Arrow = Color(0xFF6E665B)
 
     val Lime = Color(0xFFC5F82A)
     val LimeSoft = Color(0xFF3B4220)

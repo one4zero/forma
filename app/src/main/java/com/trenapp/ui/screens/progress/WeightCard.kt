@@ -156,7 +156,7 @@ fun WeightCard(profile: UserProfile, weights: List<BodyMetricEntity>, modifier: 
     var historyOpen by remember { mutableStateOf(false) }
 
     val all = weights.mapNotNull { w -> w.weight?.let { WeighIn(w.epochDay, it) } }
-    val today = LocalDate.now().toEpochDay()
+    val today = com.trenapp.ui.screens.fasting.rememberNow(60_000).toLocalDate().toEpochDay()
     // Период отсчитываем от последнего взвешивания, если оно недавнее: так же считает строка на «Прогрессе»,
     // иначе два экрана рядом давали бы разный ответ.
     val end = all.lastOrNull()?.epochDay?.takeIf { today - it <= 14 } ?: today
@@ -297,7 +297,7 @@ private fun PaceNote(v: PaceVerdict, profile: UserProfile) {
                 color = Palette.Ivory,
             )
             Spacer(Modifier.height(2.dp))
-            Text(WeightTrend.advice(profile.goal, v.status), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
+            Text(WeightTrend.advice(profile.goal, v), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
     }
 }
@@ -354,15 +354,18 @@ private fun WeightChart(points: List<WeighIn>) {
             val label = measurer.measure(formatKg((v * 10).roundToInt() / 10.0), axis)
             drawText(label, topLeft = Offset(0f, yy - label.size.height / 2f))
         }
-        // Даты: начало, середина, конец.
-        listOf(d0, d0 + span / 2, d0 + span).forEachIndexed { i, day ->
-            val label = measurer.measure(LocalDate.ofEpochDay(day).format(shortDate), axis)
-            val lx = when (i) {
-                0 -> left
-                2 -> size.width - label.size.width
-                else -> x(day) - label.size.width / 2f
-            }
-            drawText(label, topLeft = Offset(lx, bottom + 4.dp.toPx()))
+        // Даты: начало, конец и середина, если она есть и ей хватает места.
+        fun date(day: Long) = measurer.measure(LocalDate.ofEpochDay(day).format(shortDate), axis)
+        val dates = bottom + 4.dp.toPx()
+        val from = date(d0)
+        val to = date(d0 + span)
+        drawText(from, topLeft = Offset(left, dates))
+        drawText(to, topLeft = Offset(size.width - to.size.width, dates))
+        if (span >= 2) {
+            val mid = date(d0 + span / 2)
+            val lx = x(d0 + span / 2) - mid.size.width / 2f
+            val gap = 8.dp.toPx()
+            if (lx > left + from.size.width + gap && lx + mid.size.width + gap < size.width - to.size.width) drawText(mid, topLeft = Offset(lx, dates))
         }
 
         // Сглаженная линия и заливка под ней.

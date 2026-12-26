@@ -4,12 +4,16 @@ import android.app.Application
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.trenapp.data.db.AppDatabase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -48,40 +52,81 @@ class BackupManager(private val app: Application, private val db: AppDatabase, p
         }
     }
 
+    /** Начали другое действие с копией: прошлая ошибка к нему не относится. */
+    fun clearError() {
+        val now = _restore.value
+        if (now is Restore.Failed) _restore.compareAndSet(now, Restore.Idle)
+    }
+
     private val dbFile: File get() = app.getDatabasePath(AppDatabase.NAME)
     private val prefsFile: File get() = File(app.filesDir, PREFS_PATH)
 
-    /** Пишет копию в [uri]. Возвращает текст ошибки или null при успехе. */
-    suspend fun export(uri: Uri): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val out = app.contentResolver.openOutputStream(uri, "wt") ?: return@runCatching "Не удалось открыть файл для записи"
-            val sql = db.openHelper.writableDatabase
-            // Пока идёт копирование, никто не пишет в базу: файл получается целостным.
-            sql.beginTransaction()
+    /**
+     * Пишет копию в [uri]. Возвращает текст ошибки или null при успехе. Архив сначала собирается в кэше: если места
+     * не хватит, выбранный файл останется нетронутым. Сорвалась сама запись — недописанный файл удаляем,
+     * иначе он лежал бы в папке под видом хорошей копии.
+     */
+    suspend fun export(uri: Uri): String? = exporting.withLock { write(uri) }
+
+    /** Архив в кэше один: вторая копия ждёт, пока допишется первая. */
+    private val exporting = Mutex()
+
+    private suspend fun write(uri: Uri): String? = withContext(Dispatchers.IO) {
+        val tmp = File(app.cacheDir, "backup.zip")
+        try {
+            pack(tmp)
+            val out = app.contentResolver.openOutputStream(uri, "wt") ?: error("файл не открывается для записи")
             try {
-                ZipOutputStream(out).use { zip ->
-                    zip.putNextEntry(ZipEntry(MANIFEST))
-                    val manifest = JSONObject()
-                        .put("app", "FORMA")
-                        .put("format", FORMAT)
-                        .put("dbVersion", sql.version)
-                        .put("createdAt", System.currentTimeMillis())
-                    zip.write(manifest.toString(2).toByteArray())
-                    zip.closeEntry()
-                    zip.putNextEntry(ZipEntry(DB_ENTRY))
-                    dbFile.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                    if (prefsFile.exists()) {
-                        zip.putNextEntry(ZipEntry(PREFS_ENTRY))
-                        prefsFile.inputStream().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                    }
-                }
-            } finally {
-                sql.endTransaction()
+                out.use { o -> tmp.inputStream().use { it.copyTo(o) } }
+            } catch (e: Exception) {
+                runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+                throw e
             }
             null
-        }.getOrElse { "Не удалось сохранить копию: ${it.message ?: it.javaClass.simpleName}" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            dropEmpty(uri)
+            "Не удалось сохранить копию: ${e.message ?: e.javaClass.simpleName}"
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /** Файл система создаёт заранее, пустым. Не вышло его заполнить — убираем; старую копию, выбранную для замены, не трогаем. */
+    private fun dropEmpty(uri: Uri) {
+        runCatching {
+            val size = app.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+            if (size == 0L) DocumentsContract.deleteDocument(app.contentResolver, uri)
+        }
+    }
+
+    private fun pack(file: File) {
+        val sql = db.openHelper.writableDatabase
+        // Пока идёт копирование, никто не пишет в базу: файл получается целостным.
+        sql.beginTransaction()
+        try {
+            ZipOutputStream(file.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry(MANIFEST))
+                val manifest = JSONObject()
+                    .put("app", "FORMA")
+                    .put("format", FORMAT)
+                    .put("dbVersion", sql.version)
+                    .put("createdAt", System.currentTimeMillis())
+                zip.write(manifest.toString(2).toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry(DB_ENTRY))
+                dbFile.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                if (prefsFile.exists()) {
+                    zip.putNextEntry(ZipEntry(PREFS_ENTRY))
+                    prefsFile.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        } finally {
+            sql.endTransaction()
+        }
     }
 
     /**

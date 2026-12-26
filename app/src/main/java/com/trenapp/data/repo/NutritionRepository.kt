@@ -80,7 +80,10 @@ class NutritionRepository(
     suspend fun seedIfNeeded() = withContext(Dispatchers.IO) {
         val root = JSONObject(context.assets.open(SEED_PATH).bufferedReader().use { it.readText() })
         val version = root.getInt("version")
-        if (store.foodSeedVersion() >= version && foods.seededCount() > 0) return@withContext
+        val seeded = store.foodSeedVersion()
+        if (seeded >= version && foods.seededCount() > 0) return@withContext
+        // Клетчатка появилась в версии 0.5. Дописываем её один раз: позже ноль — это то, что человек указал сам.
+        val addFiber = seeded < FIBER_SEED_VERSION
         val items = root.getJSONArray("foods")
         for (i in 0 until items.length()) {
             val o = items.getJSONObject(i)
@@ -103,13 +106,13 @@ class NutritionRepository(
                 foods.insert(entity)
             } else if (existing.isEdited) {
                 // КБЖУ поправлены вручную по этикетке: оставляем как есть, только дописываем клетчатку, если её не было.
-                if (existing.fiber == 0.0 && entity.fiber > 0) foods.update(existing.copy(fiber = entity.fiber))
+                if (addFiber && existing.fiber == 0.0 && entity.fiber > 0) foods.update(existing.copy(fiber = entity.fiber))
             } else {
                 foods.update(entity.copy(id = existing.id, isFavorite = existing.isFavorite, isArchived = existing.isArchived))
             }
         }
-        // Клетчатка появилась в 0.5: записи, сделанные раньше, получают её из продукта.
-        diary.backfillFiber()
+        // Записи, сделанные до клетчатки, получают её из продукта.
+        if (addFiber) diary.backfillFiber()
         store.setFoodSeedVersion(version)
     }
 
@@ -362,10 +365,16 @@ class NutritionRepository(
         diary.insertWater(WaterEntryEntity(epochDay = day, ml = ml, createdAt = System.currentTimeMillis()))
     }
 
-    suspend fun undoWater(day: Long) = diary.undoWater(day)
+    /** Последняя вода, записанная кнопкой. Вода из напитков убирается вместе с самим напитком в дневнике. */
+    fun lastWater(day: Long): Flow<WaterEntryEntity?> = diary.observeLastWater(day)
+
+    suspend fun removeWater(id: Long) = diary.deleteWater(id)
 
     companion object {
         const val SEED_PATH = "data/foods.json"
+
+        /** Версия foods.json, в которой у продуктов появилась клетчатка. */
+        private const val FIBER_SEED_VERSION = 3
         const val CUSTOM_CATEGORY = "Мои продукты"
         val CATEGORY_ORDER = listOf(
             CUSTOM_CATEGORY, "Мясо и птица", "Рыба и морепродукты", "Яйца и молочное", "Крупы и гарниры", "Хлеб",

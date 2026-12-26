@@ -269,6 +269,32 @@ object IntakeLink {
         }
     }
 
+    /**
+     * Приём отмечают после тренировки. «До тренировки», записанное в десять вечера, по времени записи к ней уже
+     * не отнести, поэтому ставим время самой тренировки. У давней тренировки запись идёт в её день и находится по нему.
+     * @return день и момент записи; null — записать обычным образом
+     */
+    fun placeAfter(timing: IntakeTiming?, session: SessionSpan, sessionDay: Long, today: Long, now: Long, zone: ZoneId): Pair<Long, Long>? {
+        val end = session.end ?: return null
+        val recent = now <= end + WINDOW_MS
+        if (!recent && sessionDay != today) return null
+        return when (timing) {
+            IntakeTiming.BEFORE -> sessionDay to session.start
+            IntakeTiming.DURING, IntakeTiming.AFTER -> if (recent) null else Instant.ofEpochMilli(end).atZone(zone).toLocalDate().toEpochDay() to end
+            else -> null
+        }
+    }
+
+    /**
+     * У записанного приёма поменяли «до» или «после»: если по времени записи он к этой тренировке уже не относится,
+     * возвращает момент, с которым останется при ней. null — двигать не нужно или некуда.
+     */
+    fun fit(timing: IntakeTiming, at: Long, epochDay: Long, session: SessionSpan, sessionDay: Long, zone: ZoneId): Long? {
+        if (timing == IntakeTiming.NONE || belongsTo(timing.name, at, epochDay, session, sessionDay, zone)) return null
+        val moment = if (timing == IntakeTiming.BEFORE) session.start else session.end
+        return moment?.takeIf { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() == epochDay }
+    }
+
     /** Время приёма, которое предложить по умолчанию, если отмечают сейчас. */
     fun suggest(now: Long, sessions: List<SessionSpan>): IntakeTiming = when (byTime(now, sessions)) {
         IntakeTiming.DURING -> IntakeTiming.DURING

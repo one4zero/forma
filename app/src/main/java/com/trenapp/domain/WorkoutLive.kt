@@ -65,7 +65,12 @@ object LiveText {
         }
         if (watch != null && !watch.paused) {
             val name = w.exercises.firstOrNull { e -> e.sets.any { it.id == watch.setId } }?.exercise?.name.orEmpty()
-            val target = if (watch.targetSec > 0) ", цель ${watch.targetSec} с" else ""
+            // Кардио длится минуты: «цель 30:00», а не «1800 с».
+            val target = when {
+                watch.targetSec <= 0 -> ""
+                watch.targetSec > 60 -> ", цель ${CapsuleText.clock(watch.targetSec.toLong())}"
+                else -> ", цель ${watch.targetSec} с"
+            }
             return LiveContent("Подход на время", "$name$target", wall(watch.startedAt - watch.accumulatedMs), false, null, w.doneSets, w.totalSets, false, false)
         }
         if (rest != null && rest.frozenLeftMs == null) {

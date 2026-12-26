@@ -1,6 +1,7 @@
 package com.trenapp.data.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
@@ -32,6 +33,12 @@ interface ProgramDao {
             "WHERE d.programId = :programId ORDER BY d.dayIndex, pe.orderIndex",
     )
     fun observeProgramExercises(programId: Long): Flow<List<ProgramExerciseEntity>>
+
+    @Query(
+        "SELECT pe.* FROM program_exercises pe JOIN program_days d ON d.id = pe.dayId " +
+            "WHERE d.programId = :programId ORDER BY d.dayIndex, pe.orderIndex",
+    )
+    suspend fun getProgramExercises(programId: Long): List<ProgramExerciseEntity>
 
     @Query("SELECT * FROM program_exercises WHERE dayId = :dayId ORDER BY orderIndex")
     fun observeDayExercises(dayId: Long): Flow<List<ProgramExerciseEntity>>
@@ -342,6 +349,13 @@ interface PlateauDao {
     @Update
     suspend fun update(step: PlateauStepEntity)
 
+    @Delete
+    suspend fun delete(step: PlateauStepEntity)
+
+    /** Программу пересобрали: блоки в другом диапазоне и замены остались в прежней, возвращать нечего. */
+    @Query("UPDATE plateau_steps SET closedAt = :at WHERE closedAt IS NULL AND kind IN ('RANGE', 'VARIANT')")
+    suspend fun closeBlocks(at: Long)
+
     /** Разгрузка засчитана, только если упражнение в этой тренировке сделали. */
     @Query(
         "UPDATE plateau_steps SET closedAt = :at WHERE sessionId = :sessionId AND closedAt IS NULL AND EXISTS (" +
@@ -499,14 +513,14 @@ interface DiaryDao {
     suspend fun backfillFiber()
 
     /**
-     * Калории, БЖУ и клетчатка по дням периода. Дни без еды не попадают: если записан один креатин,
-     * это не «съедено 0 ккал», а день, в который еду не записывали.
+     * Калории, БЖУ и клетчатка по дням периода. Дни без еды не попадают: если записан один креатин
+     * или кофе без сахара, это не «съедено 3 ккал», а день, в который еду не записывали.
      */
     @Query(
         "SELECT epochDay, SUM(kcal) AS kcal, SUM(protein) AS protein, SUM(fat) AS fat, SUM(carbs) AS carbs, " +
             "SUM(fiber) AS fiber FROM meal_entries " +
             "WHERE epochDay BETWEEN :from AND :to GROUP BY epochDay " +
-            "HAVING SUM(CASE WHEN mealType != 'SUPPLEMENTS' THEN kcal ELSE 0 END) >= 1",
+            "HAVING SUM(CASE WHEN mealType != 'SUPPLEMENTS' AND NOT (waterMl > 0 AND kcal < 10) THEN kcal ELSE 0 END) >= 1",
     )
     fun observeKcalByDay(from: Long, to: Long): Flow<List<DayKcal>>
 
@@ -564,6 +578,9 @@ interface DiaryDao {
     @Insert
     suspend fun insertWater(w: WaterEntryEntity): Long
 
-    @Query("DELETE FROM water_entries WHERE id = (SELECT id FROM water_entries WHERE epochDay = :day ORDER BY createdAt DESC LIMIT 1)")
-    suspend fun undoWater(day: Long)
+    @Query("SELECT * FROM water_entries WHERE epochDay = :day ORDER BY createdAt DESC, id DESC LIMIT 1")
+    fun observeLastWater(day: Long): Flow<WaterEntryEntity?>
+
+    @Query("DELETE FROM water_entries WHERE id = :id")
+    suspend fun deleteWater(id: Long)
 }

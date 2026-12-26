@@ -39,6 +39,7 @@ import com.trenapp.data.model.BodyPart
 import com.trenapp.data.repo.Exercise
 import com.trenapp.data.repo.ExerciseImages
 import com.trenapp.data.repo.ExerciseRepository
+import com.trenapp.data.repo.searchKey
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.DrawingRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -64,11 +65,11 @@ class ExerciseListViewModel(repo: ExerciseRepository, saved: SavedStateHandle, i
 
     /** null: ещё читается. */
     val items = combine(repo.exercises, query, bodyPart) { list, q, part ->
-        val needle = q.trim().lowercase()
+        val needle = searchKey(q.trim())
         list.filter { e ->
             (part == null || e.bodyPart == part) &&
-                (needle.isEmpty() || e.name.lowercase().contains(needle) ||
-                    e.primary.any { it.title.lowercase().contains(needle) })
+                (needle.isEmpty() || com.trenapp.domain.WordSearch.rank(needle, e.name) != null ||
+                    e.primary.any { searchKey(it.title).contains(needle) })
         }.sortedWith(compareBy({ it.bodyPart.ordinal }, { it.mechanic.ordinal }, { it.name }))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

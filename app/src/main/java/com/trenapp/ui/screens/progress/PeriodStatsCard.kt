@@ -66,14 +66,13 @@ private fun daysText(n: Int) = "$n ${plural(n, "день", "дня", "дней")
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PeriodStatsCard(mode: CalendarMode, targets: NutritionTargets, planPerWeek: Int, modifier: Modifier = Modifier) {
+internal fun PeriodStatsCard(mode: CalendarMode, targets: NutritionTargets, today: LocalDate, planPerWeek: Int, modifier: Modifier = Modifier) {
     var periodIndex by rememberSaveable { mutableIntStateOf(StatPeriod.WEEK.ordinal) }
     var customFrom by rememberSaveable { mutableLongStateOf(-1L) }
     var customTo by rememberSaveable { mutableLongStateOf(-1L) }
     var picking by remember { mutableStateOf(false) }
     val period = StatPeriod.entries[periodIndex]
     val custom = if (customFrom >= 0) DayRange(customFrom, customTo) else null
-    val today = LocalDate.now()
     // Тренировка и добавка — уже случились; еда и вода сегодня ещё не закончены и занизили бы среднее.
     val withToday = mode == CalendarMode.TRAINING || mode == CalendarMode.SUPPLEMENTS
     val range = PeriodStats.range(period, today.toEpochDay(), custom, withToday)

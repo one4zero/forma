@@ -116,6 +116,8 @@ internal fun CalendarPage(
     val container = appContainer()
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     val program by container.programs.active.collectAsStateWithLifecycle(initialValue = null)
+    // Как на «Главной» и в серии недель: план — из программы, а без неё — из профиля.
+    val planPerWeek = program?.program?.daysPerWeek ?: profile.daysPerWeek
     val zone = ZoneId.systemDefault()
     val today = com.trenapp.ui.screens.fasting.rememberNow(60_000).toLocalDate()
     val currentMonth = YearMonth.from(today)
@@ -268,7 +270,7 @@ internal fun CalendarPage(
                         val programStart = program?.program?.let { Instant.ofEpochMilli(it.startedAt ?: it.createdAt).atZone(zone).toLocalDate() }
                         val firstSession = sessions.minOfOrNull { it.startedAt }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
                         val countFrom = (listOfNotNull(programStart, firstSession).minOrNull() ?: first).coerceAtLeast(first)
-                        TrainingSummary(sessionsByDay.size, sessions.size, profile.daysPerWeek, countFrom, month, today)
+                        TrainingSummary(sessionsByDay.size, sessions.size, planPerWeek, countFrom, month, today)
                     }
                     // Сегодняшний день ещё идёт: в итоги месяца он попадает только завтра
                     // (вода — сразу, если норма уже выпита).
@@ -277,6 +279,7 @@ internal fun CalendarPage(
                         todayLogged = kcalByDay.containsKey(todayEpoch),
                         past = month < currentMonth,
                         target = kcalTarget,
+                        maintenance = targets.maintenance,
                     )
                     CalendarMode.WATER -> WaterSummary(
                         waterByDay.filter { (day, ml) -> day < todayEpoch || (day == todayEpoch && ml >= waterTarget) },
@@ -313,14 +316,14 @@ internal fun CalendarPage(
                 }
                 when (mode) {
                     CalendarMode.TRAINING -> {
-                        ChartTitle("Тренировки по неделям", "пунктир — план ${profile.daysPerWeek}")
+                        ChartTitle("Тренировки по неделям", "пунктир — план $planPerWeek")
                         val counts = IntArray(WEEKS_IN_CHART)
                         recent.forEach { s ->
                             val d = Instant.ofEpochMilli(s.startedAt).atZone(zone).toLocalDate()
                             val w = ((d.toEpochDay() - weeksStart.toEpochDay()) / 7).toInt()
                             if (w in 0 until WEEKS_IN_CHART) counts[w]++
                         }
-                        val plan = profile.daysPerWeek
+                        val plan = planPerWeek
                         LevelBars(
                             background = Palette.Slab,
                             bars = (0 until WEEKS_IN_CHART).map { w ->
@@ -370,7 +373,7 @@ internal fun CalendarPage(
                     }
                 }
             }
-            PeriodStatsCard(mode, targets, planPerWeek = profile.daysPerWeek, modifier = Modifier.padding(top = 6.dp))
+            PeriodStatsCard(mode, targets, today, planPerWeek, modifier = Modifier.padding(top = 6.dp))
         }
     }
     openDay?.let { DaySheet(it, { openDay = null }, onOpenSession, onOpenDiary) }
@@ -451,7 +454,7 @@ private fun TrainingSummary(trainedDays: Int, sessions: Int, daysPerWeek: Int, c
 }
 
 @Composable
-private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, past: Boolean) {
+private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, maintenance: Int, past: Boolean) {
     if (days.isEmpty()) {
         Text(
             if (past) {
@@ -468,12 +471,15 @@ private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, p
     }
     val balance = days.sumOf { it - target }.roundToInt()
     val inRange = days.count { abs(it - target) <= target * KCAL_TOLERANCE }
-    val kg = abs(balance) / KCAL_PER_KG_FAT
     val sign = if (balance > 0) "+" else if (balance < 0) "−" else ""
+    // Вес меняет разница с тем, сколько тело тратит, а не с нормой под цель: в норму похудения дефицит уже заложен.
+    val change = days.sumOf { it - maintenance } / KCAL_PER_KG_FAT
+    val kg = "%.1f".format(ru, abs(change))
+    val kgSign = if (kg == "0,0") "" else if (change > 0) "+" else "−"
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatTile(
             sign + formatThousands(abs(balance)),
-            "ккал итог за месяц",
+            "ккал к норме за месяц",
             Modifier.weight(1f),
             valueColor = when {
                 balance > target * KCAL_TOLERANCE -> Palette.Fat
@@ -481,12 +487,12 @@ private fun FoodSummary(days: List<Double>, todayLogged: Boolean, target: Int, p
                 else -> Palette.Ivory
             },
         )
-        StatTile(sign + "%.1f".format(ru, kg) + " кг", if (balance < 0) "жира ушло примерно" else "к весу примерно", Modifier.weight(1f))
+        StatTile("$kgSign$kg кг", "к весу примерно", Modifier.weight(1f))
         StatTile("$inRange из ${days.size}", "дней в норме", Modifier.weight(1f))
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        "Если записано всё съеденное. Сегодня попадёт в итог, когда день закончится. Норма $target ккал.",
+        "Если записано всё съеденное. Сегодня попадёт в итог, когда день закончится. Норма $target ккал, для веса без изменений нужно $maintenance.",
         style = MaterialTheme.typography.bodySmall,
         color = Palette.TextHint,
     )

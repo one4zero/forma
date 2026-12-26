@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,22 +122,23 @@ fun readSignalStatus(
 }
 
 /**
- * Текущее состояние. Пока экран открыт, перечитывается раз в секунду: человек мог что-то включить
+ * Текущее состояние; null — настройки ещё читаются, и судить рано. Пока экран открыт, перечитывается раз в секунду: человек мог что-то включить
  * в настройках, а некоторые оболочки возвращают в приложение без обычного «возобновления».
  */
 @Composable
-fun rememberSignalStatus(): SignalStatus {
+fun rememberSignalStatus(): SignalStatus? {
     val container = appContainer()
     val context = LocalContext.current
-    val prefs by container.profileStore.signals.collectAsStateWithLifecycle(initialValue = true to true)
-    val marked by container.profileStore.signalsMarked.collectAsStateWithLifecycle(initialValue = emptySet())
-    val liveIcon by container.profileStore.liveIconOn.collectAsStateWithLifecycle(initialValue = true)
-    var status by remember { mutableStateOf(readSignalStatus(context, prefs.first, prefs.second, marked, liveIcon)) }
+    val prefs = container.profileStore.signals.collectAsStateWithLifecycle(initialValue = null).value ?: return null
+    val marked = container.profileStore.signalsMarked.collectAsStateWithLifecycle(initialValue = null).value ?: return null
+    val liveIcon = container.profileStore.liveIconOn.collectAsStateWithLifecycle(initialValue = null).value ?: return null
+    fun read() = readSignalStatus(context, prefs.first, prefs.second, marked, liveIcon)
+    var status by remember(prefs, marked, liveIcon) { mutableStateOf(read()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, prefs, marked, liveIcon) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                status = readSignalStatus(context, prefs.first, prefs.second, marked, liveIcon)
+                status = read()
                 delay(1000)
             }
         }
@@ -207,6 +209,10 @@ private fun Context.openAppDetails() {
     tryStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
 }
 
+internal fun Context.openOverlaySettings() {
+    if (!tryStart(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))) openAppDetails()
+}
+
 fun Context.openNotificationSettings(channel: String? = null) {
     val intent = if (channel != null) {
         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
@@ -224,14 +230,15 @@ fun Context.openNotificationSettings(channel: String? = null) {
  * прямо в нужную настройку.
  */
 @Composable
-fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
+fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true, overlayRow: Boolean = true) {
     val container = appContainer()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs by container.profileStore.signals.collectAsStateWithLifecycle(initialValue = true to true)
+    var askedBefore by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        // Отказались второй раз — система больше не спросит: дальше только через настройки.
-        if (!granted) context.openNotificationSettings()
+        // Отказались второй раз — система больше не спросит: дальше только через настройки. После первого отказа не настаиваем.
+        if (!granted && askedBefore) context.openNotificationSettings()
     }
 
     fun allowNotifications() {
@@ -242,6 +249,7 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
                 (!asked || activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true)
             if (canAsk) {
                 container.profileStore.setAskedNotifications()
+                askedBefore = asked
                 ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 context.openNotificationSettings()
@@ -302,8 +310,8 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
                 }),
             )
         }
-        Divider()
-        CheckRow(
+        if (overlayRow) Divider()
+        if (overlayRow) CheckRow(
             ok = status.overlay,
             optional = true,
             title = "Таймер у камеры",
@@ -312,11 +320,7 @@ fun SignalChecklist(status: SignalStatus, showInfoRows: Boolean = true) {
             } else {
                 "Разрешите показ поверх других приложений: отдых будет виден у камеры, пока FORMA свёрнута"
             },
-            action = if (status.overlay) null else ("Разрешить" to {
-                if (!context.tryStart(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))) {
-                    context.openAppDetails()
-                }
-            }),
+            action = if (status.overlay) null else ("Разрешить" to { context.openOverlaySettings() }),
         )
         Divider()
         val batteryMarked = !status.battery && SignalStatus.MARK_BATTERY in status.marked
@@ -421,7 +425,7 @@ private fun CheckRow(
         }
         if (action != null) {
             Spacer(Modifier.width(8.dp))
-            TonalButton(action.first, action.second)
+            TonalButton(action.first, action.second, compact = true, container = Palette.CardHighest)
         }
     }
 }
@@ -438,6 +442,6 @@ fun SignalSetupDialog(onDismiss: () -> Unit) {
         onDismiss = onDismiss,
         dismiss = "Позже",
     ) {
-        SignalChecklist(status)
+        if (status != null) SignalChecklist(status)
     }
 }

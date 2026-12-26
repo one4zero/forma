@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,16 +20,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
@@ -55,15 +50,22 @@ import com.trenapp.domain.HealthPulse
 import com.trenapp.domain.HrStatus
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
-import com.trenapp.ui.components.SoftCard
+import com.trenapp.ui.components.QuietLink
 import com.trenapp.ui.components.TonalButton
+import com.trenapp.ui.theme.Figure
 import com.trenapp.ui.theme.Palette
+import com.trenapp.ui.theme.tabular
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Откуда брать пульс на кардио: часы через Health Connect и нагрудный датчик по Bluetooth. */
 @Composable
-fun PulseCard() {
+fun PulseScreen(onBack: () -> Unit) {
+    SubScreen("Пульс", onBack) { item { PulseSources() } }
+}
+
+@Composable
+private fun PulseSources() {
     val container = appContainer()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -100,19 +102,16 @@ fun PulseCard() {
     var picking by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
 
-    SoftCard(padding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
-        Text("Пульс на кардио", style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
-        Spacer(Modifier.height(4.dp))
+    Column {
         Text(
-            "Средний и максимальный пульс за ходьбу, бег или велотренажёр. Видны в истории тренировок и попадают в выгрузку.",
-            style = MaterialTheme.typography.bodySmall,
+            "Средний и максимальный пульс за ходьбу, бег или велотренажёр. Виден в истории тренировок и попадает в выгрузку.",
+            style = MaterialTheme.typography.bodyMedium,
             color = Palette.TextSecondary,
+            modifier = Modifier.padding(bottom = 20.dp),
         )
-        Spacer(Modifier.height(4.dp))
         SourceRow(
-            icon = Icons.Rounded.Watch,
-            active = granted,
             title = "Часы и браслеты",
+            band = true,
             text = when {
                 sdk == HealthConnectClient.SDK_UNAVAILABLE -> "Health Connect на этом телефоне недоступен"
                 sdk == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "Нужен Health Connect: установите или обновите его"
@@ -147,18 +146,15 @@ fun PulseCard() {
                 else -> null
             },
         )
-        HorizontalDivider(color = Palette.Divider)
         val chosen = device.first.isNotEmpty()
         SourceRow(
-            icon = Icons.Rounded.Bluetooth,
-            active = chosen && link is HrStatus.Connected && bpm != null,
             title = if (chosen) device.second else "Нагрудный датчик",
             text = when {
                 !monitor.supported -> "Bluetooth на этом телефоне недоступен"
                 !chosen -> "Polar, Garmin, Coros и другие датчики с Bluetooth. Часы тоже подойдут, если включить на них трансляцию пульса"
                 link is HrStatus.NoPermission -> "Нет доступа к Bluetooth: нажмите «Сменить» и разрешите"
                 link is HrStatus.BluetoothOff -> "Bluetooth выключен"
-                bpm != null -> "Пульс $bpm. Во время тренировки виден на кардио и в капсуле у камеры"
+                bpm != null -> "Подключён. Во время тренировки пульс виден на кардио и в капсуле у камеры"
                 else -> "Ждём сигнал: наденьте датчик. Во время тренировки подключится сам"
             },
             action = when {
@@ -199,45 +195,30 @@ fun PulseCard() {
     }
 }
 
+/** Один источник пульса: что это, что с ним сейчас и что можно сделать. */
 @Composable
 private fun SourceRow(
-    icon: ImageVector,
-    active: Boolean,
     title: String,
     text: String,
     action: Pair<String, () -> Unit>?,
     quiet: Pair<String, () -> Unit>? = null,
     live: Int? = null,
+    band: Boolean = false,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = if (active) Palette.Ivory else Palette.TextHint, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.weight(1f, fill = false))
-                if (live != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Palette.Danger, modifier = Modifier.size(14.dp))
-                    Text(" $live", style = MaterialTheme.typography.titleSmall, color = Palette.Ivory)
-                }
-            }
-            Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-            if (quiet != null) {
-                Text(
-                    quiet.first,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Palette.TextHint,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = quiet.second)
-                        .padding(vertical = 6.dp, horizontal = 2.dp),
-                )
+    SettingsBlock(title, text, band) {
+        if (live != null) {
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Palette.Danger, modifier = Modifier.size(18.dp))
+                Text("$live", style = Figure.small.tabular(), color = Palette.Big, modifier = Modifier.padding(start = 8.dp))
+                Text("уд/мин", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(start = 6.dp))
             }
         }
-        if (action != null) {
-            Spacer(Modifier.width(8.dp))
-            TonalButton(action.first, action.second)
+        if (action != null || quiet != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (action != null) TonalButton(action.first, action.second, compact = true, container = Palette.CardHighest)
+                Spacer(Modifier.weight(1f))
+                if (quiet != null) QuietLink(quiet.first, quiet.second)
+            }
         }
     }
 }

@@ -345,7 +345,11 @@ object ProgramGenerator {
     /** Кардио после силовой: при снижении веса каждый день, при рельефе два раза в неделю. */
     private fun needsCardio(goal: Goal, dayIndex: Int, days: Int): Boolean = when (goal) {
         Goal.FAT_LOSS -> true
-        Goal.RECOMP -> if (days <= 3) dayIndex != 1 else dayIndex == 1 || dayIndex == 3
+        Goal.RECOMP -> when {
+            days <= 2 -> true
+            days == 3 -> dayIndex != 1
+            else -> dayIndex == 1 || dayIndex == 3
+        }
         else -> false
     }
 

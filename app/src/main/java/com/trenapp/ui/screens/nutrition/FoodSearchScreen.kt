@@ -67,6 +67,7 @@ import com.trenapp.data.model.MealType
 import com.trenapp.data.repo.NutritionRepository
 import com.trenapp.data.repo.portion
 import com.trenapp.data.repo.searchKey
+import com.trenapp.domain.WordSearch
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.FilterPill
@@ -91,8 +92,9 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
     val mealTitle = rememberMealPlan(day).title(meal)
 
     val needle = searchKey(query.trim())
-    val filtered = if (needle.isEmpty()) emptyList() else foods.filter { searchKey(it.name).contains(needle) }
-        .sortedBy { if (searchKey(it.name).startsWith(needle)) 0 else 1 }
+    val filtered = remember(needle, foods) {
+        if (needle.isEmpty()) emptyList() else WordSearch.find(foods, needle, { it.name }, { it.category })
+    }
     val categories = foods.groupBy { it.category }
         .toList()
         .sortedBy { (cat, _) -> NutritionRepository.CATEGORY_ORDER.indexOf(cat).let { if (it < 0) 99 else it } }
@@ -146,7 +148,7 @@ fun FoodSearchScreen(meal: MealType, day: Long, onBack: () -> Unit, onAdded: () 
                 if (filtered.isEmpty()) {
                     item {
                         Text(
-                            "Такого продукта нет в базе. Создайте его по этикетке: понадобятся калории и БЖУ на 100 г.",
+                            "Ничего не нашлось. Попробуйте одно слово из названия или создайте свой продукт по этикетке: понадобятся калории и БЖУ на 100 г.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.TextSecondary,
                             modifier = Modifier.padding(vertical = 16.dp),

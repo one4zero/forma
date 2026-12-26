@@ -102,9 +102,13 @@ data class WorkoutResult(
         get() = (((session.finishedAt ?: session.startedAt) - session.startedAt - session.pausedMs).coerceAtLeast(0) / 60_000).toInt()
     val pausedMin: Int get() = (session.pausedMs / 60_000).toInt()
 
-    /** Средний записанный отдых между подходами, секунды; null — не записан. */
+    /** Средний записанный отдых между подходами, секунды; null — не записан. После последнего подхода отдыха уже нет. */
     val avgRestSec: Int?
-        get() = exercises.flatMap { it.sets }.map { it.restSec }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()?.toInt()
+        get() {
+            val sets = exercises.flatMap { it.sets }
+            val last = sets.maxByOrNull { it.completedAt ?: 0L }
+            return sets.filter { it !== last && it.restSec > 0 }.map { it.restSec }.takeIf { it.isNotEmpty() }?.average()?.toInt()
+        }
     val sets: Int get() = exercises.sumOf { it.sets.size }
     val volume: Double get() = exercises.sumOf { e -> e.sets.sumOf { it.weight * it.reps } }
 }
@@ -164,7 +168,8 @@ class WorkoutRepository(
                                 sets = list.sortedBy { it.setIndex },
                                 repsMin = p.first,
                                 repsMax = p.second,
-                                restSec = p.third,
+                                // Свободная тренировка: отдых из настроек. У интервалов он часть самого упражнения.
+                                restSec = if (session.programDayId == null && e.trackType != TrackType.CARDIO && !e.isInterval) profile.restTimerSec else p.third,
                                 closed = order in session.closedOrders,
                             )
                         },
@@ -219,7 +224,8 @@ class WorkoutRepository(
             // Лёгкая неделя: подходов меньше, примерно на 40 %.
             if (deload == DeloadKind.WEEK) sets = minOf(sets, maxOf(2, ceil(pe.item.sets * 0.6).toInt()))
             val suggestion = suggestionFor(e, sets, pe.item.repsMin, pe.item.repsMax, sessionId, reentry, profile, fasting, deload, steps)
-            if (deload == DeloadKind.EXERCISE) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
+            // Лёгкая неделя засчитывает и разгрузку, назначенную раньше: второй раз подряд она не нужна.
+            if (deload != null) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
             buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null)
         }
         dao.insertSets(rows)
@@ -242,7 +248,7 @@ class WorkoutRepository(
         val steps = plateauDao.getAll()
         val deload = deloadFor(e, steps)
         val suggestion = suggestionFor(e, plan.sets, plan.repsMin, plan.repsMax, sessionId, reentry = false, profile, fasting, deload, steps)
-        if (deload == DeloadKind.EXERCISE) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
+        if (deload != null) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
         dao.insertSets(buildRows(sessionId, e, order, plan.sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null))
     }
 
@@ -284,7 +290,7 @@ class WorkoutRepository(
         val steps = plateauDao.getAll()
         val deload = deloadFor(e, steps)
         val suggestion = suggestionFor(e, sets, plan.repsMin, plan.repsMax, sessionId, reentry, profile, session.fasting, deload, steps)
-        if (deload == DeloadKind.EXERCISE) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
+        if (deload != null) Plateau.pendingDeload(e.id, steps)?.let { plateauDao.update(it.copy(sessionId = sessionId)) }
         dao.insertSets(buildRows(sessionId, e, order, sets, suggestion, dao.lastSetsFor(e.id, sessionId).lastOrNull(), deload != null))
     }
 
@@ -321,7 +327,7 @@ class WorkoutRepository(
         val regular = recent.filter { !it.deload }
         // Кардио в пост короче нарочно: его минуты на обычный день не переносим.
         val last = regular.lastOrNull { e.trackType != TrackType.CARDIO || fasting || !it.fasting } ?: regular.lastOrNull()
-        val range = steps.lastOrNull { it.kind == StepKind.RANGE.name && it.exerciseId == e.id && it.closedAt == null }
+        val start = Plateau.rangeStart(e, steps, last, repsMin, repsMax)
         val ctx = ProgressionContext(
             effort = last?.effort,
             previous = regular.getOrNull(regular.size - 2)?.sets.orEmpty(),
@@ -330,7 +336,8 @@ class WorkoutRepository(
             fastingNow = fasting,
             deload = deload,
             gapDays = recent.lastOrNull()?.let { ((System.currentTimeMillis() - it.startedAt) / Plateau.DAY).toInt() } ?: 0,
-            rangeStart = range?.takeIf { r -> last == null || last.startedAt < r.appliedAt }?.weight,
+            rangeStart = start?.weight,
+            rangeBack = start?.back == true,
         )
         return Progression.suggest(
             e, sets, repsMin, repsMax, last?.sets.orEmpty(), reentry,
@@ -510,7 +517,7 @@ class WorkoutRepository(
             val e = byId[list.first().exerciseId] ?: return@mapNotNull null
             val best = list.maxOf { it.weight }
             val before = dao.bestWeightBefore(e.id, session.startedAt)
-            val record = e.trackType == TrackType.WEIGHT_REPS && before != null && best > before
+            val record = e.trackType == TrackType.WEIGHT_REPS && before != null && before > 0 && best > before
             ExerciseResult(e, list, record)
         }
         val dayId = session.programDayId

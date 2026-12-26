@@ -108,7 +108,8 @@ data class GoalProgress(val goal: MonthGoal, val done: Int, val daysLeft: Int) {
 object MonthGoals {
     /**
      * @param workouts дни тренировок месяца, по одному на каждую
-     * Калории считаются по законченным дням: днём любой день ещё «меньше нормы».
+     * Калории считаются по законченным дням: днём любой день ещё «меньше нормы». Последний день месяца —
+     * исключение: завтра начнётся новый месяц, и засчитать его было бы уже некогда.
      */
     fun progress(goal: MonthGoal, today: Long, workouts: List<Long>, food: List<DayKcal>, water: List<DayWater>, t: NutritionTargets): GoalProgress {
         val month = YearMonth.from(LocalDate.ofEpochDay(today))
@@ -117,9 +118,11 @@ object MonthGoals {
             GoalType.WORKOUTS -> workouts.count { it in days }
             GoalType.WATER -> water.count { it.epochDay in days && it.ml >= t.waterMl }
             GoalType.PROTEIN -> food.count { it.epochDay in days && it.protein >= t.protein }
-            GoalType.KCAL -> food.count { it.epochDay in days && it.epochDay < today && inNorm(it.kcal, t.kcal) }
+            GoalType.KCAL -> food.count { it.epochDay in days && (it.epochDay < today || (today == days.last && it.epochDay == today)) && inNorm(it.kcal, t.kcal) }
         }
-        return GoalProgress(goal, done, (days.last - today + 1).toInt())
+        // Сегодня уже в счёте — среди оставшихся дней его нет.
+        val counted = goal.type == GoalType.KCAL && today == days.last && food.any { it.epochDay == today && inNorm(it.kcal, t.kcal) }
+        return GoalProgress(goal, done, (days.last - today + 1).toInt() - if (counted) 1 else 0)
     }
 
     fun inNorm(kcal: Double, target: Int): Boolean = abs(kcal - target) <= target * PeriodStats.KCAL_TOLERANCE

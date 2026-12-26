@@ -26,7 +26,9 @@ import com.trenapp.data.repo.ReturnItem
 import com.trenapp.domain.Progression
 import com.trenapp.domain.StepKind
 import com.trenapp.domain.Trend
+import com.trenapp.domain.rangeBefore
 import com.trenapp.domain.formatKg
+import com.trenapp.domain.rangeText
 import com.trenapp.domain.ruPlural
 import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.ListRow
@@ -97,10 +99,12 @@ fun adviceText(s: ExerciseInsight): String {
         StepKind.RANGE -> {
             val r = a.range
             val w = a.weight?.takeIf { it > 0 }?.let { " с ${formatKg(it)} кг" }.orEmpty()
-            "попробуйте 5 недель по ${r?.first}–${r?.second} повторов$w: разгрузка уже была, а другая нагрузка сдвигает силу."
+            "попробуйте 5 недель по ${r?.let { rangeText(it.first, it.second) }} повторов$w: разгрузка уже была, а другая нагрузка сдвигает силу."
         }
         StepKind.VARIANT ->
-            "замените его на 6 недель на «${a.variant?.name}»: те же мышцы, новая нагрузка. Разгрузка и другой диапазон уже были."
+            "замените его на 6 недель на «${a.variant?.name}»: те же мышцы, новая нагрузка. " +
+                // Без веса диапазон не меняем: там после разгрузки сразу замена.
+                if (s.exercise.trackType == TrackType.WEIGHT_REPS) "Разгрузка и другой диапазон уже были." else "Разгрузка уже была."
         else -> {
             val last = s.status.last?.top ?: 0.0
             val w = a.weight?.takeIf { it > 0 && last > 0 }
@@ -115,7 +119,7 @@ fun adviceText(s: ExerciseInsight): String {
 }
 
 fun actionLabel(s: ExerciseInsight): String = when (s.advice?.kind) {
-    StepKind.RANGE -> s.advice.range?.let { "${it.first}–${it.second} повторов" } ?: "Другой диапазон"
+    StepKind.RANGE -> s.advice.range?.let { "${rangeText(it.first, it.second)} повторов" } ?: "Другой диапазон"
     StepKind.VARIANT -> "Заменить"
     else -> "Разгрузка"
 }
@@ -183,8 +187,8 @@ fun ReturnsCard(items: List<ReturnItem>, onDecide: (ReturnItem, Boolean) -> Unit
                 val (title, text, action) = if (s.kind == StepKind.RANGE.name) {
                     Triple(
                         "${r.exercise?.name ?: "Упражнение"}: блок ${s.toValue.replace('-', '–')} прошёл",
-                        "Можно вернуть ${s.fromValue.replace('-', '–')} повторов: после тяжёлого блока вес в прежнем диапазоне обычно выше.",
-                        "Вернуть ${s.fromValue.replace('-', '–')}",
+                        "Можно вернуть ${s.rangeBefore.replace('-', '–')} повторов: после тяжёлого блока вес в прежнем диапазоне обычно выше.",
+                        "Вернуть ${s.rangeBefore.replace('-', '–')}",
                     )
                 } else {
                     Triple(

@@ -129,6 +129,9 @@ private fun rememberFoodAdvice(meal: MealType?, clock: java.time.LocalDateTime):
     return advice
 }
 
+/** С такой калорийности день считаем записанным целиком. */
+private const val FULL_DAY_KCAL = 800
+
 /** Подсказки дня: чем учесть вчерашний день, не отстают ли вода и клетчатка. */
 @Composable
 private fun rememberDayHints(clock: java.time.LocalDateTime): List<CoachHint> {
@@ -138,7 +141,7 @@ private fun rememberDayHints(clock: java.time.LocalDateTime): List<CoachHint> {
     val profile by container.profileStore.profile.collectAsStateWithLifecycle(initialValue = null)
     val meals by remember(today) { repo.meals(today) }.collectAsStateWithLifecycle(initialValue = null)
     val water by remember(today) { repo.water(today) }.collectAsStateWithLifecycle(initialValue = null)
-    val yesterday by remember(today) { repo.totals(today - 1) }.collectAsStateWithLifecycle(initialValue = DayTotals())
+    val yesterday by remember(today) { repo.kcalByDay(today - 1, today - 1) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val plan = rememberMealPlan(today)
     val p = profile ?: return emptyList()
     val eaten = meals ?: return emptyList()
@@ -147,7 +150,8 @@ private fun rememberDayHints(clock: java.time.LocalDateTime): List<CoachHint> {
         goal = p.goal,
         meals = eaten.groupBy { plan.slot(it.mealType) }
             .mapValues { (_, list) -> MealIntake(list.sumOf { it.kcal }, list.sumOf { it.protein }) },
-        yesterday = yesterday.takeIf { it.kcal > 0 }?.let { MealIntake(it.kcal, it.protein) },
+        // Меньше этого — еду вчера записали не всю, а не голодали: судить о дефиците нельзя.
+        yesterday = yesterday.firstOrNull()?.takeIf { it.kcal >= FULL_DAY_KCAL }?.let { MealIntake(it.kcal, it.protein) },
         waterMl = water ?: return emptyList(),
         now = clock.toLocalTime(),
         fiber = eaten.sumOf { it.fiber },

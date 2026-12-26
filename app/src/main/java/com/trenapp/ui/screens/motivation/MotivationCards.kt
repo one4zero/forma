@@ -144,7 +144,7 @@ fun MotivationRows(onOpenAchievements: () -> Unit, onOpenReport: () -> Unit) {
                 subtitle = goalText(g).replaceFirstChar { it.uppercase() } + when {
                     g.reached -> ""
                     !g.reachable -> ", дней уже не хватит"
-                    else -> ", осталось ${g.daysLeft} ${plural(g.daysLeft, "день", "дня", "дней")}"
+                    else -> ", ${plural(g.daysLeft, "остался", "осталось", "осталось")} ${g.daysLeft} ${plural(g.daysLeft, "день", "дня", "дней")}"
                 },
                 onClick = { sheet = true },
             )

@@ -54,6 +54,25 @@ data class FastPeriod(val start: Long, val end: Long, val name: String = "") {
     }
 }
 
+/** Пост по дням недели с дня [from] и до следующей такой записи: новое расписание не меняет прошлые дни. */
+data class FastWeekPlan(val from: Long, val days: Set<DayOfWeek>) {
+    fun encode() = "$from:" + days.map { it.value }.sorted().joinToString(",")
+
+    companion object {
+        fun decode(s: String): FastWeekPlan? {
+            val from = s.substringBefore(':').toLongOrNull() ?: return null
+            val days = s.substringAfter(':', "").split(",").mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 1..7 }?.let(DayOfWeek::of) }
+            return FastWeekPlan(from, days.toSet())
+        }
+
+        /** Расписание поменяли в день [today]: прошлое остаётся прежним, несколько нажатий за день — одна запись. */
+        fun change(plans: List<FastWeekPlan>, days: Set<DayOfWeek>, today: Long): List<FastWeekPlan> {
+            val before = plans.filter { it.from < today }.sortedBy { it.from }
+            return if (before.lastOrNull()?.days.orEmpty() == days) before else before + FastWeekPlan(today, days)
+        }
+    }
+}
+
 /** Настройки поста: дни (отмеченные, по дням недели, периоды) и как считать время. */
 data class FastSettings(
     val city: City? = null,
@@ -62,7 +81,10 @@ data class FastSettings(
     val suhoorOffsetMin: Int = 0,
     /** На сколько минут позже заката начинать ифтар. */
     val iftarOffsetMin: Int = 0,
+    /** По каким дням недели пост сейчас. */
     val weekdays: Set<DayOfWeek> = emptySet(),
+    /** С какого дня какое расписание действовало, по порядку. Пусто — [weekdays] действовали всегда. */
+    val weekPlans: List<FastWeekPlan> = emptyList(),
     val periods: List<FastPeriod> = emptyList(),
     /** Дни, отмеченные вручную. */
     val daysOn: Set<Long> = emptySet(),
@@ -73,7 +95,8 @@ data class FastSettings(
         if (epochDay in daysOff) return false
         if (epochDay in daysOn) return true
         if (periods.any { epochDay in it }) return true
-        return LocalDate.ofEpochDay(epochDay).dayOfWeek in weekdays
+        val days = if (weekPlans.isEmpty()) weekdays else weekPlans.lastOrNull { it.from <= epochDay }?.days.orEmpty()
+        return LocalDate.ofEpochDay(epochDay).dayOfWeek in days
     }
 
     /** Пост где-то задан: иначе экран поста не показываем. */

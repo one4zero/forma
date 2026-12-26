@@ -91,6 +91,9 @@ class LiveTextTest {
         assertEquals("Подход на время", c.title)
         assertEquals("Тяга штанги, цель 60 с", c.text)
         assertEquals(wall - 25_000, c.chronoAt)
+        // Кардио: минуты, а не «1800 с».
+        val run = LiveText.content(workout(), null, watch.copy(targetSec = 1800), elapsed, wall)
+        assertEquals("Тяга штанги, цель 30:00", run.text)
     }
 
     @Test
