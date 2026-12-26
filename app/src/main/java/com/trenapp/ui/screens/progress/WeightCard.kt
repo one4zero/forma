@@ -565,7 +565,7 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
                         val p = rows[i]
                         val prev = rows.getOrNull(i + 1)
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { asking = p },
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(ControlShape).clickable { asking = p },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {

@@ -28,8 +28,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.draw.clip
+import com.trenapp.ui.components.AppSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -278,20 +278,11 @@ fun MacroEditor(
                         color = Palette.TextSecondary,
                     )
                 }
-                Switch(checked = rememberForFood, onCheckedChange = onRememberChange, colors = switchColors())
+                AppSwitch(rememberForFood, onRememberChange)
             }
         }
     }
 }
-
-@Composable
-fun switchColors() = SwitchDefaults.colors(
-    checkedThumbColor = Palette.Ground,
-    checkedTrackColor = Palette.Ivory,
-    uncheckedThumbColor = Palette.TextSecondary,
-    uncheckedTrackColor = Palette.CardHighest,
-    uncheckedBorderColor = Palette.CardHighest,
-)
 
 /** Тихая текстовая ссылка внутри окна: «Поправить КБЖУ», «Удалить запись». */
 @Composable
@@ -300,7 +291,7 @@ fun DialogLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         text,
         style = MaterialTheme.typography.labelMedium,
         color = Palette.TextHint,
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = modifier.clip(ControlShape).clickable(onClick = onClick).padding(vertical = 10.dp),
     )
 }
 

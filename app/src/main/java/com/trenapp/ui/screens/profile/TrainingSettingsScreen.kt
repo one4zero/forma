@@ -12,8 +12,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +31,7 @@ import com.trenapp.domain.WorkoutLive
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.Hairline
 import com.trenapp.ui.components.SegmentedPills
+import com.trenapp.ui.components.AppSwitch
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.theme.Palette
 import kotlinx.coroutines.launch
@@ -159,11 +160,12 @@ private fun OutsideBlock(status: SignalStatus, capsule: Boolean, liveIcon: Boole
 /** Переключается нажатием на всю строку, а не только на сам переключатель. */
 @Composable
 internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val source = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(checked, source, indication = null, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -171,16 +173,6 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onCha
             Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.Ivory)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Palette.Ground,
-                checkedTrackColor = Palette.Ivory,
-                uncheckedThumbColor = Palette.TextSecondary,
-                uncheckedTrackColor = Palette.CardHighest,
-                uncheckedBorderColor = Palette.CardHighest,
-            ),
-        )
+        AppSwitch(checked, onChange = null, source)
     }
 }

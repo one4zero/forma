@@ -466,17 +466,7 @@ private fun FoodFormDialog(
                         Text("Это напиток", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory)
                         Text("Жидкость засчитается в воду", style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
                     }
-                    androidx.compose.material3.Switch(
-                        checked = drink,
-                        onCheckedChange = { drink = it },
-                        colors = androidx.compose.material3.SwitchDefaults.colors(
-                            checkedThumbColor = Palette.Ground,
-                            checkedTrackColor = Palette.Ivory,
-                            uncheckedThumbColor = Palette.TextSecondary,
-                            uncheckedTrackColor = Palette.CardHighest,
-                            uncheckedBorderColor = Palette.CardHighest,
-                        ),
-                    )
+                    com.trenapp.ui.components.AppSwitch(drink, { drink = it })
                 }
                 Text(
                     "Клетчатка и вес штуки — если есть на этикетке и если считаете штуками.",

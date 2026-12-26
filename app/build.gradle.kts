@@ -40,8 +40,8 @@ android {
         applicationId = "com.kuwatup.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "1.4.0"
+        versionCode = 35
+        versionName = "1.4.1"
         buildConfigField("boolean", "ACHIEVEMENTS", "$achievements")
         buildConfigField("String", "CLOUD_KEY", "\"${cloud.getProperty("apiKey", "")}\"")
         buildConfigField("String", "CLOUD_PROJECT", "\"${cloud.getProperty("project", "")}\"")

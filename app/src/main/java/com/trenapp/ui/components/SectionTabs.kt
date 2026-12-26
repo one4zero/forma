@@ -1,6 +1,7 @@
 package com.trenapp.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalFocusManager
@@ -41,7 +43,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Разделы одного экрана: вкладки закреплены вверху от края до края, под выбранной черта.
- * Разделы листаются и пальцем, черта при этом идёт за страницей.
+ * Разделы листаются и пальцем, черта при этом идёт за страницей. Прямоугольной подсветки нажатия нет, как и у
+ * [SegmentedPills]: вместо неё чуть сжимается название.
  */
 @Composable
 fun SectionTabs(titles: List<String>, pager: PagerState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -59,10 +62,12 @@ fun SectionTabs(titles: List<String>, pager: PagerState, onSelect: (Int) -> Unit
         ) {
             titles.forEachIndexed { i, title ->
                 val selected = pager.currentPage == i
+                val source = remember { MutableInteractionSource() }
                 Box(
                     Modifier
                         .weight(1f)
-                        .selectable(selected = selected, role = Role.Tab) { onSelect(i) }
+                        .selectable(selected, source, indication = null, role = Role.Tab) { onSelect(i) }
+                        .scale(pressScale(source, 0.93f))
                         .heightIn(min = if (flat) 50.dp else 46.dp)
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,

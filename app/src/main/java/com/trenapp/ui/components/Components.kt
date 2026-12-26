@@ -58,6 +58,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,10 +97,10 @@ import com.trenapp.ui.theme.Palette
 
 /** Мягкая пружина при нажатии: единственная «живая» реакция интерфейса. */
 @Composable
-private fun pressScale(source: MutableInteractionSource): Float {
+internal fun pressScale(source: MutableInteractionSource, to: Float = 0.97f): Float {
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
+        targetValue = if (pressed) to else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "press",
     )
@@ -470,7 +475,8 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
 
 /**
  * Переключатель из нескольких вариантов. Выбранный залит целиком, без просвета до края дорожки, и при смене выбора
- * заливка едет на новое место; буквы светлеют ровно под ней.
+ * заливка едет на новое место; буквы светлеют ровно под ней. Обычной подсветки нажатия нет: она прямоугольная и
+ * торчала из-под скруглённой заливки квадратом. Вместо неё чуть сжимается подпись.
  */
 @Composable
 fun SegmentedPills(
@@ -500,9 +506,11 @@ fun SegmentedPills(
     Box(modifier.fillMaxWidth().clip(shape).background(container)) {
         Row(Modifier.selectableGroup()) {
             options.forEachIndexed { i, title ->
+                val source = remember { MutableInteractionSource() }
                 SegmentLabel(
                     title, label, Palette.TextSecondary,
-                    Modifier.weight(shares[i]).selectable(i == selected, role = Role.RadioButton) { onSelect(i) },
+                    Modifier.weight(shares[i]).selectable(i == selected, source, indication = null, role = Role.RadioButton) { onSelect(i) }
+                        .scale(pressScale(source, 0.93f)),
                 )
             }
         }
@@ -530,6 +538,29 @@ private fun SegmentLabel(title: String, style: TextStyle, color: Color, modifier
             style = style.copy(color = color, textAlign = TextAlign.Center),
             maxLines = 1,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        )
+    }
+}
+
+/**
+ * Выключатель. Отвечает на нажатие сам: ползунок подрастает и едет. Ореола вокруг него нет.
+ * @param onChange null — нажимается вся строка, тогда её [source] передают сюда
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppSwitch(checked: Boolean, onChange: ((Boolean) -> Unit)?, source: MutableInteractionSource? = null) {
+    CompositionLocalProvider(LocalRippleConfiguration provides null) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            interactionSource = source,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Palette.Ground,
+                checkedTrackColor = Palette.Ivory,
+                uncheckedThumbColor = Palette.TextSecondary,
+                uncheckedTrackColor = Palette.CardHighest,
+                uncheckedBorderColor = Palette.CardHighest,
+            ),
         )
     }
 }

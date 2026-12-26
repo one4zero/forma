@@ -44,6 +44,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import com.trenapp.ui.components.wideClick
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -320,7 +322,7 @@ private fun SupplementsCardBody(
                 Spacer(Modifier.height(12.dp))
                 entries.forEach { (e, timing) ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { opened = e },
+                        Modifier.fillMaxWidth().wideClick { opened = e }.heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
@@ -464,7 +466,7 @@ private fun QuietLink(text: String, onClick: () -> Unit) {
         text,
         style = MaterialTheme.typography.labelMedium,
         color = Palette.TextHint,
-        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp).padding(end = 12.dp),
+        modifier = Modifier.clip(ControlShape).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp).padding(end = 12.dp),
     )
 }
 

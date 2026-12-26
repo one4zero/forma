@@ -21,7 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +40,7 @@ import com.trenapp.domain.MonthReport
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.ShareCard
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.screens.nutrition.switchColors
+import com.trenapp.ui.components.AppSwitch
 import com.trenapp.ui.theme.Palette
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -108,16 +108,17 @@ fun MonthReportScreen(onBack: () -> Unit) {
                 draw = { format, shades -> MonthCardImage.draw(context, r, showWeight, format, shades) },
                 options = {
                     if (r.weight != null) {
+                        val source = remember { MutableInteractionSource() }
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .toggleable(showWeight, role = Role.Switch, onValueChange = { showWeight = it })
+                                .toggleable(showWeight, source, indication = null, role = Role.Switch, onValueChange = { showWeight = it })
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("Показать вес тела", style = MaterialTheme.typography.bodyLarge, color = Palette.Ivory, modifier = Modifier.weight(1f))
-                            Switch(checked = showWeight, onCheckedChange = null, colors = switchColors())
+                            AppSwitch(showWeight, onChange = null, source)
                         }
                     }
                 },

@@ -1,6 +1,9 @@
 package com.trenapp.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -23,10 +26,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -44,8 +49,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.trenapp.ui.theme.Look
 import com.trenapp.ui.theme.Palette
+import kotlin.math.pow
 
 class BarTab(val label: String, val icon: ImageVector)
 
@@ -54,8 +61,8 @@ private val Rush: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.78f, stif
 private val Lag: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.86f, stiffness = 190f)
 
 /**
- * Вкладки внизу экрана. Черта перетекает к нажатой: вытягивается, а потом собирается на новом месте. Значок и
- * подпись меняют цвет ровно там, где она проходит. Подложки у выбранной вкладки нет.
+ * Вкладки внизу экрана. Черта под выбранной при нажатии раздувается в подложку, перетекает к новой вкладке и там
+ * снова сжимается в черту. Значок и подпись меняют цвет ровно там, где она проходит. В покое подложки нет.
  *
  * Панель нарисована дважды, обычной и выбранной; вторую видно только в пределах отметки.
  */
@@ -67,6 +74,15 @@ fun TabBar(tabs: List<BarTab>, selected: Int, onSelect: (Int) -> Unit, modifier:
     val move = updateTransition(last[0], label = "tab")
     val left = move.animateFloat({ if (targetState > initialState) Lag else Rush }, label = "left") { it.toFloat() }
     val right = move.animateFloat({ if (targetState > initialState) Rush else Lag }, label = "right") { it + 1f }
+    // 0 — черта, 1 — подложка.
+    val puff = remember { Animatable(0f) }
+    val shown = remember { intArrayOf(last[0]) }
+    LaunchedEffect(last[0]) {
+        if (shown[0] == last[0]) return@LaunchedEffect
+        shown[0] = last[0]
+        puff.animateTo(1f, tween(120, easing = LinearOutSlowInEasing))
+        puff.animateTo(0f, tween(270, delayMillis = 40, easing = FastOutSlowInEasing))
+    }
     val cover = { i: Int -> (minOf(right.value, i + 1f) - maxOf(left.value, i.toFloat())).coerceIn(0f, 1f) }
 
     val flat = Look.flat
@@ -75,7 +91,14 @@ fun TabBar(tabs: List<BarTab>, selected: Int, onSelect: (Int) -> Unit, modifier:
     // Панель узкая: крупный шрифт растёт здесь меньше, а если длинная подпись не входит, мельче становятся все пять.
     val base = MaterialTheme.typography.labelSmall.capped(1.05f)
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(
+        modifier.drawBehind {
+            val cell = size.width / tabs.size
+            val from = left.value.coerceIn(0f, tabs.size.toFloat()) * cell
+            val to = right.value.coerceIn(0f, tabs.size.toFloat()) * cell
+            drawMark(on, from, to, cell, puff.value, flat)
+        },
+    ) {
         val room = constraints.maxWidth / tabs.size - with(LocalDensity.current) { 8.dp.roundToPx() }
         val style = remember(tabs, base, room, measurer) {
             val widest = tabs.maxOf { measurer.measure(it.label, base.copy(fontWeight = FontWeight(ON)), maxLines = 1).size.width }
@@ -83,7 +106,9 @@ fun TabBar(tabs: List<BarTab>, selected: Int, onSelect: (Int) -> Unit, modifier:
         }
         val zone: DrawScope.() -> Pair<Float, Float> = {
             val cell = size.width / tabs.size
-            left.value.coerceIn(0f, tabs.size.toFloat()) * cell to right.value.coerceIn(0f, tabs.size.toFloat()) * cell
+            // Пока видна подложка, цвет меняется по её краю.
+            val edge = if (flat) 0f else INSET.toPx() * puff.value
+            left.value.coerceIn(0f, tabs.size.toFloat()) * cell + edge to right.value.coerceIn(0f, tabs.size.toFloat()) * cell - edge
         }
         Row(
             Modifier.fillMaxSize().selectableGroup().drawWithContent {
@@ -105,19 +130,36 @@ fun TabBar(tabs: List<BarTab>, selected: Int, onSelect: (Int) -> Unit, modifier:
             Modifier.fillMaxSize().clearAndSetSemantics { }.drawWithContent {
                 val (from, to) = zone()
                 clipRect(from, 0f, to) { this@drawWithContent.drawContent() }
-                // У края полосы черта лежит на самом краю, на скруглённой панели — под подписью.
-                val side = size.width / tabs.size * if (flat) 0.24f else 0.36f
-                val line = 3.dp.toPx()
-                drawRoundRect(
-                    on, Offset(from + side, if (flat) 0f else size.height - 4.dp.toPx() - line),
-                    Size((to - from - 2 * side).coerceAtLeast(line), line), CornerRadius(line / 2),
-                )
             },
         ) {
             tabs.forEachIndexed { i, tab -> TabCell(tab, style, on, ON, { grow(cover(i)) }) }
         }
     }
 }
+
+/**
+ * Отметка выбранной вкладки: одна фигура от черты ([puff] = 0) до подложки (1).
+ * У края полосы черта лежит на самом краю, на скруглённой панели — под подписью. Чем больше фигура, тем она прозрачнее:
+ * подпись под ней читается всё время.
+ */
+private fun DrawScope.drawMark(color: Color, from: Float, to: Float, cell: Float, puff: Float, flat: Boolean) {
+    val line = 3.dp.toPx()
+    // Панель скруглена, и подложка крайней вкладки не должна выйти за её угол.
+    val inset = if (flat) 0f else INSET.toPx()
+    val side = lerp(cell * if (flat) 0.24f else 0.36f, inset, puff)
+    val top = lerp(if (flat) 0f else size.height - 4.dp.toPx() - line, inset, puff)
+    val bottom = lerp(if (flat) line else size.height - 4.dp.toPx(), size.height - inset, puff)
+    val radius = lerp(line / 2, (if (flat) 6.dp else 19.dp).toPx(), puff)
+    val plate = if (Look.dark) 0.16f else 0.09f
+    drawRoundRect(
+        // Плотной фигура становится у самой черты, когда буквы уже не задевает.
+        color.copy(alpha = plate + (1f - plate) * (1f - puff).pow(5)),
+        Offset(from + side, top), Size((to - from - 2 * side).coerceAtLeast(line), bottom - top), CornerRadius(radius),
+    )
+}
+
+/** Просвет между подложкой и краем панели. */
+private val INSET = 5.dp
 
 /** Насыщенность подписи выбранной вкладки. */
 private const val ON = 650
