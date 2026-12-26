@@ -45,6 +45,7 @@ import com.trenapp.domain.mondayOf
 import com.trenapp.ui.appContainer
 import com.trenapp.ui.components.BodyMap
 import com.trenapp.ui.components.ConfirmDialog
+import com.trenapp.ui.components.FactLine
 import com.trenapp.ui.components.FilterPill
 import com.trenapp.ui.components.GOAL_BURST_MS
 import com.trenapp.ui.components.ListRow
@@ -110,19 +111,15 @@ fun GoalLine(p: GoalProgress, modifier: Modifier = Modifier) {
         }
     }
     Column(modifier.fillMaxWidth().goalBurst(burst, Palette.Ivory, 1.4f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (p.reached) "${goalTitle(today)} выполнена" else goalTitle(today),
-                style = MaterialTheme.typography.titleSmall,
-                color = Palette.Ivory,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-            )
-            Text(goalText(p), style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary)
-        }
-        if (!p.reached) {
-            Spacer(Modifier.height(9.dp))
-            Meter(p.fraction, Palette.Fill, height = 3.dp, animated = true)
-        }
+        // «вода 13 из 20 дн.»: слово к названию, само число ярче остального.
+        val words = goalText(p)
+        val at = words.indexOf("${p.done}")
+        FactLine(
+            words.take(at).trim().let { kind -> goalTitle(today) + (if (p.reached) " выполнена" else "") + if (kind.isEmpty()) "" else ", $kind" },
+            "${p.done}",
+            words.drop(at + "${p.done}".length).trim(),
+            progress = if (p.reached) null else p.fraction,
+        )
     }
 }
 
@@ -189,6 +186,7 @@ private fun GoalSheet(current: MonthGoal?, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
     ) {
         Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Text("Цель на месяц", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)

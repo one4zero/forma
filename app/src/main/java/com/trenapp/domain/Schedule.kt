@@ -20,7 +20,7 @@ object Schedule {
     private val ru = Locale.forLanguageTag("ru")
     private val dateFormat = DateTimeFormatter.ofPattern("d MMMM", ru)
 
-    /** [finished] — дни завершённых тренировок. */
+    /** [finished] — дни завершённых тренировок; две за день считаются двумя, как в «3 из 4 тренировок». */
     fun nextDate(finished: List<LocalDate>, daysPerWeek: Int, today: LocalDate): LocalDate {
         val days = finished.distinct().sortedDescending()
         val last = days.firstOrNull() ?: return today
@@ -33,7 +33,7 @@ object Schedule {
         // При 4–5 тренировках в неделю не больше двух дней подряд.
         if (gap == 1L && daysPerWeek < 6 && days.getOrNull(1) == last.minusDays(1)) next = last.plusDays(2)
         val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        if (days.count { it >= weekStart } >= daysPerWeek) next = maxOf(next, weekStart.plusWeeks(1))
+        if (finished.count { it >= weekStart } >= daysPerWeek) next = maxOf(next, weekStart.plusWeeks(1))
         return maxOf(next, today)
     }
 

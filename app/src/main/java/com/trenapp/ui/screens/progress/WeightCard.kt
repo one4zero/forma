@@ -29,14 +29,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingFlat
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -76,12 +74,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.trenapp.data.db.BodyMetricEntity
 import com.trenapp.data.prefs.UserProfile
 import com.trenapp.domain.PaceVerdict
@@ -93,7 +89,6 @@ import com.trenapp.ui.components.ConfirmDialog
 import com.trenapp.ui.components.FilterPill
 import com.trenapp.ui.components.SegmentedPills
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.StatTile
 import com.trenapp.ui.components.TonalButton
 import com.trenapp.ui.plural
 import com.trenapp.ui.theme.Palette
@@ -527,6 +522,7 @@ private fun WeightHistorySheet(weights: List<WeighIn>, onDelete: (Long) -> Unit,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
     ) {
         Column(Modifier.padding(horizontal = PagePad).navigationBarsPadding()) {
             Text("Взвешивания", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)

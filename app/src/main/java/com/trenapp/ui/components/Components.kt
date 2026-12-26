@@ -1,6 +1,18 @@
 package com.trenapp.ui.components
 
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.trenapp.domain.WeekDay
+import com.trenapp.ui.minutesCount
+import com.trenapp.ui.theme.tabular
+import java.time.LocalDate
+import java.util.Locale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -29,12 +41,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +78,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -202,41 +210,41 @@ fun Slab(modifier: Modifier = Modifier, top: Dp = 22.dp, bottom: Dp = 24.dp, con
     )
 }
 
-/** Подпись слева, число справа от неё на одной линии с названиями в списках. */
+/** Ширина подписи, когда значения стоят столбцом: «План» в профиле. */
 val LabelColumn = 100.dp
 
-/** Факт дня строкой: «Белок  72 из 187 г». */
+/** Факт дня строкой: «Белок» слева, «118 из 187 г» справа, под ними линия, если есть норма. Не помещаются рядом — число уходит на строку ниже. */
 @Composable
 fun FactLine(
     label: String,
     value: String,
     note: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = Palette.Ivory,
-    trailing: (@Composable () -> Unit)? = null,
+    /** Доля нормы; null — линии нет. */
+    progress: Float? = null,
+    color: Color = Palette.Fill,
 ) {
-    Row(modifier.fillMaxWidth()) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight(500),
-            color = Palette.Ivory,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline().widthIn(min = LabelColumn).padding(end = 8.dp),
-        )
-        Row(Modifier.weight(1f).alignByBaseline(), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth()) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight(500),
+                color = Palette.Ivory,
+                modifier = Modifier.alignByBaseline().padding(end = 12.dp),
+            )
             Text(
                 buildAnnotatedString {
-                    withStyle(MaterialTheme.typography.titleLarge.toSpanStyle().copy(color = valueColor)) { append(value) }
+                    withStyle(MaterialTheme.typography.titleLarge.toSpanStyle().copy(color = Palette.Ivory)) { append(value) }
                     append(" ")
                     append(note)
                 },
                 style = MaterialTheme.typography.bodySmall.copy(lineHeight = 25.sp),
                 color = Palette.TextSecondary,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.alignByBaseline(),
             )
-            trailing?.invoke()
         }
+        if (progress != null) Meter(progress, color, Modifier.padding(top = 4.dp), animated = true, track = Palette.Track)
     }
 }
 
@@ -382,7 +390,7 @@ fun TonalButton(
     }
 }
 
-/** Полоса заполнения: прямая, как деление на линейке. */
+/** Полоса заполнения. */
 @Composable
 fun Meter(
     progress: Float,
@@ -396,7 +404,7 @@ fun Meter(
         modifier
             .fillMaxWidth()
             .height(height)
-            .background(track),
+            .background(track, MeterShape),
     ) {
         val target = progress.coerceIn(0f, 1f)
         val p = if (animated) {
@@ -409,11 +417,13 @@ fun Meter(
                 Modifier
                     .fillMaxWidth(p)
                     .height(height)
-                    .background(color),
+                    .background(color, MeterShape),
             )
         }
     }
 }
+
+private val MeterShape = RoundedCornerShape(2.dp)
 
 /** «Белок — 40 из 188 г» с полосой. */
 @Composable
@@ -573,40 +583,80 @@ fun ValueLabel(value: String, label: String, modifier: Modifier = Modifier, valu
     }
 }
 
-data class DayMark(val label: String, val isToday: Boolean, val isDone: Boolean)
+/** Ниже этой планки самая длинная тренировка недели не растягивается на всю высоту: 10 минут не должны выглядеть как час. */
+private const val FULL_BAR_MIN = 45
+private val BarHeight = 72.dp
+private val ru = Locale.forLanguageTag("ru")
 
-/** Неделя: галочка под днём, когда тренировка была, и точка под остальными. Сегодняшний день ярче. */
+/**
+ * Неделя столбиками: высота — минуты тренировки. Пунктиром стоит ближайшая по плану, у дней без тренировки
+ * только низкая черта. Сегодняшний день подписан ярче. Высота блока всегда одна: растут столбики, а не строка.
+ */
 @Composable
-fun WeekStrip(days: List<DayMark>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+fun WeekBars(days: List<WeekDay>, today: LocalDate, modifier: Modifier = Modifier) {
+    val full = days.maxOf { maxOf(it.minutes ?: 0, it.planned ?: 0) }.coerceAtLeast(FULL_BAR_MIN)
+    val area = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 2.dp + BarHeight
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         days.forEach { d ->
+            val name = d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, ru).replaceFirstChar { it.uppercase() }
+            val share = (d.minutes ?: d.planned)?.let { it / full.toFloat() }
+            val height by animateDpAsState(if (share == null) 3.dp else (BarHeight * share).coerceAtLeast(8.dp), tween(350), label = "bar")
             Column(
-                Modifier.widthIn(min = 22.dp).clearAndSetSemantics {
-                    contentDescription = d.label + (if (d.isToday) ", сегодня" else "") + (if (d.isDone) ", тренировка была" else "")
+                Modifier.weight(1f).clearAndSetSemantics {
+                    contentDescription = name + (if (d.date == today) ", сегодня" else "") + when {
+                        d.minutes != null -> ", тренировка ${minutesCount(d.minutes)}"
+                        d.planned != null -> ", по плану тренировка"
+                        else -> ""
+                    }
                 },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    d.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (d.isToday) FontWeight(700) else null,
-                    color = if (d.isToday) Palette.Ivory else Palette.TextSecondary,
-                )
-                Box(Modifier.padding(top = 4.dp).height(24.dp), contentAlignment = Alignment.Center) {
-                    if (d.isDone) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = if (d.isToday) Palette.Ivory else Palette.TextSecondary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    } else {
-                        Box(Modifier.size(5.dp).background(if (d.isToday) Palette.Ivory else Palette.Track, CircleShape))
+                Column(Modifier.height(area), Arrangement.Bottom, Alignment.CenterHorizontally) {
+                    if (d.minutes != null) {
+                        Text("${d.minutes}", style = MaterialTheme.typography.labelMedium.tabular(), color = Palette.TextSecondary, maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(2.dp))
                     }
+                    Box(
+                        Modifier.fillMaxWidth().height(height).then(
+                            when {
+                                d.minutes != null -> Modifier.background(Palette.Fill, BarShape)
+                                d.planned != null -> Modifier.drawBehind { drawPlanned() }
+                                else -> Modifier.background(Palette.Track, BarShape)
+                            },
+                        ),
+                    )
                 }
+                Text(
+                    name,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight(if (d.date == today) 700 else 500),
+                    color = if (d.date == today || d.minutes != null) Palette.Ivory else Palette.TextHint,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
     }
+}
+
+private val BarShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
+
+/** Контур будущего столбика: пунктир по бокам и сверху, снизу открыт. */
+private fun DrawScope.drawPlanned() {
+    val line = 1.5.dp.toPx()
+    val r = 4.dp.toPx()
+    val l = line / 2
+    val w = size.width - l
+    val path = Path().apply {
+        moveTo(l, size.height)
+        lineTo(l, l + r)
+        quadraticTo(l, l, l + r, l)
+        lineTo(w - r, l)
+        quadraticTo(w, l, w, l + r)
+        lineTo(w, size.height)
+    }
+    drawPath(path, Palette.TextSecondary, style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
 }
 
 /** Тихая заметка о том, что раздел ещё в работе. */

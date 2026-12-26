@@ -145,6 +145,7 @@ fun AchievementSheet(a: Achievement, tilt: State<Offset>, onDismiss: () -> Unit)
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp).navigationBarsPadding(),

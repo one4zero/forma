@@ -24,9 +24,9 @@ const vec3 FILL = vec3(0.8468, 0.0529, 0.5293);
 const vec3 SIDE = vec3(0.8017, 0.1069, 0.5880);
 const vec3 GLOSS = vec3(-0.2220, 0.3145, 0.9250);
 // цвета в линейном свете
-const vec3 SKIN_DARK = vec3(0.00658, 0.00456, 0.00339);
-const vec3 SKIN_LIGHT = vec3(0.07156, 0.05448, 0.03831);
-const vec3 RIM = vec3(0.27978, 0.21524, 0.16290);
+const vec3 SKIN_DARK = vec3(0.00293, 0.00412, 0.00552);
+const vec3 SKIN_LIGHT = vec3(0.06772, 0.08464, 0.10363);
+const vec3 RIM = vec3(0.23883, 0.29765, 0.35865);
 const vec3 SHINE = vec3(1.0, 0.79210, 0.74040);
 const vec3 EDGE = vec3(0.82, 0.3516, 0.3307);
 
@@ -77,7 +77,7 @@ void main() {
     }
     if (uRing > 0.0) {
         float k = abs(vSkin.y - uReveal) / max(fwidth(vSkin.y), 1e-6);
-        color += uRing * (exp(-k * k * 0.9) * 0.55 + exp(-abs(vSkin.y - uReveal) * 160.0) * 0.05) * vec3(1.0, 0.86, 0.72);
+        color += uRing * (exp(-k * k * 0.9) * 0.55 + exp(-abs(vSkin.y - uReveal) * 160.0) * 0.05) * vec3(0.92, 0.96, 1.0);
     }
     oColor = vec4(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }

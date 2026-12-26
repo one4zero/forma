@@ -153,6 +153,7 @@ fun ShareDigestSheet(r: WorkoutResult, digest: WorkoutDigest, onDismiss: () -> U
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Text("Поделиться тренировкой", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)

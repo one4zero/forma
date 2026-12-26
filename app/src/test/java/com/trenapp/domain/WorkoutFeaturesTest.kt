@@ -86,6 +86,8 @@ class WorkoutFeaturesTest {
         val thu = mon.plusDays(3)
         assertEquals(mon.plusWeeks(1), Schedule.nextDate(listOf(mon, mon.plusDays(2), thu), 3, thu))
         // Давно не тренировался — сегодня.
+        // Две тренировки в один день закрывают неделю так же, как в разные.
+        assertEquals(mon.plusWeeks(1), Schedule.nextDate(listOf(mon, mon, mon.plusDays(2)), 3, thu))
         assertEquals(thu, Schedule.nextDate(listOf(mon.minusDays(20)), 3, thu))
         assertEquals("завтра", Schedule.label(mon.plusDays(1), mon))
         assertEquals("послезавтра", Schedule.label(mon.plusDays(2), mon))

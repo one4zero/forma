@@ -38,7 +38,6 @@ import com.trenapp.domain.Schedule
 import com.trenapp.domain.formatKg
 import com.trenapp.ui.aboutMinutes
 import com.trenapp.ui.appContainer
-import com.trenapp.ui.components.DayMark
 import com.trenapp.ui.components.ExerciseDrawing
 import com.trenapp.ui.components.FigureText
 import com.trenapp.ui.components.Hairline
@@ -47,7 +46,9 @@ import com.trenapp.ui.components.Meter
 import com.trenapp.ui.components.PagePad
 import com.trenapp.ui.components.PillButton
 import com.trenapp.ui.components.SoftCard
-import com.trenapp.ui.components.WeekStrip
+import com.trenapp.ui.components.WeekBars
+import com.trenapp.ui.hoursMinutes
+import com.trenapp.domain.weekLoad
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.screens.onboarding.daysWord
 import com.trenapp.ui.exercisesCount
@@ -68,7 +69,6 @@ import kotlinx.coroutines.launch
 
 private val ru = Locale.forLanguageTag("ru")
 private val dateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM", ru)
-private val dayLabels = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
 /**
  * Главная — сводка дня: какая тренировка впереди, что с едой, водой и весом, как идёт неделя.
@@ -104,18 +104,26 @@ fun HomeScreen(
     val stalls by container.plateau.stalls.collectAsStateWithLifecycle(initialValue = emptyList())
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weekStartMs = remember(monday) { monday.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-    val starts by remember(weekStartMs) { container.workouts.finishedStartsSince(weekStartMs) }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val doneDays = starts.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().dayOfWeek }.toSet()
+    val weekEndMs = remember(monday) { monday.plusWeeks(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val loadedWeek by remember(weekStartMs) { container.workouts.finishedBetween(weekStartMs, weekEndMs) }
+        .collectAsStateWithLifecycle(initialValue = null)
     val recentFrom = remember(todayEpoch) { today.minusDays(21).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-    val recent by remember(recentFrom) { container.workouts.finishedStartsSince(recentFrom) }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val loadedRecent by remember(recentFrom) { container.workouts.finishedStartsSince(recentFrom) }
+        .collectAsStateWithLifecycle(initialValue = null)
     val streak by container.motivation.streak.collectAsStateWithLifecycle(initialValue = null)
-    val monthGoal by remember(todayEpoch) { container.motivation.goal(todayEpoch) }.collectAsStateWithLifecycle(initialValue = null)
-    val week = dayLabels.mapIndexed { i, label ->
-        val dow = DayOfWeek.of(i + 1)
-        DayMark(label, isToday = today.dayOfWeek == dow, isDone = dow in doneDays)
+    val loadedGoal by remember(todayEpoch) { container.motivation.goal(todayEpoch).map { listOfNotNull(it) } }.collectAsStateWithLifecycle(initialValue = null)
+
+    // Рисуем, когда база ответила: иначе первый кадр короче настоящего, блоки прыгают и теряется место прокрутки.
+    val sessions = loadedWeek ?: return
+    val recent = loadedRecent ?: return
+    val monthGoal = (loadedGoal ?: return).firstOrNull()
+    if (loaded == null) return
+    val nextDate = program?.let { p ->
+        Schedule.nextDate(recent.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }, p.program.daysPerWeek, today)
     }
+    // Идущая тренировка занимает свой день, даже если по плану он был другой.
+    val plannedDay = unfinished?.let { Instant.ofEpochMilli(it.startedAt).atZone(ZoneId.systemDefault()).toLocalDate() } ?: nextDate
+    val week = remember(sessions, monday, plannedDay, program) { weekLoad(sessions, monday, plannedDay, program?.nextDay?.minutes ?: 0) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -151,9 +159,7 @@ fun HomeScreen(
                     frames = null,
                     onClick = { onOpenWorkout(running.id) },
                 ) { PillButton("Продолжить", { onOpenWorkout(running.id) }, compact = true) }
-                program != null && next != null -> {
-                    val days = recent.map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
-                    val nextDate = Schedule.nextDate(days, program.program.daysPerWeek, today)
+                program != null && next != null && nextDate != null -> {
                     TrainingBlock(
                         label = if (nextDate == today) "Сегодня тренировка" else "Следующая тренировка ${Schedule.label(nextDate, today)}",
                         title = next.day.name,
@@ -162,7 +168,6 @@ fun HomeScreen(
                         onClick = onOpenTraining,
                     )
                 }
-                loaded == null -> Spacer(Modifier.height(170.dp))
                 else -> SoftCard(padding = PaddingValues(top = 16.dp, bottom = 20.dp)) {
                     Text("Программы ещё нет", style = MaterialTheme.typography.headlineSmall, color = Palette.Ivory)
                     Spacer(Modifier.height(4.dp))
@@ -200,7 +205,7 @@ fun HomeScreen(
                     Row(Modifier.padding(top = 2.dp, bottom = 8.dp)) {
                         FigureText(
                             "${abs(left)}",
-                            Figure.medium,
+                            Figure.medium.copy(fontWeight = FontWeight(600)),
                             Modifier.weight(1f, fill = false).alignByBaseline(),
                             if (totals.kcal > targets.kcal * 1.1) Palette.Danger else Palette.Big,
                         )
@@ -214,12 +219,13 @@ fun HomeScreen(
                     Meter(ratio(totals.kcal, targets.kcal), Palette.Fill, animated = true, track = Palette.Track)
                     FactLine(
                         "Белок", "${totals.protein.roundToInt()}", "из ${targets.protein} г",
-                        Modifier.padding(top = 20.dp),
+                        Modifier.padding(top = 14.dp),
+                        ratio(totals.protein, targets.protein), Palette.Protein,
                     )
                     FactLine(
                         "Вода", fmt1(water / 1000.0), "из ${fmt1(targets.waterMl / 1000.0)} л",
-                        Modifier.padding(top = 16.dp),
-                        valueColor = if (water > 0) Palette.Ivory else Palette.TextSecondary,
+                        Modifier.padding(top = 12.dp),
+                        ratio(water.toDouble(), targets.waterMl), Palette.Water,
                     )
                 }
                 FactLine(
@@ -237,7 +243,7 @@ fun HomeScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HeadLine(
                         "Эта неделя",
-                        if (starts.size > plan) "${starts.size} при плане $plan" else "${starts.size} из $plan тренировок",
+                        if (sessions.size > plan) "${sessions.size} при плане $plan" else "${sessions.size} из $plan тренировок",
                         MaterialTheme.typography.titleLarge,
                         Modifier.weight(1f),
                     )
@@ -248,16 +254,19 @@ fun HomeScreen(
                         modifier = Modifier.padding(start = 4.dp).size(20.dp),
                     )
                 }
-                Spacer(Modifier.height(16.dp))
-                WeekStrip(week)
+                val total = week.sumOf { it.minutes ?: 0 }
+                FigureText(
+                    hoursMinutes(total),
+                    Figure.field.copy(fontWeight = FontWeight(600)),
+                    Modifier.padding(top = 4.dp, bottom = 10.dp),
+                    if (total > 0) Palette.Big else Palette.TextHint,
+                )
+                WeekBars(week, today)
                 streak?.let { com.trenapp.ui.screens.motivation.streakText(it, today) }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 8.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.TextSecondary, modifier = Modifier.padding(top = 12.dp))
                 }
-                Spacer(Modifier.height(14.dp))
-                monthGoal?.let {
-                    Hairline()
-                    com.trenapp.ui.screens.motivation.GoalLine(it, Modifier.padding(vertical = 15.dp))
-                }
+                monthGoal?.let { com.trenapp.ui.screens.motivation.GoalLine(it, Modifier.padding(top = 20.dp)) }
+                Spacer(Modifier.height(18.dp))
             }
         }
         val weekStep = deloadWeek

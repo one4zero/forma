@@ -151,6 +151,7 @@ fun SupplementsSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
     ) {
         // Своё число набирают на клавиатуре: меню поднимается над ней и прокручивается.
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {

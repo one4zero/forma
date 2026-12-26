@@ -30,8 +30,8 @@ def paint(q, rel, weak=.60, sat=.55, gain=1.12):
     g = q["g"]
     hot = f[g] * q["fade"]
     A = cv2.sepFilter2D(hot.astype("f4"), -1, np.array([.25, .5, .25]), np.array([.25, .5, .25]))[..., None]
-    l, rim = q["l"][..., None], q["rim"][..., None] * lin("8F7F70")
-    skin = mix(lin("1A1613"), lin("4D443A"), l) + rim
+    l, rim = q["l"][..., None], q["rim"][..., None] * lin("8593A0")
+    skin = mix(lin("121518"), lin("4B535B"), l) + rim
     # у границы цвет берём у ближайшей работавшей мышцы
     gg = np.where(f[g] > 0, g, 0).astype("u1"); gg = np.where(gg > 0, gg, cv2.dilate(gg, np.ones((5, 5), "u1")))
     bl, R, li, ao = base[gg], rr[gg], q["li"], q["ao"]

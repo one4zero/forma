@@ -184,7 +184,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(2.5f)
-        color = 0xFF3A342D.toInt()
+        color = 0xFF38414A.toInt()
     }
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -192,7 +192,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
         strokeCap = Paint.Cap.ROUND
         color = LIME
     }
-    private val heart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF8A73.toInt() }
+    private val heart = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF8370.toInt() }
     private val rect = RectF()
     private val path = Path()
 
@@ -269,7 +269,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
             rect.set(x, cy - r, x + 2 * r, cy + r)
             canvas.drawArc(rect, -90f, 360f * face.fraction, false, arc)
         } else {
-            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (face.accent) LIME else if (face.dim) 0xFFA8A196.toInt() else IVORY }
+            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (face.accent) LIME else if (face.dim) 0xFF98A2AC.toInt() else IVORY }
             canvas.drawCircle(x + r, cy, dp(4f), dot)
         }
         x += 2 * r + dp(6f)
@@ -285,7 +285,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
         text.textSize = dp(14f)
         text.color = when {
             face.accent -> LIME
-            face.dim -> 0xFFC9C2B8.toInt()
+            face.dim -> 0xFFC6CED6.toInt()
             else -> IVORY
         }
         val tw = text.measureText(face.text)
@@ -308,7 +308,7 @@ private class CapsuleView(context: Context, private val holeWidth: Int) : View(c
     }
 
     companion object {
-        const val IVORY = 0xFFF5EFE6.toInt()
+        const val IVORY = 0xFFFFFFFF.toInt()
         const val LIME = 0xFFC5F82A.toInt()
     }
 }

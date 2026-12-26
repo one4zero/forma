@@ -37,17 +37,17 @@ import com.trenapp.R
 import com.trenapp.ui.components.wideClick
 import com.trenapp.ui.theme.Palette
 
-/** Что считаем за день: своя иконка и приглушённый цвет. Линия ещё тише иконки: читают числа, она только подсказывает. */
+/** Что считаем за день: своя иконка и цвет. Линия тише иконки: читают числа, она только подсказывает. */
 enum class Nutrient(val title: String, @param:DrawableRes val icon: Int, val tint: Color, val line: Color) {
-    PROTEIN("Белок", R.drawable.nutrient_protein, Color(0xFF7FA6C9), Color(0xFF64819B)),
-    WATER("Вода", R.drawable.nutrient_water, Color(0xFF74B3AE), Color(0xFF5B8986)),
-    FAT("Жиры", R.drawable.nutrient_fat, Color(0xFFD3A06A), Color(0xFFA17D56)),
-    CARBS("Углеводы", R.drawable.nutrient_carbs, Color(0xFFA794CF), Color(0xFF81749E)),
-    FIBER("Клетчатка", R.drawable.nutrient_fiber, Color(0xFF94AE82), Color(0xFF748767)),
+    PROTEIN("Белок", R.drawable.nutrient_protein, Palette.Protein, Color(0xFF5695CE)),
+    WATER("Вода", R.drawable.nutrient_water, Palette.Water, Color(0xFF35ACA4)),
+    FAT("Жиры", R.drawable.nutrient_fat, Palette.Fat, Color(0xFFCC914E)),
+    CARBS("Углеводы", R.drawable.nutrient_carbs, Palette.Carbs, Color(0xFF9C82CC)),
+    FIBER("Клетчатка", R.drawable.nutrient_fiber, Palette.Fiber, Color(0xFF7EA871)),
 }
 
 /** Цвет линии калорий: они главные и без своего цвета. */
-val KcalLine = Color(0xFFA39B8F)
+val KcalLine = Palette.TextHint
 
 /** Стрелка строки, которая открывает подробности. Маленькая и бледная: стоит в каждой строке и не должна спорить с числами. */
 @Composable

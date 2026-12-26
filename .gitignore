@@ -30,3 +30,7 @@ __pycache__/
 
 # Черновики нового вида приложения
 /docs/redesign-drafts/
+
+# Настройки Firebase: репозиторий открытый
+/app/google-services.json
+/google-services.json

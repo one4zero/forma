@@ -58,6 +58,7 @@ fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(close: (()
         onDismissRequest = onDismiss,
         sheetState = state,
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         // Интерфейс всегда тёмный: системные полосы окна шторки не должны брать светлую тему телефона.
         properties = ModalBottomSheetProperties(

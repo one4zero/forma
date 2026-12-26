@@ -548,10 +548,10 @@ private fun BottomBar(nav: NavHostController, current: String?) {
                         ),
                     )
                 },
-                // Без капсулы под иконкой: активный раздел — лимонная иконка и светлая подпись.
+                // Без капсулы под иконкой: активный раздел — лимонные иконка и подпись.
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = Palette.Lime,
-                    selectedTextColor = Palette.Ivory,
+                    selectedTextColor = Palette.Lime,
                     indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                     unselectedIconColor = Palette.TextHint,
                     unselectedTextColor = Palette.TextHint,

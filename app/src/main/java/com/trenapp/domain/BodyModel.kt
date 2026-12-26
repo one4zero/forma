@@ -90,9 +90,9 @@ object BodyPainter {
     private fun byteTable(f: (Double) -> Double) = FloatArray(256) { f(it / 255.0).toFloat() }
 
     private val toSrgb = ByteArray(4097) { ((it / 4096.0).pow(1 / GAMMA) * 255 + 0.5).toInt().toByte() }
-    private val skinDark = lin(0x1A1613)
-    private val skinLight = lin(0x4D443A)
-    private val rimTone = lin(0x8F7F70)
+    private val skinDark = lin(0x121518)
+    private val skinLight = lin(0x4B535B)
+    private val rimTone = lin(0x8593A0)
     private val glossTone = lin(0xFFE6DE)
     private val edgeTone = lin(0xE9A79B)
 

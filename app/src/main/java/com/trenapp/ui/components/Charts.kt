@@ -1,7 +1,6 @@
 package com.trenapp.ui.components
 
 import com.trenapp.ui.theme.AxisStyle
-import com.trenapp.ui.theme.ControlShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +21,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,7 +33,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -169,7 +165,7 @@ private fun tapToIndex(count: Int, onSelect: ((Int) -> Unit)?): Modifier {
 
 private fun DrawScope.highlight(index: Int, slot: Float, h: Float) {
     drawRoundRect(
-        Palette.CardHighest.copy(alpha = 0.6f),
+        Palette.CardHighest.copy(alpha = 0.3f),
         Offset(index * slot + slot * 0.08f, 0f),
         Size(slot * 0.84f, h),
         CornerRadius(0f),

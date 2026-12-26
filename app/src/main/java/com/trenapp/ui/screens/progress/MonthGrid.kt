@@ -116,7 +116,7 @@ private fun DayCell(n: Int, day: Long, isToday: Boolean, isFuture: Boolean, isSe
     val deltaColor = kcalColor(delta?.toFloat(), marks.kcalTarget, unfinished = isToday)
     val tint = when {
         delta == null || isToday -> Color.Transparent
-        else -> deltaColor.copy(alpha = 0.12f + 0.22f * (abs(delta) / (marks.kcalTarget * 0.3f)).coerceIn(0.35f, 1f))
+        else -> deltaColor.copy(alpha = 0.08f + 0.14f * (abs(delta) / (marks.kcalTarget * 0.3f)).coerceIn(0.35f, 1f))
     }
     val description = buildString {
         append("$n")

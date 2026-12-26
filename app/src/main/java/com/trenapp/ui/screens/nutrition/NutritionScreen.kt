@@ -1,6 +1,5 @@
 package com.trenapp.ui.screens.nutrition
 
-import com.trenapp.ui.components.capped
 import com.trenapp.ui.components.OneLine
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.widthIn
@@ -455,7 +454,7 @@ private fun LeftAndWater(left: Int, onWater: () -> Unit, modifier: Modifier = Mo
         Surface(
             onClick = onWater,
             shape = ControlShape,
-            color = Color(0xFF332E28),
+            color = Palette.CardHighest,
             contentColor = Palette.TextSecondary,
             modifier = Modifier.heightIn(min = 38.dp),
         ) {
@@ -492,6 +491,7 @@ private fun WaterSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Card,
+        scrimColor = Palette.Scrim,
     ) {
         Column(Modifier.padding(start = PagePad, end = PagePad, bottom = 16.dp).navigationBarsPadding()) {
             Text("Вода", style = MaterialTheme.typography.titleLarge, color = Palette.Ivory)

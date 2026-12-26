@@ -20,45 +20,48 @@ import androidx.compose.ui.unit.sp
 import com.trenapp.R
 
 /**
- * «Чертёж»: тёплый тёмный лист, светлые линии и крупные цифры, разделы отделены тонкой чертой.
+ * «Чертёж»: графитовый лист, белые линии и цифры, разделы отделены полосой светлее фона. Цвет есть у данных: белок голубой, вода бирюзовая.
  * Лайм означает «сюда нажимают»: главная кнопка, активная вкладка, ссылка-действие.
  * Красный стоит только на мышцах: он показывает, что работает.
  */
 object Palette {
-    val Ground = Color(0xFF1A1714)
-    val Card = Color(0xFF25211C)
+    val Ground = Color(0xFF0F1113)
+    val Card = Color(0xFF1A1E22)
     /** Низ экрана: вкладки, закреплённая кнопка. */
     val NavBar = Card
     /** Спокойная полоса во всю ширину под главным на экране и плашки приёмов пищи. */
-    val Slab = Color(0xFF2B2620)
+    val Slab = Color(0xFF21262B)
     /** Поле ввода на полосе. */
-    val Field = Color(0xFF40392F)
+    val Field = Color(0xFF39424A)
     /** Незаполненная часть шкалы на полосе и заполненная часть любой шкалы. */
-    val Track = Color(0xFF4A433A)
-    val Fill = Color(0xFFD8D0C4)
-    val CardHigh = Color(0xFF2F2A24)
-    val CardHighest = Color(0xFF3A342D)
-    val Divider = Color(0xFF38322B)
+    val Track = Color(0xFF434B53)
+    val Fill = Color(0xFFFFFFFF)
+    val CardHigh = Color(0xFF2A3037)
+    val CardHighest = Color(0xFF38414A)
+    val Divider = Color(0xFF30373D)
 
-    val Ivory = Color(0xFFF5EFE6)
-    /** Самые крупные числа и названия чуть мягче остального текста, чтобы не слепили. */
-    val Big = Color(0xFFE9E2D7)
-    val TextSecondary = Color(0xFFC9C2B8)
-    val TextHint = Color(0xFFA8A196)
+    /** Основной текст: белый. */
+    val Ivory = Color(0xFFFFFFFF)
+    /** Самые крупные числа и названия. */
+    val Big = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xFFC6CED6)
+    val TextHint = Color(0xFF98A2AC)
     /** Стрелка «откроется»: стоит почти в каждой строке, поэтому бледная. */
-    val Arrow = Color(0xFF6E665B)
+    val Arrow = Color(0xFF74808B)
 
     val Lime = Color(0xFFC5F82A)
-    val LimeSoft = Color(0xFF3B4220)
-    val OnLime = Color(0xFF1A1714)
+    val LimeSoft = Color(0xFF303D17)
+    val OnLime = Color(0xFF0F1113)
 
-    val Protein = Color(0xFF8EC1F0)
-    val Fat = Color(0xFFF0B16E)
-    val Carbs = Color(0xFFBCA3F2)
-    val Water = Color(0xFF7CCFC9)
+    val Protein = Color(0xFF6DB8FF)
+    val Fat = Color(0xFFFFB35C)
+    val Carbs = Color(0xFFC3A0FF)
+    val Water = Color(0xFF3FD6CB)
     /** Клетчатка: приглушённый шалфей, чтобы не спорить с лаймом действий. */
-    val Fiber = Color(0xFFA3C48E)
-    val Danger = Color(0xFFFF8A73)
+    val Fiber = Color(0xFF9BD08A)
+    val Danger = Color(0xFFFF8370)
+    /** Затемнение под шторкой. Стандартные 32 % делают полосу под ней почти цвета самой шторки, и край пропадает. */
+    val Scrim = Color(0x99060708)
     /** Нагрузка на мышцу: немного — светло-розовая, полный объём — тёмно-красная, как живая мышца. */
     val MuscleLight = Color(0xFFF4C3BA)
     val MuscleMid = Color(0xFFDB5A4F)
@@ -94,7 +97,7 @@ private val colors = darkColorScheme(
     outlineVariant = Palette.Divider,
     error = Palette.Danger,
     onError = Palette.Ground,
-    scrim = Color(0xCC0D0B09),
+    scrim = Palette.Scrim,
 )
 
 @OptIn(ExperimentalTextApi::class)

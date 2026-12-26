@@ -16,4 +16,6 @@ fun exercisesCount(n: Int) = "$n ${plural(n, "упражнение", "упраж
 fun setsCount(n: Int) = "$n ${plural(n, "подход", "подхода", "подходов")}"
 fun minutesCount(n: Int) = "$n ${plural(n, "минута", "минуты", "минут")}"
 fun aboutMinutes(n: Int) = "около $n ${plural(n, "минуты", "минут", "минут")}"
+/** «2 ч 51 мин», «51 мин», «2 ч». */
+fun hoursMinutes(n: Int) = listOfNotNull("${n / 60} ч".takeIf { n >= 60 }, "${n % 60} мин".takeIf { n % 60 > 0 || n < 60 }).joinToString(" ")
 fun workoutsCount(n: Int) = "$n ${plural(n, "тренировка", "тренировки", "тренировок")}"
